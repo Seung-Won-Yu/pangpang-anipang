@@ -1,7 +1,6 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 
 const LOCAL_MATCHES_KEY = "ani-pang-match-sessions";
-const VERSION = "0.2.0";
 let firebaseUnavailable = false;
 
 export type MatchMode = "rush" | "stage" | "versus";

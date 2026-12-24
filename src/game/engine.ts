@@ -14,16 +14,16 @@ export interface Cell {
 /** 판정에서 빼야 하는 칸(터지는 중 등)은 null로 둔 보드. */
 export type Grid = (Cell | null)[][];
 export type Pos = [number, number];
-export interface Move {
+interface Move {
   from: Pos;
   to: Pos;
   size: number;
 }
 
 let nextId = 1;
-export const newId = () => nextId++;
+const newId = () => nextId++;
 
-export const rand = <T>(arr: readonly T[], random: RandomSource = Math.random): T =>
+const rand = <T>(arr: readonly T[], random: RandomSource = Math.random): T =>
   arr[Math.floor(random() * arr.length)];
 
 export function makeCell(animal?: Animal, special: Special = "none", random = Math.random): Cell {
@@ -131,7 +131,7 @@ export function findBestMove(board: Grid): Move | null {
   return best;
 }
 
-export function hasAnyMove(board: Grid): boolean {
+function hasAnyMove(board: Grid): boolean {
   return findBestMove(board) !== null;
 }
 

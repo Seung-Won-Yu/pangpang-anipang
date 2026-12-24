@@ -7,7 +7,6 @@
  *   출발 시각과 출발 줄만 같으면 움직임이 끊기지 않는다.
  */
 import {
-  ANIMALS,
   COLS,
   ROWS,
   type Animal,
@@ -24,6 +23,7 @@ import {
   matchGroups,
   specialFromMatch,
 } from "./engine";
+import type { Mark } from "./goals";
 import {
   FEVER_TRIGGER_COMBO,
   FREE_BOOSTERS,
@@ -96,7 +96,7 @@ export interface Hud {
   /** 해머를 들고 깰 블록을 고르는 중 */
   aiming: boolean;
   hint: { from: Pos; to: Pos } | null;
-  /** 최고 기록을 세운 판의 같은 시각 점수와의 차이. 비교할 기록이 없으면 null */
+  /** 비교할 판(내 최고 기록이나 대전 상대)의 같은 시각 점수와의 차이. 없으면 null */
   paceGap: number | null;
 }
 
@@ -132,6 +132,8 @@ export type RushFx =
   | { type: "smash" }
   | { type: "warn"; left: number }
   | { type: "mission"; bonus: number }
+  | { type: "mark"; text: string }
+  | { type: "lead"; ahead: boolean }
   | { type: "fuse" }
   | { type: "shuffle"; auto: boolean }
   | { type: "timeup" }
@@ -152,7 +154,12 @@ export interface RushOptions {
   mission: Mission;
   specialsUnlocked: boolean;
   counts: number;
+  /** 1초마다의 점수를 견줄 판 */
   pace: readonly number[] | null;
+  /** 견주는 판을 앞지르거나 따라잡힐 때 알린다 */
+  duel?: boolean;
+  /** 점수가 넘으면 한 번씩 알리는 자리. 낮은 점수부터 적는다. */
+  marks?: readonly Mark[];
   /** 대표 동물의 도움 */
   perk?: RunPerk;
   /** 가진 도움 아이템. 공짜로 주는 것을 다 쓴 뒤에 쓰고, 쓸 때마다 onSpend로 알린다. */
@@ -209,6 +216,8 @@ export class Rush {
   private luckyTimes = 0;
   private free: RunBoosters = { ...FREE_BOOSTERS };
   private trail: number[] = [0];
+  private marksPassed = 0;
+  private lead: { ahead: boolean; at: number } | null = null;
   private originAt: number;
   private pausedAt: number | null = null;
   private dead = false;
@@ -340,6 +349,9 @@ export class Rush {
   private set(patch: Partial<Hud>) {
     this.hud = { ...this.hud, ...patch };
     this.hudDirty = true;
+    const { marks = [] } = this.options;
+    while (this.marksPassed < marks.length && this.hud.score >= marks[this.marksPassed].at)
+      this.emit({ type: "mark", text: marks[this.marksPassed++].text });
   }
 
   private emit(fx: RushFx) {
@@ -434,6 +446,7 @@ export class Rush {
         this.trail.push(this.hud.score);
         const rival = this.options.pace?.[this.trail.length - 1];
         this.set({ timeLeft, paceGap: rival === undefined ? null : this.hud.score - rival });
+        if (this.options.duel) this.watchLead();
         if (timeLeft <= 5 || timeLeft === 10) this.emit({ type: "warn", left: timeLeft });
       }
       // 초 경계에 바로 걸치면 같은 시각에 다시 불리므로 다음 초로 넘긴다
@@ -441,6 +454,17 @@ export class Rush {
       this.after(rest < 4 && left >= 1000 ? rest + 1000 : rest, step);
     };
     step();
+  }
+
+  /** 엎치락뒤치락할 때마다 떠들지 않게 처음 8초와 바뀐 뒤 6초는 조용히 있는다. */
+  private watchLead() {
+    const { paceGap } = this.hud;
+    const at = this.trail.length;
+    if (!paceGap || at < 8) return;
+    const ahead = paceGap > 0;
+    if (this.lead && (this.lead.ahead === ahead || at - this.lead.at < 6)) return;
+    if (this.lead) this.emit({ type: "lead", ahead });
+    this.lead = { ahead, at };
   }
 
   private addTime(seconds: number, lucky = false) {
@@ -1184,11 +1208,26 @@ export class Rush {
   }
 
   private showHint() {
-    const move = findBestMove(this.view(true));
+    const move = this.fusePair() ?? findBestMove(this.view(true));
     const tile = move ? null : this.tappable();
     if (move) this.set({ hint: { from: move.from, to: move.to } });
     else if (tile) this.set({ hint: { from: [tile.r, tile.c], to: [tile.r, tile.c] } });
     return Boolean(move || tile);
+  }
+
+  /** 맞붙어 있어서 바로 합칠 수 있는 특수 블록 둘. 어떤 매치보다 크게 터진다. */
+  private fusePair(): { from: Pos; to: Pos } | null {
+    const ready = (r: number, c: number) => {
+      const tile = this.tileAt(r, c);
+      return tile?.state === "idle" && POWERS.has(tile.special);
+    };
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        if (!ready(r, c)) continue;
+        if (ready(r, c + 1)) return { from: [r, c], to: [r, c + 1] };
+        if (ready(r + 1, c)) return { from: [r, c], to: [r + 1, c] };
+      }
+    return null;
   }
 
   private tappable() {

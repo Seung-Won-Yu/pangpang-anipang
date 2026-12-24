@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { GuildState } from "@/lib/guild";
 import type {
   CharacterDexEntry,
   DailyCheckinStatus,
@@ -20,23 +19,22 @@ import type {
 } from "@/lib/liveOps";
 import { MAX_HEARTS, type CharacterId, type PlayerProfile, type PlayerStats } from "@/lib/player";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
-import type { FriendEntry } from "@/lib/social";
 import { animalImg, bodyImg, tileImg } from "./art";
-import { ANIMALS, type Animal } from "./engine";
+import type { Animal } from "./engine";
+import { STAGE_COUNT, stageGoals } from "./goals";
 import { Icon, type IconName } from "./icons";
 import { RollingNumber } from "./PlayScreen";
 import {
   OWNED_PER_RUN,
-  STAGE_STAR_SCORES,
   XP_PER_LEVEL,
   accountProviderLabels,
   characterLevelCost,
   formatNumber,
-  stageStarsFromScore,
   vipStatusLabel,
   type LobbyRoute,
 } from "./rules";
-import { WorldMap, STAGE_COUNT } from "./WorldMap";
+import type { Social } from "./useSocial";
+import { WorldMap } from "./WorldMap";
 import "./panels.css";
 
 const RARITY: Record<CharacterDexEntry["rarity"], string> = {
@@ -216,44 +214,25 @@ export function LobbyMetaScreen({
   stageProgress,
   profileStats,
   profileStatsLoading,
-  friendCode,
-  friends,
-  friendInput,
-  guildState,
-  guildNameInput,
-  guildJoinInput,
-  socialLoading,
+  social,
   versusStarting,
   characterDex,
-  best,
   notice,
   canStart,
   onBack,
-  onPlay,
+  onPlayStage,
   onNotify,
   onNicknameChange,
   onSaveNickname,
   onClaimDaily,
   onClaimWeeklyMission,
   onClaimPassReward,
-  onClaimStage,
   onOpenShop,
   onPurchaseItem,
   onClaimAdReward,
   onSetMainCharacter,
   onLevelUpCharacter,
-  onFriendInputChange,
-  onGuildNameChange,
-  onGuildJoinInputChange,
-  onInviteFriend,
-  onRemoveFriend,
-  onBlockFriend,
-  onReportFriend,
   onStartVersus,
-  onCreateGuild,
-  onJoinGuild,
-  onLeaveGuild,
-  onKickGuildMember,
 }: {
   route: Exclude<LobbyRoute, "home">;
   player: PlayerProfile | null;
@@ -268,44 +247,25 @@ export function LobbyMetaScreen({
   stageProgress: StageProgress | null;
   profileStats: PlayerStats | null;
   profileStatsLoading: boolean;
-  friendCode: string;
-  friends: FriendEntry[];
-  friendInput: string;
-  guildState: GuildState | null;
-  guildNameInput: string;
-  guildJoinInput: string;
-  socialLoading: boolean;
+  social: Social;
   versusStarting: boolean;
   characterDex: CharacterDexEntry[];
-  best: number;
   notice: Notice;
   canStart: boolean;
   onBack: () => void;
-  onPlay: () => void;
+  onPlayStage: (stage: number) => void;
   onNotify: (text: string) => void;
   onNicknameChange: (value: string) => void;
   onSaveNickname: () => void;
   onClaimDaily: () => void;
   onClaimWeeklyMission: (missionId: string) => void;
   onClaimPassReward: (level: number, track: SeasonPassTrack) => void;
-  onClaimStage: () => void;
   onOpenShop: () => void;
   onPurchaseItem: (item: ShopItem) => void;
   onClaimAdReward: () => void;
   onSetMainCharacter: (animal: CharacterId) => void;
   onLevelUpCharacter: (character: CharacterDexEntry) => void;
-  onFriendInputChange: (value: string) => void;
-  onGuildNameChange: (value: string) => void;
-  onGuildJoinInputChange: (value: string) => void;
-  onInviteFriend: () => void;
-  onRemoveFriend: (friendId: string) => void;
-  onBlockFriend: (friendId: string) => void;
-  onReportFriend: (friendId: string) => void;
   onStartVersus: () => void;
-  onCreateGuild: () => void;
-  onJoinGuild: () => void;
-  onLeaveGuild: () => void;
-  onKickGuildMember: (memberId: string) => void;
 }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -348,11 +308,10 @@ export function LobbyMetaScreen({
           {route === "world" && (
             <WorldPanel
               progress={stageProgress}
-              best={best}
               mainCharacter={mainCharacter}
+              hearts={hearts}
               canStart={canStart}
-              onPlay={onPlay}
-              onClaimStage={onClaimStage}
+              onPlay={onPlayStage}
             />
           )}
           {route === "daily" && (
@@ -387,35 +346,15 @@ export function LobbyMetaScreen({
           )}
           {route === "social" && (
             <SocialPanel
-              code={friendCode}
-              friends={friends}
-              input={friendInput}
+              social={social}
+              currentUserId={player?.uid ?? ""}
               mainCharacter={mainCharacter}
-              loading={socialLoading}
+              hearts={hearts}
               canStart={canStart}
               versusStarting={versusStarting}
               onNotify={onNotify}
-              onInputChange={onFriendInputChange}
-              onInviteFriend={onInviteFriend}
-              onRemoveFriend={onRemoveFriend}
-              onBlockFriend={onBlockFriend}
-              onReportFriend={onReportFriend}
               onStartVersus={onStartVersus}
-            >
-              <GuildPanel
-                state={guildState}
-                currentUserId={player?.uid ?? ""}
-                nameInput={guildNameInput}
-                joinInput={guildJoinInput}
-                loading={socialLoading}
-                onNameChange={onGuildNameChange}
-                onJoinInputChange={onGuildJoinInputChange}
-                onCreateGuild={onCreateGuild}
-                onJoinGuild={onJoinGuild}
-                onLeaveGuild={onLeaveGuild}
-                onKickMember={onKickGuildMember}
-              />
-            </SocialPanel>
+            />
           )}
           {route === "collection" && characterDex.length > 0 && (
             <CollectionPanel
@@ -533,58 +472,60 @@ function ProfilePanel({
 
 function WorldPanel({
   progress,
-  best,
   mainCharacter,
+  hearts,
   canStart,
   onPlay,
-  onClaimStage,
 }: {
   progress: StageProgress | null;
-  best: number;
   mainCharacter: Animal;
+  hearts: number;
   canStart: boolean;
-  onPlay: () => void;
-  onClaimStage: () => void;
+  onPlay: (stage: number) => void;
 }) {
-  const current = progress?.currentStage ?? 1;
-  const finished = current > STAGE_COUNT;
-  const earned = stageStarsFromScore(best);
-  const gain = finished ? 0 : Math.max(0, earned - (progress?.stars[String(current)] ?? 0));
+  const [picked, setPicked] = useState<number | null>(null);
+  const stage = picked ?? Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
+  const stars = progress?.stars[String(stage)] ?? 0;
   const total = Object.values(progress?.stars ?? {}).reduce((sum, value) => sum + value, 0);
-  const nextGoal = STAGE_STAR_SCORES[earned];
 
   return (
-    <Layout stage={<WorldMap progress={progress} animal={mainCharacter} />}>
-      <div className="group">
-        <div className="group-head">
-          <h2>{finished ? "모든 스테이지를 지났어요" : `스테이지 ${current}`}</h2>
-          <span className="num">
-            모은 별 {total} / {STAGE_COUNT * 3}
-          </span>
-        </div>
+    <Layout
+      stage={
+        <WorldMap
+          progress={progress}
+          animal={mainCharacter}
+          selected={stage}
+          onSelect={setPicked}
+        />
+      }
+    >
+      <Group title={`스테이지 ${stage}`} note={`모은 별 ${total} / ${STAGE_COUNT * 3}`}>
+        <ol className="stage-goals" aria-label="별을 받는 점수">
+          {stageGoals(stage).map((goal, i) => (
+            <li key={goal} className={i < stars ? "on" : ""}>
+              <span role="img" aria-label={`별 ${i + 1}개${i < stars ? ", 땄어요" : ""}`}>
+                {Array.from({ length: i + 1 }, (_, n) => (
+                  <Icon key={n} name="star" size={18} />
+                ))}
+              </span>
+              <strong className="num">{formatNumber(goal)}</strong>
+            </li>
+          ))}
+        </ol>
         <p className="quiet num">
-          {best <= 0
-            ? "한 판을 끝내면 별을 받고 다음으로 가요."
-            : finished
-              ? `내 최고 점수는 ${formatNumber(best)}점이에요.`
-              : `내 최고 ${formatNumber(best)}점은 별 ${earned}개예요.${
-                  nextGoal ? ` ${formatNumber(nextGoal)}점이면 ${earned + 1}개를 받아요.` : ""
-                }`}
+          {stars < 3
+            ? `별을 새로 딸 때마다 보상으로 별 ${STAGE_STAR_REWARD}개를 받아요.`
+            : "별을 모두 딴 스테이지예요."}
         </p>
-      </div>
-      <div className={gain > 0 ? "actions" : "actions one"}>
-        {gain > 0 && (
-          <button type="button" className="btn-primary" onClick={onClaimStage}>
-            별 {gain * STAGE_STAR_REWARD}개 받기
-          </button>
-        )}
+      </Group>
+      <div className="actions one">
         <button
           type="button"
-          className={gain > 0 ? "btn-secondary" : "btn-primary"}
-          onClick={onPlay}
+          className="btn-primary"
+          onClick={() => onPlay(stage)}
           disabled={!canStart}
         >
-          도전
+          {hearts > 0 ? (stars > 0 ? "다시 도전" : "도전") : "하트 채우는 중"}
         </button>
       </div>
     </Layout>
@@ -966,38 +907,25 @@ function ShopPanel({
 /* ---- 친구 ---- */
 
 function SocialPanel({
-  code,
-  friends,
-  input,
+  social,
+  currentUserId,
   mainCharacter,
-  loading,
+  hearts,
   canStart,
   versusStarting,
   onNotify,
-  onInputChange,
-  onInviteFriend,
-  onRemoveFriend,
-  onBlockFriend,
-  onReportFriend,
   onStartVersus,
-  children,
 }: {
-  code: string;
-  friends: FriendEntry[];
-  input: string;
+  social: Social;
+  currentUserId: string;
   mainCharacter: Animal;
-  loading: boolean;
+  hearts: number;
   canStart: boolean;
   versusStarting: boolean;
   onNotify: (text: string) => void;
-  onInputChange: (value: string) => void;
-  onInviteFriend: () => void;
-  onRemoveFriend: (friendId: string) => void;
-  onBlockFriend: (friendId: string) => void;
-  onReportFriend: (friendId: string) => void;
   onStartVersus: () => void;
-  children: ReactNode;
 }) {
+  const { code, friends, loading } = social;
   const [managing, setManaging] = useState("");
   const rival = mainCharacter === "cat" ? "puppy" : "cat";
   const copy = async () => {
@@ -1030,7 +958,7 @@ function SocialPanel({
           onClick={onStartVersus}
           disabled={!canStart || versusStarting}
         >
-          {versusStarting ? "상대를 찾는 중" : "대전 찾기"}
+          {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 채우는 중"}
         </button>
       </div>
 
@@ -1048,11 +976,11 @@ function SocialPanel({
             복사
           </button>
         </div>
-        <form className="field-row" onSubmit={submit(onInviteFriend)}>
+        <form className="field-row" onSubmit={submit(social.invite)}>
           <input
-            value={input}
+            value={social.friendInput}
             maxLength={6}
-            onChange={(event) => onInputChange(event.target.value)}
+            onChange={(event) => social.setFriendInput(event.target.value)}
             placeholder="친구 코드 6자리"
             aria-label="친구 코드"
             autoCapitalize="characters"
@@ -1061,7 +989,7 @@ function SocialPanel({
             spellCheck={false}
             enterKeyHint="done"
           />
-          <button type="submit" disabled={loading || input.length !== 6}>
+          <button type="submit" disabled={loading || social.friendInput.length !== 6}>
             추가
           </button>
         </form>
@@ -1090,7 +1018,7 @@ function SocialPanel({
                   <div className="friend-actions">
                     <button
                       type="button"
-                      onClick={() => onReportFriend(friend.id)}
+                      onClick={() => void social.report(friend.id)}
                       disabled={loading}
                     >
                       신고
@@ -1099,13 +1027,13 @@ function SocialPanel({
                       label="차단"
                       again="정말 차단"
                       disabled={loading}
-                      onConfirm={() => onBlockFriend(friend.id)}
+                      onConfirm={() => void social.block(friend.id)}
                     />
                     <AskAgain
                       label="삭제"
                       again="정말 삭제"
                       disabled={loading}
-                      onConfirm={() => onRemoveFriend(friend.id)}
+                      onConfirm={() => void social.remove(friend.id)}
                     />
                   </div>
                 )}
@@ -1115,7 +1043,7 @@ function SocialPanel({
         )}
       </Group>
 
-      {children}
+      <GuildGroup social={social} currentUserId={currentUserId} />
     </Layout>
   );
 }
@@ -1157,31 +1085,8 @@ function AskAgain({
 
 /* ---- 길드 ---- */
 
-function GuildPanel({
-  state,
-  currentUserId,
-  nameInput,
-  joinInput,
-  loading,
-  onNameChange,
-  onJoinInputChange,
-  onCreateGuild,
-  onJoinGuild,
-  onLeaveGuild,
-  onKickMember,
-}: {
-  state: GuildState | null;
-  currentUserId: string;
-  nameInput: string;
-  joinInput: string;
-  loading: boolean;
-  onNameChange: (value: string) => void;
-  onJoinInputChange: (value: string) => void;
-  onCreateGuild: () => void;
-  onJoinGuild: () => void;
-  onLeaveGuild: () => void;
-  onKickMember: (memberId: string) => void;
-}) {
+function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: string }) {
+  const { guild: state, loading } = social;
   const guild = state?.guild ?? null;
   const boss = state?.boss ?? guild?.boss ?? null;
   const canManageMembers = Boolean(guild && currentUserId && guild.ownerId === currentUserId);
@@ -1192,25 +1097,25 @@ function GuildPanel({
   if (!guild) {
     return (
       <Group title="길드" note="함께 주간 보스를 잡아요">
-        <form className="field-row" onSubmit={submit(onCreateGuild)}>
+        <form className="field-row" onSubmit={submit(social.createGuild)}>
           <input
-            value={nameInput}
+            value={social.guildName}
             maxLength={16}
-            onChange={(event) => onNameChange(event.target.value)}
+            onChange={(event) => social.setGuildName(event.target.value)}
             placeholder="새 길드 이름"
             aria-label="새 길드 이름"
             autoComplete="off"
             enterKeyHint="done"
           />
-          <button type="submit" disabled={loading || nameInput.length < 2}>
+          <button type="submit" disabled={loading || social.guildName.trim().length < 2}>
             만들기
           </button>
         </form>
-        <form className="field-row" onSubmit={submit(onJoinGuild)}>
+        <form className="field-row" onSubmit={submit(social.joinGuild)}>
           <input
-            value={joinInput}
+            value={social.guildId}
             maxLength={32}
-            onChange={(event) => onJoinInputChange(event.target.value)}
+            onChange={(event) => social.setGuildId(event.target.value)}
             placeholder="길드 ID"
             aria-label="길드 ID"
             autoCapitalize="none"
@@ -1219,7 +1124,7 @@ function GuildPanel({
             spellCheck={false}
             enterKeyHint="done"
           />
-          <button type="submit" disabled={loading || !joinInput}>
+          <button type="submit" disabled={loading || !social.guildId}>
             가입
           </button>
         </form>
@@ -1237,7 +1142,7 @@ function GuildPanel({
           label="나가기"
           again="정말 나가기"
           disabled={loading}
-          onConfirm={onLeaveGuild}
+          onConfirm={() => void social.leaveGuild()}
         />
       </div>
       <div className="row">
@@ -1270,7 +1175,7 @@ function GuildPanel({
                 label="내보내기"
                 again="정말 내보내기"
                 disabled={loading}
-                onConfirm={() => onKickMember(member.id)}
+                onConfirm={() => void social.kick(member.id)}
               />
             )}
           </li>

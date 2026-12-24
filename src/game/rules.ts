@@ -1,4 +1,4 @@
-import type { CharacterDexEntry, ShopItem } from "@/lib/liveOps";
+import type { CharacterDexEntry } from "@/lib/liveOps";
 import type { AuthProviderId, CharacterId, PlayerProfile } from "@/lib/player";
 
 export const GAME_SECONDS = 60;
@@ -531,6 +531,11 @@ export function missionProgress(
   return stats[mission.metric];
 }
 
+/** 친구 코드·복원 코드에 쓰는 글자만 대문자로 남긴다. */
+export function codeOnly(value: string) {
+  return value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
 /** 받침에 맞는 조사를 붙인다. josa("초코단", "을", "를") → "초코단을" */
 export function josa(word: string, closed: string, open: string) {
   const code = word.charCodeAt(word.length - 1);
@@ -549,13 +554,6 @@ export function formatHeartWait(ms: number) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-/** 별 1·2·3개를 받는 점수. */
-export const STAGE_STAR_SCORES = [1, 15000, 30000];
-
-export function stageStarsFromScore(value: number) {
-  return STAGE_STAR_SCORES.filter((goal) => value >= goal).length;
 }
 
 export function characterLevelCost(character: CharacterDexEntry) {

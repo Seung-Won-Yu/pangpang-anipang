@@ -2,7 +2,7 @@ import type { Animal } from "./engine";
 import { COLS } from "./engine";
 import type { PopCell } from "./rush";
 
-export const ANIMAL_COLOR: Record<Animal, [string, string]> = {
+const ANIMAL_COLOR: Record<Animal, [string, string]> = {
   puppy: ["#4b9bee", "#a8dcff"],
   cat: ["#8a63e8", "#cdb6ff"],
   rabbit: ["#f25f98", "#ffc0d8"],

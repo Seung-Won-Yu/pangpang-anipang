@@ -7,14 +7,14 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
+    // .claude에는 다른 작업용 사본(worktree)이 생긴다
     ignores: [
       "dist",
-      ".output",
+      ".claude",
       ".playwright-cli",
-      ".vinxi",
       "output",
       "design",
-      "functions/lib",
+      "**/functions/lib",
       "애니팡디자인",
     ],
   },

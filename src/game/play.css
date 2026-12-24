@@ -48,6 +48,11 @@
   -webkit-text-stroke: 0.2em #1f5f94;
   paint-order: stroke fill;
 }
+/* 내 최고 기록을 넘은 뒤에는 결과 화면의 신기록과 같은 금색이 된다 */
+.play-score strong.record {
+  color: #ffe169;
+  -webkit-text-stroke-color: #b23a00;
+}
 .play-score small {
   padding: 2px 8px;
   border-radius: 99px;
@@ -416,6 +421,12 @@
   align-self: start;
   margin-top: -40px;
   -webkit-text-stroke-color: #b3135f;
+}
+.announcer .goal {
+  align-self: start;
+  margin-top: -40px;
+  color: #ffe169;
+  -webkit-text-stroke-color: #b23a00;
 }
 .announcer .note {
   align-self: start;

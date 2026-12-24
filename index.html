@@ -3,12 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="60초 캐주얼 매치 퍼즐, ANI PANG PARTY" />
-    <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" />
     <title>ANI PANG PARTY</title>
+    <meta name="description" content="60초 캐주얼 매치 퍼즐, ANI PANG PARTY" />
+    <meta name="theme-color" content="#53b9f2" />
+    <meta property="og:title" content="ANI PANG PARTY" />
+    <meta property="og:description" content="60초 동안 동물 블록을 맞춰 터뜨리는 퍼즐" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- 첫 화면에서 가장 큰 그림. 스크립트를 기다리지 않고 받는다 -->
+    <link
+      rel="preload"
+      as="image"
+      imagesrcset="/src/assets/party-hero-960.webp 960w, /src/assets/party-hero.webp 1323w"
+      imagesizes="(min-width: 900px) 620px, 88vw"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      화면 문구에 쓰는 글자만 담은 글꼴은 vite.config.ts가 이 뒤에 넣는다.
+      아래는 별명처럼 문구에 없는 글자가 나올 때만 조각을 받아 쓰는 전체 글꼴이다.
+    -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Jua&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
   </head>
   <body>
     <div id="root"></div>

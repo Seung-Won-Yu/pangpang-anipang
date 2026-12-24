@@ -36,7 +36,7 @@ const floaters: {
   { animal: "cat", x: 2, y: 62, size: 0.66, tilt: 12, depth: 0.55 },
 ];
 
-export interface LobbyHomeProps {
+interface LobbyHomeProps {
   /** 화면이 열릴 때 초점을 둘 곳. 비어 있으면 옮기지 않는다. */
   focusOn: RefObject<LobbyRoute | null>;
   nickname: string;

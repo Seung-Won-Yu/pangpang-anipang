@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
 import { bodyImg } from "./art";
 import { Burst } from "./burst";
 import { ANIMALS, type Animal } from "./engine";
+import { stageGoals } from "./goals";
 import { Icon } from "./icons";
 import { RollingNumber } from "./PlayScreen";
 import {
@@ -17,6 +19,16 @@ import type { RushResult } from "./rush";
 import { Scene } from "./Scene";
 import { sfx } from "./sound";
 
+/** 월드 스테이지에 도전한 결과. */
+export interface StageResult {
+  stage: number;
+  stars: number;
+  /** 이 판 전까지 딴 별 */
+  before: number;
+  /** 이어서 할 스테이지. 통과하면 다음 스테이지가 된다. */
+  next: number;
+}
+
 export function ResultScreen({
   result,
   previousBest,
@@ -26,6 +38,7 @@ export function ResultScreen({
   hearts,
   canReplay,
   saving,
+  stage,
   versus,
   versusResult,
   rankingMessage,
@@ -42,6 +55,7 @@ export function ResultScreen({
   hearts: number;
   canReplay: boolean;
   saving: boolean;
+  stage: StageResult | null;
   versus: VersusQueueResult | null;
   versusResult: VersusFinishResult | null;
   rankingMessage: string;
@@ -52,18 +66,22 @@ export function ResultScreen({
 }) {
   const { score, maxCombo, feverCount, stats } = result;
   const record = score > previousBest;
+  const newStars = stage ? Math.max(0, stage.stars - stage.before) : 0;
+  const cheer = score > 0 && (record || newStars > 0 || versusResult?.result === "win");
   // 마지막까지 밀던 손가락이 버튼을 누르지 않게 잠깐 기다린다
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setArmed(true), 420);
-    if (record && score > 0) sfx.record();
     return () => window.clearTimeout(timer);
-  }, [record, score]);
+  }, []);
+  useEffect(() => {
+    if (cheer) sfx.record();
+  }, [cheer]);
 
-  // 신기록 축포
+  // 신기록·통과·승리 축포
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (!record || score <= 0) return;
+    if (!cheer) return;
     const burst = new Burst(canvas.current!, canvas.current!);
     const timers = [0, 260, 520, 860].map((wait, wave) =>
       window.setTimeout(() => {
@@ -83,20 +101,26 @@ export function ResultScreen({
       timers.forEach((timer) => window.clearTimeout(timer));
       burst.stop();
     };
-  }, [record, score]);
+  }, [cheer]);
 
   const title = versusResult
     ? versusResult.result === "win"
       ? "대전에서 이겼어요!"
       : "아깝게 졌어요"
-    : score <= 0
-      ? "한 번 더 해 볼까요?"
-      : record
-        ? "최고 기록이에요!"
-        : "60초 끝!";
+    : stage
+      ? stage.stars > 0
+        ? `스테이지 ${stage.stage} 통과!`
+        : `스테이지 ${stage.stage}, 조금만 더!`
+      : score <= 0
+        ? "한 번 더 해 볼까요?"
+        : record
+          ? "최고 기록이에요!"
+          : "60초 끝!";
   const gap = previousBest - score;
+  const nextGoal = stage && stageGoals(stage.stage)[stage.stars];
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
   const notes = [
+    newStars > 0 && `새로 딴 별 보상으로 별 +${newStars * STAGE_STAR_REWARD}`,
     versusResult &&
       `대전 보상 RP ${signed(versusResult.rpDelta)}, 별 ${signed(versusResult.rewards.stars)}`,
     result.missionDone && `미션 보너스 ${formatNumber(stats.missionBonus)}점을 받았어요`,
@@ -104,11 +128,20 @@ export function ResultScreen({
     reward?.unlockedPang && "이제 팡이와 보너스 블록이 나와요",
   ].filter(Boolean) as string[];
 
+  const again = !stage
+    ? "한 판 더"
+    : stage.next > stage.stage
+      ? `스테이지 ${stage.next} 도전`
+      : "다시 도전";
+
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current!.focus({ preventScroll: true }), []);
 
   return (
-    <main className={`screen result ${record && score > 0 ? "record" : ""}`} data-armed={armed}>
+    <main
+      className={`screen result ${record && score > 0 ? "record" : ""} ${cheer ? "cheer" : ""}`}
+      data-armed={armed}
+    >
       <Scene />
       <div className="result-grid result-modal">
         <section className="result-hero">
@@ -116,6 +149,19 @@ export function ResultScreen({
           <h1 ref={heading} tabIndex={-1}>
             {title}
           </h1>
+          {stage && (
+            <div className="result-stars" role="img" aria-label={`별 ${stage.stars}개`}>
+              {[1, 2, 3].map((n) => (
+                <i
+                  key={n}
+                  className={n <= stage.stars ? "on" : ""}
+                  style={{ "--n": n } as CSSProperties}
+                >
+                  <Icon name="star" />
+                </i>
+              ))}
+            </div>
+          )}
           <div className="result-face">
             <img src={bodyImg[mainCharacter]} alt="" draggable={false} />
           </div>
@@ -123,13 +169,15 @@ export function ResultScreen({
             <RollingNumber value={score} ms={700} />
           </strong>
           <p className="num">
-            {record
-              ? previousBest > 0
-                ? `지난 최고 ${formatNumber(previousBest)}`
-                : "첫 기록을 남겼어요"
-              : gap > 0
-                ? `최고 기록까지 ${formatNumber(gap)}`
-                : "최고 기록과 같아요"}
+            {nextGoal
+              ? `${stage.stars ? `별 ${stage.stars + 1}개` : "통과"}까지 ${formatNumber(nextGoal - score)}`
+              : record
+                ? previousBest > 0
+                  ? `지난 최고 ${formatNumber(previousBest)}`
+                  : "첫 기록을 남겼어요"
+                : gap > 0
+                  ? `최고 기록까지 ${formatNumber(gap)}`
+                  : "최고 기록과 같아요"}
           </p>
         </section>
 
@@ -179,7 +227,7 @@ export function ResultScreen({
             onClick={onReplay}
             disabled={!canReplay}
           >
-            {saving ? "기록 저장 중" : canReplay ? "한 판 더" : "하트 채우는 중"}
+            {saving ? "기록 저장 중" : canReplay ? again : "하트 채우는 중"}
           </button>
           <p className="hearts">
             <span className="heart-row" aria-hidden="true">
@@ -194,7 +242,7 @@ export function ResultScreen({
           <nav className="menu three" aria-label="다음 할 일">
             <button type="button" onClick={onLobby}>
               <Icon name="back" />
-              <span>로비로</span>
+              <span>{stage ? "월드로" : "로비로"}</span>
             </button>
             <button type="button" onClick={onRanking}>
               <Icon name="trophy" />

@@ -1,7 +1,8 @@
 """블록 타일과 로비 그림을 원본 PNG에서 다시 만든다.
 
 실행: python3 tools/build_art.py   (Pillow 필요, 앱 의존성은 아님)
-출력: src/assets/tiles/<동물>-{160,288}.webp, src/assets/body/<동물>.webp, src/assets/party-hero{,-960}.webp
+출력: src/assets/tiles/<동물>-{160,288}.webp, src/assets/body/<동물>.webp, src/assets/party-hero{,-960}.webp,
+      public/{favicon,icon-192,icon-512,apple-touch-icon}.png
 """
 
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent / "src" / "assets"
+PUBLIC = ROOT.parent.parent / "public"
 S = 1152  # 4배로 그려서 줄인다
 
 # 바탕색(위, 아래, 옆면)과 얼굴이 가운데 오도록 하는 배율·중심(원본 512 기준)
@@ -121,9 +123,18 @@ def drop_floor_shadow(art, top, gaps=False):
                 if near in left:
                     left.discard(near)
                     stack.append(near)
-        if not rooted and len(blob) < 400:
+        if not rooted and len(blob) < 1000:
             for x, y in blob:
                 px[x, y] = (0, 0, 0, 0)
+    if gaps:
+        return art
+
+    # 발에 붙은 실 같은 테두리: 5px보다 가는 곳만 지운다
+    solid = art.getchannel("A").point(lambda v: 255 if v > 0 else 0)
+    thick = solid.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))
+    keep = Image.new("L", art.size, 255)
+    keep.paste(thick.crop((0, top + 14, w, h)), (0, top + 14))
+    art.putalpha(ImageChops.multiply(art.getchannel("A"), keep))
     return art
 
 
@@ -151,6 +162,25 @@ def hero():
     phone.save(ROOT / "party-hero-960.webp", quality=80, method=6)
 
 
+def icons():
+    """브라우저 탭과 홈 화면 아이콘. 홈 화면 것은 기기가 모서리를 깎으므로 바탕을 끝까지 채운다."""
+    face = tile("puppy")
+    for name, px in (("favicon", 64), ("icon-192", 192)):
+        face.resize((px, px), Image.LANCZOS).save(PUBLIC / f"{name}.png", optimize=True)
+
+    # 동그랗게 깎는 기기에서도 얼굴과 발이 남게 가운데 70%에 넣는다
+    (top, bottom, _), _, _ = ANIMALS["puppy"]
+    art = drop_floor_shadow(Image.open(ROOT / "puppy.png").convert("RGBA"), 440)
+    art = art.crop(art.getbbox())
+    art = art.resize((round(art.width * S * 0.7 / art.height), round(S * 0.7)), Image.LANCZOS)
+    full = gradient(top, bottom).convert("RGBA")
+    full.alpha_composite(art, ((S - art.width) // 2, (S - art.height) // 2))
+    for name, px in (("apple-touch-icon", 180), ("icon-512", 512)):
+        full.convert("RGB").resize((px, px), Image.LANCZOS).save(
+            PUBLIC / f"{name}.png", optimize=True
+        )
+
+
 if __name__ == "__main__":
     for folder in ("tiles", "body"):
         (ROOT / folder).mkdir(exist_ok=True)
@@ -158,5 +188,6 @@ if __name__ == "__main__":
         tile(animal)
         body(animal)
     hero()
-    for f in sorted([*ROOT.glob("*/*.webp"), *ROOT.glob("party-hero*.webp")]):
+    icons()
+    for f in sorted([*ROOT.glob("*/*.webp"), *ROOT.glob("party-hero*.webp"), *PUBLIC.glob("*.png")]):
         print(f.name, Image.open(f).size, f"{f.stat().st_size / 1024:.1f}KB")

@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { bodyImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
+import { stageGoals } from "./goals";
 import { Icon, type IconName } from "./icons";
 import type { Rush } from "./rush";
 import {
@@ -10,6 +11,7 @@ import {
   GAME_SECONDS,
   MAX_ACTIVE_PANG_BOMBS,
   formatNumber,
+  josa,
 } from "./rules";
 import { Scene } from "./Scene";
 import { isSoundOn, setSound, sfx, unlockSound } from "./sound";
@@ -27,6 +29,8 @@ const boosters: { key: BoosterKey; icon: IconName; label: string }[] = [
 export const PlayScreen = memo(function PlayScreen({
   rush,
   specialsUnlocked,
+  best,
+  stage,
   rival,
   buddy,
   onQuit,
@@ -34,7 +38,11 @@ export const PlayScreen = memo(function PlayScreen({
   rush: Rush;
   specialsUnlocked: boolean;
   buddy: Animal;
-  rival: { nickname: string; scoreTarget: number } | null;
+  best: number;
+  /** 도전 중인 월드 스테이지 */
+  stage: number | null;
+  /** 대전 상대의 이름 */
+  rival: string | null;
   onQuit: () => void;
 }) {
   const fever = useHud(rush, (hud) => hud.fever);
@@ -56,6 +64,8 @@ export const PlayScreen = memo(function PlayScreen({
       if (fx.type === "warn") sfx.warn();
       if (fx.type === "timeup") sfx.end();
       if (fx.type === "smash") sfx.smash();
+      if (fx.type === "mark") sfx.record();
+      if (fx.type === "lead" && fx.ahead) sfx.reward();
       if (fx.type === "time" && fx.lucky) sfx.special();
     });
     rush.start();
@@ -80,7 +90,7 @@ export const PlayScreen = memo(function PlayScreen({
           >
             <Icon name="pause" />
           </button>
-          <Score rush={rush} rival={rival} />
+          <Score rush={rush} best={best} stage={stage} rival={rival} />
           <SoundButton />
         </header>
         <TimeBar rush={rush} />
@@ -88,8 +98,8 @@ export const PlayScreen = memo(function PlayScreen({
         <div className="play-board">
           <Buddy rush={rush} animal={buddy} />
           <Board rush={rush} />
-          <Announcer rush={rush} />
-          <PauseSheet rush={rush} onQuit={onQuit} />
+          <Announcer rush={rush} rival={rival} />
+          <PauseSheet rush={rush} back={stage ? "월드" : "로비"} onQuit={onQuit} />
         </div>
         <footer className="play-foot">
           <MissionLine rush={rush} />
@@ -101,7 +111,7 @@ export const PlayScreen = memo(function PlayScreen({
   );
 });
 
-export function SoundButton() {
+function SoundButton() {
   const [on, setOn] = useState(isSoundOn);
   return (
     <button
@@ -153,29 +163,45 @@ export function RollingNumber({
 
 function Score({
   rush,
+  best,
+  stage,
   rival,
 }: {
   rush: Rush;
-  rival: { nickname: string; scoreTarget: number } | null;
+  best: number;
+  stage: number | null;
+  rival: string | null;
 }) {
   const score = useHud(rush, (hud) => hud.score);
   const gap = useHud(rush, (hud) => hud.paceGap);
   const waiting = useHud(rush, (hud) => hud.phase === "ready");
+  const goals = stage ? stageGoals(stage) : [];
+  const next = goals.findIndex((goal) => score < goal);
+  const ready = stage
+    ? `스테이지 ${stage}, 목표 ${formatNumber(goals[0])}점`
+    : rival
+      ? `${josa(rival, "과", "와")} 대전`
+      : rush.perk.note;
   return (
     <div className="play-score">
-      <strong className="num" aria-label={`점수 ${formatNumber(score)}`}>
+      <strong
+        className={`num ${best > 0 && score > best ? "record" : ""}`}
+        aria-label={`점수 ${formatNumber(score)}`}
+      >
         <RollingNumber value={score} />
       </strong>
-      {waiting && rush.perk.note ? (
-        <small>{rush.perk.note}</small>
-      ) : rival ? (
-        <small className="num">
-          {rival.nickname} {formatNumber(rival.scoreTarget)}
+      {waiting ? (
+        ready && <small className="num">{ready}</small>
+      ) : stage ? (
+        <small className={`num ${next === 0 ? "" : "ahead"}`}>
+          {next < 0
+            ? "별 3개를 다 땄어요"
+            : `${next ? `별 ${next + 1}개` : "통과"}까지 ${formatNumber(goals[next] - score)}`}
         </small>
       ) : (
         gap !== null && (
           <small className={`num ${gap >= 0 ? "ahead" : "behind"}`}>
-            내 최고보다 {gap >= 0 ? "+" : "−"}
+            {rival ?? "내 최고"}보다 {gap >= 0 ? "+" : "−"}
             {formatNumber(Math.abs(gap))}
           </small>
         )
@@ -209,7 +235,7 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
           380,
         );
       }
-      if (fx.type === "time" && fx.lucky)
+      if ((fx.type === "time" && fx.lucky) || fx.type === "mark")
         act(
           [
             { transform: "none" },
@@ -391,10 +417,10 @@ function Boosters({ rush }: { rush: Rush }) {
   );
 }
 
-type Notice = { id: number; text: string; tone: "count" | "fever" | "last" | "note" };
+type Notice = { id: number; text: string; tone: "count" | "fever" | "goal" | "last" | "note" };
 
 /** 보드 한가운데에 잠깐 떴다 사라지는 말. 입력은 가리지 않는다. */
-function Announcer({ rush }: { rush: Rush }) {
+function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   useEffect(() => {
     let id = 0;
@@ -416,6 +442,9 @@ function Announcer({ rush }: { rush: Rush }) {
       if (fx.type === "smash") setNotice(null);
       if (fx.type === "aim") say("깰 블록을 누르세요", "note", 1300);
       if (fx.type === "fuse") say("합체 팡!", "fever", 800);
+      if (fx.type === "mark") say(fx.text, "goal", 1200);
+      if (fx.type === "lead")
+        say(fx.ahead ? "역전!" : `${rival}에게 따라잡혔어요`, fx.ahead ? "goal" : "note", 1000);
       if (fx.type === "timeup") say("시간 끝!", "count", 1200);
       if (fx.type === "lastpang") say(`마지막 팡 +${formatNumber(fx.bonus)}`, "last", 1500);
     });
@@ -423,7 +452,7 @@ function Announcer({ rush }: { rush: Rush }) {
       off();
       window.clearTimeout(timer);
     };
-  }, [rush]);
+  }, [rush, rival]);
   return (
     <div className="announcer" aria-live="polite">
       {notice && (
@@ -437,7 +466,7 @@ function Announcer({ rush }: { rush: Rush }) {
 
 const BEHIND = ".board-frame, .play-foot";
 
-function PauseSheet({ rush, onQuit }: { rush: Rush; onQuit: () => void }) {
+function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: () => void }) {
   const paused = useHud(rush, (hud) => hud.paused);
   const resuming = useHud(rush, (hud) => hud.resuming);
   const sheet = useRef<HTMLDivElement>(null);
@@ -463,7 +492,7 @@ function PauseSheet({ rush, onQuit }: { rush: Rush; onQuit: () => void }) {
             계속하기
           </button>
           <button type="button" className="btn-quiet" onClick={onQuit}>
-            그만하고 로비로
+            그만하고 {back}로
           </button>
         </>
       )}

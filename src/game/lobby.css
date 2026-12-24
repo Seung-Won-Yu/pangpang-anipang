@@ -82,6 +82,22 @@
   }
 }
 
+.crash {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: var(--gutter);
+  text-align: center;
+}
+.crash h1 {
+  font-size: var(--t-28);
+}
+.crash .btn-primary {
+  width: min(100%, 320px);
+  margin-top: 16px;
+}
+
 /* ---- 틀 ---- */
 
 .lobby-grid,
@@ -372,7 +388,7 @@
   transform-origin: 50% 100%;
   animation: arrive 0.6s var(--spring) both;
 }
-.result.record .result-face img {
+.result.cheer .result-face img {
   animation:
     arrive 0.6s var(--spring) both,
     cheer 0.62s 0.6s ease-in-out infinite;
@@ -396,6 +412,29 @@
   z-index: 1;
   font-size: var(--t-28);
   line-height: 1.2;
+}
+.result-stars {
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.result-stars i {
+  color: rgb(255 253 248 / 0.75);
+}
+.result-stars .on {
+  color: #ffc93a;
+  animation: arrive 0.42s calc(0.3s + var(--n) * 0.16s) var(--spring) both;
+}
+.result-stars .icon {
+  width: 44px;
+  height: 44px;
+  stroke: #b23a00;
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.result-stars i:not(.on) .icon {
+  stroke: rgb(110 52 14 / 0.3);
 }
 /* 그림이 허리에서 끝나는 동물도 있어서 점수가 그림 아랫부분을 덮는다 */
 .result-score {

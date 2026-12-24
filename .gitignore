@@ -19,6 +19,9 @@ design/
 .env.*
 !.env.example
 
+# Claude Code worktrees
+.claude/worktrees/
+
 # OS/editor noise
 .DS_Store
 *.log

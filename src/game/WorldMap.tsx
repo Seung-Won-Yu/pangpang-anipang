@@ -2,9 +2,9 @@ import type { CSSProperties } from "react";
 import type { StageProgress } from "@/lib/liveOps";
 import { bodyImg, tileImg } from "./art";
 import type { Animal } from "./engine";
+import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
 
-export const STAGE_COUNT = 12;
 const LAST = STAGE_COUNT - 1;
 
 /**
@@ -52,9 +52,19 @@ const place = (u: number, x?: number) => {
   return { left: `${x ?? spot.x}%`, top: `${spot.y}%`, "--near": spot.near } as CSSProperties;
 };
 
-/** 스테이지 12개가 놓인 길. 대표 동물이 지금 스테이지에 서 있고, 별을 받으면 다음 칸으로 간다. */
-export function WorldMap({ progress, animal }: { progress: StageProgress | null; animal: Animal }) {
-  const current = Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
+/** 스테이지가 놓인 길. 열린 발판을 누르면 대표 동물이 그리로 간다. */
+export function WorldMap({
+  progress,
+  animal,
+  selected,
+  onSelect,
+}: {
+  progress: StageProgress | null;
+  animal: Animal;
+  selected: number;
+  onSelect: (stage: number) => void;
+}) {
+  const reached = progress?.currentStage ?? 1;
   return (
     <div className="world-map">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -83,30 +93,35 @@ export function WorldMap({ progress, animal }: { progress: StageProgress | null;
         {Array.from({ length: STAGE_COUNT }, (_, index) => {
           const stage = index + 1;
           const stars = progress?.stars[String(stage)] ?? 0;
-          const state = stage === current ? "now" : stage < current ? "done" : "";
+          const open = stage <= reached;
+          const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "";
           return (
-            <li
-              key={stage}
-              className={`stop ${state}`}
-              style={place(index)}
-              aria-current={stage === current ? "step" : undefined}
-              aria-label={`스테이지 ${stage}, 별 ${stars}개`}
-            >
-              <b className="num">{stage}</b>
-              {stars > 0 && (
-                <span aria-hidden="true">
-                  {[1, 2, 3].map((n) => (
-                    <i key={n} className={n <= stars ? "on" : ""}>
-                      <Icon name="star" size={14} />
-                    </i>
-                  ))}
-                </span>
-              )}
+            <li key={stage}>
+              <button
+                type="button"
+                className={`stop ${state}`}
+                style={place(index)}
+                disabled={!open}
+                aria-current={stage === selected ? "step" : undefined}
+                aria-label={`스테이지 ${stage}, ${open ? `별 ${stars}개` : "잠김"}`}
+                onClick={() => onSelect(stage)}
+              >
+                <b className="num">{stage}</b>
+                {stars > 0 && (
+                  <span aria-hidden="true">
+                    {[1, 2, 3].map((n) => (
+                      <i key={n} className={n <= stars ? "on" : ""}>
+                        <Icon name="star" size={14} />
+                      </i>
+                    ))}
+                  </span>
+                )}
+              </button>
             </li>
           );
         })}
       </ol>
-      <span className="world-me" style={place(current - 1)} aria-hidden="true">
+      <span className="world-me" style={place(selected - 1)} aria-hidden="true">
         <img {...tileImg[animal]} sizes="80px" alt="" draggable={false} />
       </span>
     </div>
