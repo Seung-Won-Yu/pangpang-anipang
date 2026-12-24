@@ -914,16 +914,48 @@ img.item {
 .collection-card {
   gap: 4px;
   align-content: start;
-  min-height: 72px;
+  min-height: 104px;
+}
+/* 아래 안내 칸이 단추보다 28px 높다. 어느 동물을 골라도 목록 자리가 그대로이게 맞춘다 */
+.collection-card.locked {
+  min-height: 76px;
+}
+.dex-growth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: var(--t-14);
+}
+.dex-growth b {
+  color: #b32c00;
+}
+.dex-growth span {
+  color: var(--ink-soft);
 }
 .dex-lock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
   gap: 8px;
-  min-height: 52px;
+  align-content: center;
+  min-height: 80px;
+  padding: 12px 16px;
   border-radius: var(--r-m);
   background: #f4ead9;
+}
+.dex-lock p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dex-lock .icon {
+  flex: none;
+}
+.dex-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
 }
 
 @media (hover: hover) and (pointer: fine) {

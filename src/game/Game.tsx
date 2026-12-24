@@ -31,6 +31,7 @@ import {
   getStageProgress,
   getWeeklyMissionStatus,
   levelUpCharacter,
+  openCharacters,
   purchaseShopItem,
   setMainCharacter as saveMainCharacter,
   type CharacterDexEntry,
@@ -108,7 +109,6 @@ import {
   NICKNAME_KEY,
   ONBOARDING_KEY,
   type ProgressProfile,
-  RUN_PERKS,
   type RewardSummary,
   accountProviderLabels,
   createRunId,
@@ -124,6 +124,7 @@ import {
   pickMission,
   progressFromPlayer,
   resolveRunReward,
+  runPerk,
   savePace,
   saveProgress,
   stageStarsFromScore,
@@ -157,6 +158,8 @@ interface Finished {
   result: RushResult;
   previousBest: number;
   reward: RewardSummary;
+  /** 이 판으로 새로 만난 동물의 이름 */
+  opened: string[];
 }
 
 /** 첫 화면을 띄운 뒤 한가할 때 보드 그림과 메뉴 화면을 받아 둔다. */
@@ -278,7 +281,9 @@ export default function Game() {
     if (!localStorage.getItem(ONBOARDING_KEY)) setOnboardingOpen(true);
     setPlayerLoading(true);
     void ensurePlayer(initialName)
-      .then((profile) => {
+      .then(async (loaded) => {
+        // 예전 기록으로 이미 조건을 채운 동물을 연다
+        const { profile } = await openCharacters(loaded).catch(() => ({ profile: loaded }));
         setPlayer(profile);
         setNickname(profile.nickname);
         setBest((currentBest) => Math.max(currentBest, profile.bestScore));
@@ -433,9 +438,8 @@ export default function Game() {
     void claimHeartTimer(player)
       .then((result) => {
         setPlayer(result.profile);
-        if (result.claimed > 0) {
-          setHeartMessage(`하트 ${result.claimed}개 회복`);
-        }
+        // 안내 문구가 다음 하트까지 남은 시간을 가리지 않게 비운다
+        setHeartMessage("");
       })
       .catch(() => {
         setPlayer(readyProfile);
@@ -1084,6 +1088,7 @@ export default function Game() {
       return null;
     }
 
+    const mainAnimal = paid.profile.mainCharacter;
     void logTelemetryEvent("match_start", { mode: match.mode, savedOnline: match.savedOnline });
     setHeartMessage("");
     const replay: ReplayMove[] = [];
@@ -1097,7 +1102,7 @@ export default function Game() {
       onMove: ([r, c], dir) =>
         replay.push({ r, c, dir, t: Math.max(0, Date.now() - match.startedAtMs) }),
       onEnd: (result) => liveRef.current.finish(result),
-      perk: RUN_PERKS[paid.profile.mainCharacter],
+      perk: runPerk(mainAnimal, paid.profile.characterLevels[mainAnimal]),
       owned: paid.profile.inventory,
       onSpend: (kind) => liveRef.current.spend(kind),
     });
@@ -1140,7 +1145,7 @@ export default function Game() {
     );
     setProgress(reward.profile);
     saveProgress(reward.profile);
-    setFinished({ result, previousBest: best, reward: reward.summary });
+    setFinished({ result, previousBest: best, reward: reward.summary, opened: [] });
     if (score > best) {
       setBest(score);
       localStorage.setItem(BEST_KEY, String(score));
@@ -1215,6 +1220,11 @@ export default function Game() {
           }
         }
         await recordGuildContribution(nextPlayer, score).catch(() => null);
+        const dex = await openCharacters(nextPlayer).catch(() => null);
+        if (dex?.opened.length) {
+          nextPlayer = dex.profile;
+          setFinished((last) => last && { ...last, opened: dex.opened });
+        }
         setPlayer(nextPlayer);
         const nextProgress = progressFromPlayer(nextPlayer);
         setProgress(nextProgress);
@@ -1270,6 +1280,7 @@ export default function Game() {
 
   const activePlayer = player ? recoverHearts(player, heartTick) : null;
   const nextHeartAt = activePlayer ? getNextHeartAt(activePlayer) : null;
+  const heartWait = nextHeartAt ? formatHeartWait(nextHeartAt - heartTick) : null;
   const hearts = activePlayer?.hearts ?? 0;
   const canStart = !playerLoading && !starting && !saving && hearts > 0;
 
@@ -1332,9 +1343,11 @@ export default function Game() {
           result={finished.result}
           previousBest={finished.previousBest}
           reward={finished.reward}
+          opened={finished.opened}
           progress={progress}
           mainCharacter={mainCharacter}
           hearts={hearts}
+          heartWait={heartWait}
           canReplay={canStart}
           saving={saving}
           versus={run?.versus ?? null}
@@ -1359,7 +1372,7 @@ export default function Game() {
           level={progress.level}
           levelPercent={levelProgressPercent(progress)}
           hearts={hearts}
-          heartWait={nextHeartAt ? formatHeartWait(nextHeartAt - heartTick) : null}
+          heartWait={heartWait}
           best={best}
           leader={leaderboards.weekly[0] ?? null}
           daily={{
