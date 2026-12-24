@@ -6,11 +6,13 @@
 
 ![PangPang Anipang 로비](docs/images/pangpang-anipang-home.png)
 
+![피버가 켜진 60초 러시](docs/images/pangpang-anipang-play.png)
+
 ## 프로젝트 개요
 
 | 영역 | 구현 내용 |
 | --- | --- |
-| 게임 플레이 | 매치, 콤보, 피버, 4·5매치 특수 블록과 아이템 |
+| 게임 플레이 | 매치, 콤보, 피버, 4·5매치 특수 블록과 합체, 도움 아이템 |
 | 플레이 모드 | 60초 러시, 스테이지 진행, 로컬·온라인 대전 |
 | 메타 시스템 | 출석, 일일·주간 미션, 시즌 패스, 상점, 캐릭터 도감 |
 | 소셜 | 친구 코드, 친구 랭킹, 프로필과 공유 |
@@ -18,8 +20,11 @@
 
 ## 핵심 기능
 
-- 드래그 기반 블록 교환과 연쇄 매치
-- 콤보·피버·특수 블록에 따른 점수 보너스
+- 손가락을 따라오는 드래그. 다른 블록이 터지고 떨어지는 동안에도 계속 밀 수 있음
+- 4콤보마다 켜지는 5초 피버와, 맞바꾸면 합쳐져 더 크게 터지는 특수 블록
+- 내 최고 기록의 같은 시각 점수와 비교하는 실시간 표시, 판의 흐름에 반응하는 대표 동물
+- 음원 파일 없이 Web Audio로 만드는 효과음(게임 중 끄고 켤 수 있음)
+- 방향키와 스페이스만으로도 플레이 가능, 움직임 줄이기 설정 반영
 - 단계별 목표와 별점으로 이어지는 스테이지 진행
 - 로컬 봇 또는 Firebase Functions를 이용한 대전 세션
 - 오늘·주간·전체 범위의 로컬/온라인 랭킹
@@ -67,14 +72,35 @@ npm run verify
 ## 프로젝트 구조
 
 ```text
-src/game/            보드 엔진, 화면과 게임 상태
+src/game/Game.tsx    계정·하트·보상 저장과 화면 전환
+src/game/rush.ts     한 판의 진행(React와 분리된 엔진)
+src/game/engine.ts   매치 찾기, 특수 블록 범위 계산
+src/game/rules.ts    시간·점수·미션·성장 규칙과 저장 형식
+src/game/*.tsx       로비, 보드, 게임, 결과, 메뉴 화면과 화면별 CSS
+src/styles.css       색·글자 크기·간격 기준과 공용 단추
 src/lib/             플레이어, 랭킹, 대전, 미션, 소셜, Firebase 연결
 src/assets/          동물 캐릭터와 UI 이미지
+tools/build_art.py   원본 PNG에서 블록·로비 그림 만들기(Pillow 필요)
 functions/src/       Firebase Callable Functions
 docs/images/         README 화면 이미지
 firestore.rules      Firestore 접근 규칙
 DEPLOY.md            Cloudflare Pages·Firebase 배포 절차
 ```
+
+### 게임 진행과 화면의 분리
+
+`rush.ts`의 `Rush`가 시간·보드·점수를 갖고, 화면은 필요한 조각만 구독합니다. 점수나 콤보가 바뀌어도 보드는 다시 그리지 않고, 블록 이동은 브라우저 합성 단계에서 움직입니다. 입자와 점수 글자는 캔버스 하나에 그립니다.
+
+### 브라우저에 저장하는 값
+
+게임 화면이 직접 쓰는 키입니다. 계정·하트·랭킹은 `src/lib/`이 따로 저장합니다.
+
+| 키 | 내용 |
+| --- | --- |
+| `anipang-progress-v1` | 레벨, 별, 연속 도전 |
+| `anipang-best` | 최고 점수 |
+| `anipang-best-pace-v1` | 최고 기록 판의 초별 점수(없으면 비교 표시만 생략) |
+| `anipang-player-name`, `anipang-onboarding-seen`, `anipang-sound-v1` | 이름, 안내 확인, 소리 설정 |
 
 ## 배포
 

@@ -1,0 +1,530 @@
+import type { CharacterDexEntry, ShopItem } from "@/lib/liveOps";
+import type { AuthProviderId, PlayerProfile } from "@/lib/player";
+
+export const GAME_SECONDS = 60;
+export const FEVER_DURATION_MS = 5000;
+export const FEVER_TRIGGER_COMBO = 4;
+export const PANG_GAUGE_PER_MATCH_CELL = 5;
+export const PANG_GAUGE_SPECIAL_BONUS = 10;
+export const MAX_ACTIVE_PANG_BOMBS = 3;
+export const NICKNAME_KEY = "anipang-player-name";
+export const ONBOARDING_KEY = "anipang-onboarding-seen";
+export const PROGRESS_KEY = "anipang-progress-v1";
+export const BEST_KEY = "anipang-best";
+/** 최고 기록을 세운 판의 초별 점수. 예전 기록에는 없으며, 없으면 비교 표시만 생략된다. */
+export const PACE_KEY = "anipang-best-pace-v1";
+export const XP_PER_LEVEL = 1200;
+
+export const numberFormatter = new Intl.NumberFormat("en-US");
+
+export function formatNumber(value: number) {
+  return numberFormatter.format(Math.round(value));
+}
+
+/** 다음 매치까지 기다려 주는 시간. 콤보가 길어질수록 조금씩 빡빡해진다. */
+export function comboWindowMs(combo: number) {
+  return Math.max(1500, 4000 - combo * 50);
+}
+
+/**
+ * 콤보 배수. 15콤보까지는 1씩 그대로 오르고 그 뒤로는 완만해진다.
+ * 블록이 터지는 동안에도 밀 수 있게 되면서 콤보가 길어져도 예전 기록과 점수대가 맞게 하려는 것이다.
+ */
+export function comboPower(combo: number) {
+  return combo <= 15 ? combo - 1 : 14 + 6 * Math.log(1 + (combo - 15) / 6);
+}
+
+export function comboMilestone(comboValue: number) {
+  if (comboValue === 3) return { label: "GOOD COMBO", bonus: 700, color: "#ff7a3d" };
+  if (comboValue === FEVER_TRIGGER_COMBO)
+    return { label: "FEVER BONUS", bonus: 1400, color: "#f2c94c" };
+  if (comboValue === 8) return { label: "MEGA COMBO", bonus: 2600, color: "#e64b8a" };
+  if (comboValue > 8 && comboValue % 3 === 0)
+    return { label: "COMBO BONUS", bonus: 1800, color: "#e64b8a" };
+  return null;
+}
+
+export interface RunStats {
+  matchedCells: number;
+  specialTriggers: number;
+  specialCreates: number;
+  smileCreates: number;
+  rainbowCreates: number;
+  pangCreates: number;
+  feverClears: number;
+  missionBonus: number;
+  lastPangBonus: number;
+  missCount: number;
+}
+export type MissionMetric =
+  | "matchedCells"
+  | "smileCreates"
+  | "rainbowCreates"
+  | "feverCount"
+  | "maxCombo"
+  | "specialTriggers";
+export interface Mission {
+  id: string;
+  label: string;
+  title: string;
+  detail: string;
+  metric: MissionMetric;
+  goal: number;
+  bonus: number;
+}
+export type DailyQuestMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
+export interface DailyQuest {
+  id: string;
+  label: string;
+  title: string;
+  metric: DailyQuestMetric;
+  goal: number;
+  rewardStars: number;
+}
+export interface ProgressProfile {
+  level: number;
+  xp: number;
+  stars: number;
+  streak: number;
+  lastDailyKey: string;
+  completedDailyKeys: string[];
+}
+export interface RewardSummary {
+  xp: number;
+  stars: number;
+  dailyCompleted: boolean;
+  streak: number;
+  leveledUp: boolean;
+  unlockedPang: boolean;
+}
+
+export type LobbyRoute =
+  | "home"
+  | "profile"
+  | "world"
+  | "daily"
+  | "pass"
+  | "shop"
+  | "collection"
+  | "social";
+
+export const accountProviderLabels: Record<AuthProviderId, string> = {
+  anonymous: "게스트",
+  "google.com": "Google",
+  "apple.com": "Apple",
+  "oidc.kakao": "Kakao",
+};
+
+export type BoosterKey = "hint" | "shuffle" | "timePlus";
+export type RunBoosters = Record<BoosterKey, number>;
+
+export interface OnboardingStep {
+  title: string;
+  detail: string;
+  tips: string[];
+}
+
+export const beginnerMissionPool: Mission[] = [
+  {
+    id: "clear-20",
+    label: "START",
+    title: "동물 20마리 터뜨리기",
+    detail: "아무 3매치나 이어서 첫 흐름을 만들어보세요.",
+    metric: "matchedCells",
+    goal: 20,
+    bonus: 1800,
+  },
+  {
+    id: "combo-3",
+    label: "COMBO",
+    title: "3콤보 달성",
+    detail: "게이지가 사라지기 전에 다음 매치를 이어보세요.",
+    metric: "maxCombo",
+    goal: 3,
+    bonus: 2200,
+  },
+  {
+    id: "smile-1",
+    label: "4 MATCH",
+    title: "웃는 블록 1개 만들기",
+    detail: "같은 동물 4마리를 이어 특수 블록을 만들어보세요.",
+    metric: "smileCreates",
+    goal: 1,
+    bonus: 2500,
+  },
+];
+
+export const missionPool: Mission[] = [
+  {
+    id: "smile-2",
+    label: "4 MATCH",
+    title: "웃는 블록 2개 만들기",
+    detail: "4마리 매치를 노려 주변 8칸 폭발을 준비하세요.",
+    metric: "smileCreates",
+    goal: 2,
+    bonus: 3500,
+  },
+  {
+    id: "rainbow-1",
+    label: "5 MATCH",
+    title: "랜덤팡 1개 만들기",
+    detail: "5마리 한 줄을 만들어 판 전체를 열어보세요.",
+    metric: "rainbowCreates",
+    goal: 1,
+    bonus: 4500,
+  },
+  {
+    id: "fever-2",
+    label: "FEVER",
+    title: "피버 2회 발동",
+    detail: "4콤보를 채워 피버를 두 번 켜보세요.",
+    metric: "feverCount",
+    goal: 2,
+    bonus: 4000,
+  },
+  {
+    id: "combo-8",
+    label: "COMBO",
+    title: "8콤보 달성",
+    detail: "빠르게 이어 맞춰 한 번의 흐름을 길게 가져가세요.",
+    metric: "maxCombo",
+    goal: 8,
+    bonus: 4000,
+  },
+  {
+    id: "special-3",
+    label: "CHAIN",
+    title: "특수 효과 3회 발동",
+    detail: "웃는 블록, 랜덤팡, 팡이를 연쇄로 터뜨려보세요.",
+    metric: "specialTriggers",
+    goal: 3,
+    bonus: 3500,
+  },
+];
+
+export const dailyQuestPool: DailyQuest[] = [
+  {
+    id: "score-12000",
+    label: "TODAY",
+    title: "12,000점 넘기기",
+    metric: "score",
+    goal: 12000,
+    rewardStars: 40,
+  },
+  {
+    id: "combo-6",
+    label: "TODAY",
+    title: "6콤보 한 번 달성",
+    metric: "maxCombo",
+    goal: 6,
+    rewardStars: 35,
+  },
+  {
+    id: "special-3",
+    label: "TODAY",
+    title: "특수 효과 3회 발동",
+    metric: "specialTriggers",
+    goal: 3,
+    rewardStars: 35,
+  },
+  {
+    id: "fever-1",
+    label: "TODAY",
+    title: "피버 1회 켜기",
+    metric: "feverCount",
+    goal: 1,
+    rewardStars: 30,
+  },
+];
+
+export const onboardingSteps: OnboardingStep[] = [
+  {
+    title: "옆 칸으로 밀어 보세요",
+    detail: "같은 동물이 3마리 이상 한 줄로 모이면 터져요.",
+    tips: ["다른 블록이 터지는 동안에도 계속 밀 수 있어요"],
+  },
+  {
+    title: "콤보를 이어 가세요",
+    detail: "4콤보가 되면 5초 동안 피버예요. 점수가 두 배가 되고 둘레 블록까지 함께 터져요.",
+    tips: ["콤보 막대가 다 줄기 전에 다음 매치를 만드세요"],
+  },
+  {
+    title: "특수 블록을 만드세요",
+    detail: "더 많이 이을수록 강한 블록이 나와요. 특수 블록끼리 맞바꾸면 합쳐져서 더 크게 터져요.",
+    tips: [
+      "4개를 이으면 둘레 8칸이 터지는 블록",
+      "5개를 이으면 한 동물을 모두 지우는 블록. 누르거나 지울 동물 쪽으로 미세요",
+      "팡이를 누르면 세로줄과 맨 아랫줄이 터져요",
+    ],
+  },
+];
+
+export const emptyRunStats = (): RunStats => ({
+  matchedCells: 0,
+  specialTriggers: 0,
+  specialCreates: 0,
+  smileCreates: 0,
+  rainbowCreates: 0,
+  pangCreates: 0,
+  feverClears: 0,
+  missionBonus: 0,
+  lastPangBonus: 0,
+  missCount: 0,
+});
+
+export const initialRunBoosters = (): RunBoosters => ({
+  hint: 2,
+  shuffle: 1,
+  timePlus: 1,
+});
+
+export function dayKeyFromDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function todayKey(now = Date.now()) {
+  return dayKeyFromDate(new Date(now));
+}
+
+export function previousDayKey(dayKey: string) {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return todayKey(Date.now() - 24 * 60 * 60 * 1000);
+  date.setDate(date.getDate() - 1);
+  return dayKeyFromDate(date);
+}
+
+export function progressLevelFromXp(xp: number) {
+  return Math.floor(Math.max(0, xp) / XP_PER_LEVEL) + 1;
+}
+
+export function emptyProgress(): ProgressProfile {
+  return {
+    level: 1,
+    xp: 0,
+    stars: 0,
+    streak: 0,
+    lastDailyKey: "",
+    completedDailyKeys: [],
+  };
+}
+
+export function normalizeProgress(raw: Partial<ProgressProfile> | null): ProgressProfile {
+  if (!raw) return emptyProgress();
+  const xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
+  const stars = Math.max(0, Math.floor(Number(raw.stars) || 0));
+  const streak = Math.max(0, Math.floor(Number(raw.streak) || 0));
+  const completedDailyKeys = Array.isArray(raw.completedDailyKeys)
+    ? raw.completedDailyKeys.filter((key): key is string => typeof key === "string").slice(-21)
+    : [];
+
+  return {
+    level: progressLevelFromXp(xp),
+    xp,
+    stars,
+    streak,
+    lastDailyKey: typeof raw.lastDailyKey === "string" ? raw.lastDailyKey : "",
+    completedDailyKeys,
+  };
+}
+
+export function loadProgress() {
+  try {
+    return normalizeProgress(JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null"));
+  } catch {
+    return emptyProgress();
+  }
+}
+
+export function loadPace(best: number): number[] | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PACE_KEY) || "null");
+    // 다른 기기에서 더 높은 기록을 세웠다면 이 기기의 초별 점수는 비교 대상이 아니다
+    return saved?.score === best && Array.isArray(saved.trail) ? saved.trail : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePace(score: number, trail: number[]) {
+  localStorage.setItem(PACE_KEY, JSON.stringify({ score, trail }));
+}
+
+export function saveProgress(progress: ProgressProfile) {
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+}
+
+export function hasProfileProgress(profile: PlayerProfile) {
+  return (
+    profile.xp > 0 ||
+    profile.stars > 0 ||
+    profile.streak > 0 ||
+    profile.completedDailyKeys.length > 0 ||
+    profile.totalPlays > 0
+  );
+}
+
+export function progressFromPlayer(profile: PlayerProfile) {
+  return normalizeProgress({
+    level: profile.level,
+    xp: profile.xp,
+    stars: profile.stars,
+    streak: profile.streak,
+    lastDailyKey: profile.lastDailyKey,
+    completedDailyKeys: profile.completedDailyKeys,
+  });
+}
+
+export function levelProgressPercent(progress: ProgressProfile) {
+  return Math.min(100, Math.round(((progress.xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100));
+}
+
+export function pickDailyQuest(dayKey: string) {
+  const seed = [...dayKey].reduce(
+    (total, char, index) => total + char.charCodeAt(0) * (index + 3),
+    0,
+  );
+  return dailyQuestPool[seed % dailyQuestPool.length];
+}
+
+export function dailyQuestValue(
+  quest: DailyQuest,
+  finalScore: number,
+  finalMaxCombo: number,
+  finalFeverCount: number,
+  stats: RunStats,
+) {
+  if (quest.metric === "score") return finalScore;
+  if (quest.metric === "maxCombo") return finalMaxCombo;
+  if (quest.metric === "feverCount") return finalFeverCount;
+  return stats.specialTriggers;
+}
+
+export function resolveRunReward(
+  finalScore: number,
+  finalMaxCombo: number,
+  finalFeverCount: number,
+  stats: RunStats,
+  completedMission: boolean,
+  quest: DailyQuest,
+  progress: ProgressProfile,
+  dayKey: string,
+): { profile: ProgressProfile; summary: RewardSummary } {
+  if (finalScore <= 0) {
+    return {
+      profile: progress,
+      summary: {
+        xp: 0,
+        stars: 0,
+        dailyCompleted: false,
+        streak: progress.streak,
+        leveledUp: false,
+        unlockedPang: false,
+      },
+    };
+  }
+
+  const baseXp = Math.max(
+    20,
+    Math.floor(finalScore / 500) +
+      finalMaxCombo * 8 +
+      stats.specialTriggers * 12 +
+      finalFeverCount * 20 +
+      (completedMission ? 40 : 0),
+  );
+  let stars = Math.max(5, Math.floor(finalScore / 2500) + stats.specialCreates * 2);
+  const completedKeys = new Set(progress.completedDailyKeys);
+  const dailyCompleted =
+    !completedKeys.has(dayKey) &&
+    dailyQuestValue(quest, finalScore, finalMaxCombo, finalFeverCount, stats) >= quest.goal;
+  let streak = progress.streak;
+
+  if (dailyCompleted) {
+    streak = progress.lastDailyKey === previousDayKey(dayKey) ? progress.streak + 1 : 1;
+    stars += quest.rewardStars;
+    completedKeys.add(dayKey);
+  }
+
+  const nextXp = progress.xp + baseXp;
+  const nextLevel = progressLevelFromXp(nextXp);
+  const profile = normalizeProgress({
+    ...progress,
+    level: nextLevel,
+    xp: nextXp,
+    stars: progress.stars + stars,
+    streak,
+    lastDailyKey: dailyCompleted ? dayKey : progress.lastDailyKey,
+    completedDailyKeys: [...completedKeys].sort().slice(-21),
+  });
+
+  return {
+    profile,
+    summary: {
+      xp: baseXp,
+      stars,
+      dailyCompleted,
+      streak: profile.streak,
+      leveledUp: nextLevel > progress.level,
+      unlockedPang: progress.level < 3 && nextLevel >= 3,
+    },
+  };
+}
+
+export function createRunId(): string {
+  return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function pickMission(progress?: ProgressProfile) {
+  const pool = progress && progress.level <= 2 ? beginnerMissionPool : missionPool;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function missionProgress(
+  mission: Mission,
+  stats: RunStats,
+  feverCount: number,
+  maxCombo: number,
+) {
+  if (mission.metric === "matchedCells") return stats.matchedCells;
+  if (mission.metric === "feverCount") return feverCount;
+  if (mission.metric === "maxCombo") return maxCombo;
+  return stats[mission.metric];
+}
+
+export function vipStatusLabel(vipUntil = 0) {
+  const daysLeft = Math.ceil((vipUntil - Date.now()) / 86400000);
+  return daysLeft > 0 ? `VIP D-${daysLeft}` : "VIP 미가입";
+}
+
+export function formatHeartWait(ms: number) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function stageStarsFromScore(value: number) {
+  if (value >= 30000) return 3;
+  if (value >= 15000) return 2;
+  if (value > 0) return 1;
+  return 0;
+}
+
+export function characterLevelCost(character: CharacterDexEntry) {
+  return Math.max(1, character.level || 1) * 80;
+}
+
+export function shopCategoryLabel(category: ShopItem["category"]) {
+  if (category === "hearts") return "하트";
+  if (category === "boosters") return "도움";
+  if (category === "skins") return "스킨";
+  return "묶음";
+}
+
+export function shopPriceLabel(item: ShopItem) {
+  if (item.currency === "iap") return `₩${formatNumber(item.price)}`;
+  return `${formatNumber(item.price)} ${item.currency === "stars" ? "별" : "코인"}`;
+}
