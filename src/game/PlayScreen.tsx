@@ -81,7 +81,7 @@ export const PlayScreen = memo(function PlayScreen({
 
   return (
     <main className={`screen play ${fever ? "is-fever" : ""}`}>
-      <Scene kind="body" />
+      <Scene />
       <div className="fever-sky" aria-hidden="true" />
       <div className="play-grid">
         <header className="play-top">

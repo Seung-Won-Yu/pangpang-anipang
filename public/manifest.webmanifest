@@ -1,7 +1,7 @@
 {
   "name": "말랑",
   "short_name": "말랑",
-  "description": "말랑한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐",
+  "description": "복슬복슬한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐",
   "lang": "ko",
   "start_url": "./",
   "display": "standalone",

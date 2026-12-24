@@ -11,15 +11,12 @@
   --room: clamp(0px, 100dvh - var(--rim) - 312px, 72px);
   --buddy: calc(60px + var(--room));
   --push: calc(62px + var(--room) * 0.22);
-  --on: var(--ink);
+  --on: var(--paper);
   display: grid;
   color: var(--on);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-.play.is-fever {
-  --on: var(--paper);
 }
 .play-grid {
   display: grid;
@@ -181,18 +178,18 @@
   animation: beat 0.24s var(--spring);
 }
 
-/* ---- 기계 위에 앉은 동물 ---- */
+/* ---- 기계 위로 고개를 내민 동물 ---- */
 
 .play-board {
   position: relative;
 }
 .buddy {
   position: absolute;
-  bottom: calc(100% - 5px);
+  /* 배 아래는 기계 뒤에 숨어 있다가 뛸 때마다 드러난다 */
+  bottom: calc(100% - var(--buddy) * 0.45);
   left: 50%;
-  z-index: 1;
-  width: calc(var(--buddy) * 1.2);
-  height: var(--buddy);
+  width: calc(var(--buddy) * 1.45);
+  height: calc(var(--buddy) * 1.45);
   translate: -50%;
   transform-origin: 50% 100%;
   pointer-events: none;
@@ -748,22 +745,38 @@
 /* 넓은 화면, 그리고 가로로 돌린 휴대폰 */
 @media (min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px) {
   .play {
-    --rim: min(100dvh - 140px, 100vw - 640px, 820px);
-    --push: 88px;
+    --side: clamp(212px, 19.4vw, 280px);
+    --between: clamp(12px, 2vw, 28px);
+    --rim: min(100dvh - 160px, 100vw - 2 * (var(--side) + var(--between)) - 32px, 900px);
+    --push: clamp(64px, 6.1vw, 88px);
+    /* 진열판이 다 크고도 남는 높이는 위에 앉은 동물에게 준다 */
+    --spare: clamp(0px, 100dvh - 1060px, 60px);
   }
   .play-grid {
-    grid-template-columns: 240px var(--rim) 240px;
+    grid-template-columns: var(--side) var(--rim) var(--side);
     grid-template-rows: auto auto 1fr;
-    column-gap: 48px;
-    row-gap: 32px;
-    align-content: stretch;
+    column-gap: var(--between);
+    row-gap: 0;
     width: auto;
-    padding-top: 112px;
-    padding-bottom: 28px;
+    padding-top: calc(128px + var(--spare));
+    padding-bottom: 24px;
+  }
+  /* 양옆은 진열판 위아래에 맞춘 조작판이다 */
+  .play-top,
+  .play-combo,
+  .play-foot {
+    --on: var(--ink);
+    padding: 16px;
+    border: 4px solid var(--night-deep);
+    background: linear-gradient(180deg, var(--mint-light), var(--mint) 260px);
+    color: var(--ink);
   }
   .play-top {
     grid-template-columns: 48px 48px;
+    justify-content: space-between;
     gap: 16px 8px;
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
   }
   .play-top .icon-button {
     width: 48px;
@@ -775,7 +788,6 @@
   .display {
     grid-area: 2 / 1 / auto / -1;
     grid-template-columns: 1fr;
-    width: 240px;
     height: auto;
     border-width: 4px;
     border-radius: 16px;
@@ -799,9 +811,14 @@
   }
   .play-combo {
     grid-template-columns: 1fr;
-    row-gap: 24px;
+    row-gap: 20px;
     height: auto;
-    padding: 0;
+    padding-top: 8px;
+    padding-bottom: 20px;
+    border-top: 0;
+    border-radius: 0 0 24px 24px;
+    background: var(--mint);
+    box-shadow: 0 8px 0 rgb(4 18 26 / 0.5);
   }
   .combo,
   .fever-meter {
@@ -838,9 +855,11 @@
     grid-area: 1 / 2 / -1;
     align-self: start;
   }
+  /* 자리가 넉넉하니 테두리 위에 온몸으로 걸터앉는다. 뛰어도 화면 위로 잘리지 않는 키다 */
   .buddy {
-    --buddy: 92px;
-    bottom: calc(100% - 8px);
+    --buddy: calc(80px + var(--spare) * 0.5);
+    bottom: calc(100% - 12px);
+    z-index: 1;
   }
   .announcer strong {
     font-size: 4.5rem;
@@ -854,9 +873,12 @@
   .play-foot {
     grid-area: 1 / 3 / -1;
     grid-template-columns: 1fr;
+    align-self: start;
     align-content: start;
     gap: 12px;
-    padding-top: 0;
+    padding-bottom: 20px;
+    border-radius: 24px;
+    box-shadow: 0 8px 0 rgb(4 18 26 / 0.5);
   }
   .play-mission,
   .play-claw {
@@ -882,18 +904,18 @@
     margin-top: 12px;
   }
   .play-boosters button {
-    grid-template-columns: 88px 1fr auto;
+    grid-template-columns: var(--push) 1fr auto;
     align-items: center;
     justify-items: start;
     gap: 12px;
-    font-size: var(--t-20);
+    font-size: clamp(var(--t-16), 1.4vw, var(--t-20));
   }
   .push {
     padding-bottom: 10px;
   }
   .push .art {
-    width: 54px;
-    height: 54px;
+    width: 62%;
+    height: auto;
   }
   .play-boosters em {
     position: static;
@@ -904,11 +926,42 @@
   }
 }
 
+/* 기계 안쪽. 진열판 둘레로 쌓인 인형이 보인다. 낮은 화면은 글자가 바로 얹히므로 막만 둔다 */
+@media (min-width: 900px) and (min-height: 560px) {
+  .play > .scene.curtain {
+    background:
+      linear-gradient(180deg, rgb(6 26 36 / 0.62), rgb(6 26 36 / 0.3) 60%, rgb(6 26 36 / 0.5)),
+      image-set(
+          url("../assets/machine/pile-wide-1440.webp") 1x,
+          url("../assets/machine/pile-wide.webp") 2x
+        )
+        50% 100% / cover;
+  }
+  .play.is-fever .fever-sky {
+    opacity: 0.72;
+  }
+}
+
 /* 가로로 돌린 휴대폰: 같은 배치를 낮은 높이에 맞춘다 */
 @media (min-width: 640px) and (max-height: 559px) {
   .play {
     --rim: min(100dvh - 68px, 100vw - 390px);
     --push: 60px;
+  }
+  .play-top,
+  .play-combo,
+  .play-foot {
+    --on: var(--paper);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--paper);
+  }
+  .play-mission,
+  .play-claw {
+    color: var(--ink);
   }
   .play-grid {
     grid-template-columns: minmax(0, 200px) var(--rim) minmax(0, 200px);
@@ -971,8 +1024,8 @@
     width: 14px;
   }
   .buddy {
-    --buddy: 58px;
-    bottom: calc(100% - 4px);
+    --buddy: 38px;
+    bottom: calc(100% - 6px);
   }
   .play-foot {
     gap: 8px;
