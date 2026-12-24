@@ -930,9 +930,10 @@ export class Rush {
   }
 
   private bumpCombo(combo: number, gained: number) {
-    const span = comboWindowMs(combo);
+    const span = comboWindowMs(combo) * this.perk.comboSpan;
     const comboUntil = this.time() + span;
-    const steps = (combo - this.hud.combo) * this.perk.feverCharge;
+    const again = this.perk.feverLuck > 0 && this.options.random() < this.perk.feverLuck;
+    const steps = (combo - this.hud.combo) * this.perk.feverCharge * (again ? 2 : 1);
     const charge = this.hud.fever ? 0 : this.hud.feverCharge + steps;
     this.set({
       score: this.hud.score + gained,
@@ -1111,7 +1112,8 @@ export class Rush {
 
   private chargePang(cells: number, createdSpecials: number) {
     const bonus = createdSpecials > 0 ? PANG_GAUGE_SPECIAL_BONUS : 0;
-    const gauge = this.hud.pangGauge + cells * PANG_GAUGE_PER_MATCH_CELL + bonus;
+    const gain = (cells * PANG_GAUGE_PER_MATCH_CELL + bonus) * this.perk.pangCharge;
+    const gauge = this.hud.pangGauge + Math.round(gain);
     if (this.hud.bombs >= MAX_ACTIVE_PANG_BOMBS) {
       this.set({ pangGauge: Math.min(gauge, 86) });
       return;

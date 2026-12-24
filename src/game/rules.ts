@@ -1,5 +1,10 @@
 import type { CharacterDexEntry } from "@/lib/liveOps";
-import type { AuthProviderId, CharacterId, PlayerProfile } from "@/lib/player";
+import {
+  MAX_CHARACTER_LEVEL,
+  type AuthProviderId,
+  type CharacterId,
+  type PlayerProfile,
+} from "@/lib/player";
 
 export const GAME_SECONDS = 60;
 export const FEVER_DURATION_MS = 5000;
@@ -284,36 +289,105 @@ export interface RunPerk {
   note: string;
   /** 새 콤보가 시작될 때 더해 주는 콤보 */
   startCombo: number;
+  /** 콤보를 이을 수 있는 시간의 배수 */
+  comboSpan: number;
   /** 매치할 때마다 3초를 더 얻을 확률 */
   luckyTime: number;
   /** 4개를 이었을 때 랜덤팡이 대신 나올 확률 */
   rainbowChance: number;
   /** 팡이가 둘레 8칸도 함께 터뜨린다 */
   wideBomb: boolean;
+  /** 팡이 게이지가 차는 배수 */
+  pangCharge: number;
   feverMs: number;
   /** 콤보 하나에 차는 피버 */
   feverCharge: number;
+  /** 콤보 하나에 피버가 한 번 더 찰 확률 */
+  feverLuck: number;
 }
 
 export const NO_PERK: RunPerk = {
   note: "",
   startCombo: 0,
+  comboSpan: 1,
   luckyTime: 0,
   rainbowChance: 0,
   wideBomb: false,
+  pangCharge: 1,
   feverMs: FEVER_DURATION_MS,
   feverCharge: 1,
+  feverLuck: 0,
 };
 export const MAX_LUCKY_TIMES = 2;
 
-export const RUN_PERKS: Record<CharacterId, RunPerk> = {
-  puppy: { ...NO_PERK, note: "가끔 3초를 더해 줘요", luckyTime: 0.03 },
-  cat: { ...NO_PERK, note: "콤보가 2부터 시작해요", startCombo: 1 },
-  rabbit: { ...NO_PERK, note: "랜덤팡이 더 자주 나와요", rainbowChance: 0.3 },
-  bear: { ...NO_PERK, note: "팡이가 더 넓게 터져요", wideBomb: true },
-  panda: { ...NO_PERK, note: "피버가 2초 더 이어져요", feverMs: FEVER_DURATION_MS + 2000 },
-  chick: { ...NO_PERK, note: "피버가 더 빨리 차요", feverCharge: 1.5 },
+interface PerkGrowth {
+  /** 레벨마다 달라지는 수치의 이름과 값. 도감에 그대로 보여 준다. */
+  label: string;
+  value: (step: number) => string;
+  /** step은 레벨 1에서 0이고 레벨이 오를 때마다 1씩 커진다 */
+  perk: (step: number) => Partial<RunPerk>;
+}
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+const seconds = (ms: number) => `${ms / 1000}초`;
+
+const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
+  puppy: {
+    label: "3초를 더할 확률",
+    value: (step) => percent(0.03 + 0.01 * step),
+    perk: (step) => ({ note: "가끔 3초를 더해 줘요", luckyTime: 0.03 + 0.01 * step }),
+  },
+  cat: {
+    label: "콤보를 잇는 시간",
+    value: (step) => percent(1 + 0.01 * step),
+    perk: (step) => ({ note: "콤보가 2부터 시작해요", startCombo: 1, comboSpan: 1 + 0.01 * step }),
+  },
+  rabbit: {
+    label: "4개를 이으면 랜덤팡",
+    value: (step) => percent(0.3 + 0.1 * step),
+    perk: (step) => ({ note: "랜덤팡이 더 자주 나와요", rainbowChance: 0.3 + 0.1 * step }),
+  },
+  bear: {
+    label: "팡이가 차는 속도",
+    value: (step) => percent(1 + 0.2 * step),
+    perk: (step) => ({ note: "팡이가 더 넓게 터져요", wideBomb: true, pangCharge: 1 + 0.2 * step }),
+  },
+  panda: {
+    label: "피버 시간",
+    value: (step) => seconds(FEVER_DURATION_MS + 2000 + 100 * step),
+    perk: (step) => ({
+      note: "피버가 더 오래 이어져요",
+      feverMs: FEVER_DURATION_MS + 2000 + 100 * step,
+    }),
+  },
+  chick: {
+    label: "피버가 한 번 더 찰 확률",
+    value: (step) => percent(0.03 * step),
+    perk: (step) => ({
+      note: "피버가 더 빨리 차요",
+      feverCharge: 1.5,
+      feverLuck: 0.03 * step,
+    }),
+  },
 };
+
+const perkStep = (level: number) => Math.min(MAX_CHARACTER_LEVEL, Math.max(1, level)) - 1;
+
+/** 대표 동물과 그 레벨로 이번 판의 도움을 정한다. */
+export function runPerk(animal: CharacterId, level = 1): RunPerk {
+  return { ...NO_PERK, ...PERK_GROWTH[animal].perk(perkStep(level)) };
+}
+
+/** 도감에 보여 줄 레벨 효과. 더 오를 레벨이 없으면 next가 없다. */
+export function perkGrowth(animal: CharacterId, level = 1) {
+  const { label, value } = PERK_GROWTH[animal];
+  const step = perkStep(level);
+  return {
+    label,
+    now: value(step),
+    next: step + 1 < MAX_CHARACTER_LEVEL ? value(step + 1) : null,
+  };
+}
 
 export function dayKeyFromDate(date: Date) {
   const year = date.getFullYear();

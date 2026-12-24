@@ -5,7 +5,16 @@ const LOCAL_PLAYER_KEY = "ani-pang-player-profile";
 const LOCAL_UID_KEY = "ani-pang-player-uid";
 
 export const MAX_HEARTS = 5;
-export const HEART_REGEN_MS = 20 * 60 * 1000;
+/**
+ * 하트 하나가 차는 시간. 한 판이 준비와 결과까지 90초 안팎이라 하트 5개는 7분 남짓이면 다 쓴다.
+ * 8분이면 다 쓴 직후 하나가 돌아와 한 번에 6판쯤 하고, 40분 뒤에는 다시 가득 찬다.
+ * functions/src/index.ts에도 같은 이름의 값이 있다. 서버 함수를 켤 때는 둘을 맞춘다.
+ */
+export const HEART_REGEN_MS = 8 * 60 * 1000;
+/** 저장하는 시각(ms)의 상한. 2100년. */
+const MAX_TIME_MS = 4102444800000;
+/** 레벨 효과가 커지는 마지막 레벨. 예전에 더 올려 둔 레벨은 숫자를 그대로 두고 이 레벨의 효과를 준다. */
+export const MAX_CHARACTER_LEVEL = 5;
 let firebaseUnavailable = false;
 
 export type CharacterId = "puppy" | "cat" | "rabbit" | "bear" | "panda" | "chick";
@@ -259,7 +268,8 @@ function normalizeProfile(
     coins: clampInt(data.coins, 0),
     bestScore: clampInt(data.bestScore, 0),
     totalScore: clampInt(data.totalScore, 0, 0, 999999999),
-    lastHeartAt: clampInt(data.lastHeartAt, Date.now()),
+    // 기기 시계를 뒤로 돌려도 하트를 하염없이 기다리지 않게 지금보다 늦은 시각은 받지 않는다
+    lastHeartAt: clampInt(data.lastHeartAt, Date.now(), 0, Date.now()),
     inventory: {
       ...defaultInventory(),
       hint: clampInt(inventory.hint, defaultInventory().hint, 0, 999),
@@ -288,7 +298,7 @@ function normalizeProfile(
     authProvider: normalizeAuthProvider(data.authProvider),
     linkedProviders: normalizeLinkedProviders(data.linkedProviders),
     seasonPassPremium: data.seasonPassPremium === true,
-    vipUntil: clampInt(data.vipUntil, 0, 0, 4102444800000),
+    vipUntil: clampInt(data.vipUntil, 0, 0, MAX_TIME_MS),
     authMode,
   });
 }
@@ -395,7 +405,7 @@ function firestoreProfileData(profile: PlayerProfile) {
     coins: clampInt(profile.coins, 0),
     bestScore: clampInt(profile.bestScore, 0),
     totalScore: clampInt(profile.totalScore, 0, 0, 999999999),
-    lastHeartAt: clampInt(profile.lastHeartAt, Date.now()),
+    lastHeartAt: clampInt(profile.lastHeartAt, Date.now(), 0, MAX_TIME_MS),
     inventory: {
       hint: clampInt(profile.inventory.hint, defaultInventory().hint, 0, 999),
       hammer: clampInt(profile.inventory.hammer, defaultInventory().hammer, 0, 999),
@@ -425,7 +435,7 @@ function firestoreProfileData(profile: PlayerProfile) {
     authProvider: normalizeAuthProvider(profile.authProvider),
     linkedProviders: normalizeLinkedProviders(profile.linkedProviders),
     seasonPassPremium: profile.seasonPassPremium === true,
-    vipUntil: clampInt(profile.vipUntil, 0, 0, 4102444800000),
+    vipUntil: clampInt(profile.vipUntil, 0, 0, MAX_TIME_MS),
   };
 }
 

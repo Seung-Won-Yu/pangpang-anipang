@@ -1,5 +1,6 @@
 import { getTodayKey, getWeekKey } from "./leaderboard";
 import {
+  MAX_CHARACTER_LEVEL,
   MAX_HEARTS,
   persistPlayerProfile,
   type CharacterId,
@@ -166,6 +167,8 @@ export interface CharacterDexEntry {
   level: number;
   affinity: number;
   plays: number;
+  /** 여는 조건과 지금까지의 기록. 처음부터 함께하는 동물에는 없다. */
+  unlock?: { label: string; goal: number; value: number };
 }
 
 export interface ShopPurchaseResult {
@@ -437,7 +440,28 @@ const characterDex = [
     skill: "피버 충전량이 1.5배가 돼요.",
     skillId: "chick.fever_charge_1_5x",
   },
-] satisfies Omit<CharacterDexEntry, "unlocked" | "level" | "affinity" | "plays">[];
+] satisfies Omit<CharacterDexEntry, "unlocked" | "level" | "affinity" | "plays" | "unlock">[];
+
+/**
+ * 동물을 만나는 조건. 모두 프로필에 이미 쌓이는 기록이라 예전 기록도 그대로 인정된다.
+ * 하트를 다 써 가며 하루 두세 번 하면 나비는 첫날, 판다는 사나흘째에 만나는 정도로 잡았다.
+ */
+const characterUnlocks: Partial<
+  Record<
+    CharacterId,
+    {
+      metric: "maxCombo" | "totalSpecials" | "totalMatches" | "totalPlays" | "level";
+      goal: number;
+      label: string;
+    }
+  >
+> = {
+  cat: { metric: "maxCombo", goal: 10, label: "한 판에서 10콤보를 이으면 만나요" },
+  rabbit: { metric: "totalSpecials", goal: 30, label: "특수 효과를 30번 내면 만나요" },
+  bear: { metric: "totalMatches", goal: 3000, label: "블록 3,000개를 터뜨리면 만나요" },
+  chick: { metric: "totalPlays", goal: 25, label: "25판을 하면 만나요" },
+  panda: { metric: "level", goal: 15, label: "내 레벨이 15가 되면 만나요" },
+};
 
 async function getFirebaseLiveOpsApi(requireAuth = false) {
   if (!isFirebaseConfigured || firebaseUnavailable) return null;
@@ -1095,13 +1119,39 @@ export async function claimSeasonPassReward(
 }
 
 function buildLocalCharacterDex(profile: PlayerProfile): CharacterDexEntry[] {
-  return characterDex.map((character) => ({
-    ...character,
-    unlocked: profile.unlockedCharacters.includes(character.animal),
-    level: profile.characterLevels[character.animal] || 0,
-    affinity: profile.characterAffinity[character.animal] || 0,
-    plays: profile.characterPlays[character.animal] || 0,
-  }));
+  return characterDex.map((character) => {
+    const rule = characterUnlocks[character.animal];
+    return {
+      ...character,
+      unlocked: profile.unlockedCharacters.includes(character.animal),
+      level: profile.characterLevels[character.animal] || 0,
+      affinity: profile.characterAffinity[character.animal] || 0,
+      plays: profile.characterPlays[character.animal] || 0,
+      unlock: rule && { label: rule.label, goal: rule.goal, value: profile[rule.metric] },
+    };
+  });
+}
+
+/** 조건을 채운 동물을 도감에 연다. 서버 함수를 쓰는 계정은 서버가 정한다. */
+export async function openCharacters(profile: PlayerProfile) {
+  const opened = characterDex.filter(({ animal }) => {
+    const rule = characterUnlocks[animal];
+    return (
+      rule && !profile.unlockedCharacters.includes(animal) && profile[rule.metric] >= rule.goal
+    );
+  });
+  if (!opened.length || (profile.authMode === "firebase" && useFirebaseFunctions))
+    return { profile, opened: [] };
+
+  const characterLevels = { ...profile.characterLevels };
+  for (const { animal } of opened) characterLevels[animal] = characterLevels[animal] || 1;
+  const nextProfile = {
+    ...profile,
+    unlockedCharacters: [...profile.unlockedCharacters, ...opened.map(({ animal }) => animal)],
+    characterLevels,
+  };
+  await persistPlayerProfile(nextProfile);
+  return { profile: nextProfile, opened: opened.map(({ name }) => name) };
 }
 
 export async function getCharacterDex(profile: PlayerProfile): Promise<CharacterDexEntry[]> {
@@ -1147,6 +1197,7 @@ export async function levelUpCharacter(profile: PlayerProfile, animal: Character
     return { profile, leveled: false, cost: 0 };
   }
   const currentLevel = profile.characterLevels[animal] || 1;
+  if (currentLevel >= MAX_CHARACTER_LEVEL) return { profile, leveled: false, cost: 0 };
   const cost = currentLevel * 80;
   if (profile.stars < cost) return { profile, leveled: false, cost };
   const nextProfile = {

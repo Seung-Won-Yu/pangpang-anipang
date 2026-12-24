@@ -13,6 +13,7 @@ import {
   type RewardSummary,
   XP_PER_LEVEL,
   formatNumber,
+  josa,
   levelProgressPercent,
 } from "./rules";
 import type { RushResult } from "./rush";
@@ -33,9 +34,11 @@ export function ResultScreen({
   result,
   previousBest,
   reward,
+  opened,
   progress,
   mainCharacter,
   hearts,
+  heartWait,
   canReplay,
   saving,
   stage,
@@ -50,9 +53,11 @@ export function ResultScreen({
   result: RushResult;
   previousBest: number;
   reward: RewardSummary | null;
+  opened: string[];
   progress: ProgressProfile;
   mainCharacter: Animal;
   hearts: number;
+  heartWait: string | null;
   canReplay: boolean;
   saving: boolean;
   stage: StageResult | null;
@@ -126,6 +131,8 @@ export function ResultScreen({
     result.missionDone && `미션 보너스 ${formatNumber(stats.missionBonus)}점을 받았어요`,
     reward?.dailyCompleted && `오늘 도전 완료, ${reward.streak}일째예요`,
     reward?.unlockedPang && "이제 팡이와 보너스 블록이 나와요",
+    opened.length > 0 &&
+      `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
   ].filter(Boolean) as string[];
 
   const again = !stage
@@ -227,7 +234,7 @@ export function ResultScreen({
             onClick={onReplay}
             disabled={!canReplay}
           >
-            {saving ? "기록 저장 중" : canReplay ? again : "하트 채우는 중"}
+            {saving ? "기록 저장 중" : hearts > 0 ? again : `하트 채우는 중 ${heartWait ?? ""}`}
           </button>
           <p className="hearts">
             <span className="heart-row" aria-hidden="true">

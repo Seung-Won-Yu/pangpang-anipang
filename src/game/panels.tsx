@@ -17,7 +17,13 @@ import type {
   StageProgress,
   WeeklyMissionStatus,
 } from "@/lib/liveOps";
-import { MAX_HEARTS, type CharacterId, type PlayerProfile, type PlayerStats } from "@/lib/player";
+import {
+  MAX_CHARACTER_LEVEL,
+  MAX_HEARTS,
+  type CharacterId,
+  type PlayerProfile,
+  type PlayerStats,
+} from "@/lib/player";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { animalImg, bodyImg, tileImg } from "./art";
 import type { Animal } from "./engine";
@@ -30,6 +36,7 @@ import {
   accountProviderLabels,
   characterLevelCost,
   formatNumber,
+  perkGrowth,
   vipStatusLabel,
   type LobbyRoute,
 } from "./rules";
@@ -525,7 +532,7 @@ function WorldPanel({
           onClick={() => onPlay(stage)}
           disabled={!canStart}
         >
-          {hearts > 0 ? (stars > 0 ? "다시 도전" : "도전") : "하트 채우는 중"}
+          {hearts > 0 ? (stars > 0 ? "다시 도전" : "도전") : "하트 없음"}
         </button>
       </div>
     </Layout>
@@ -958,7 +965,7 @@ function SocialPanel({
           onClick={onStartVersus}
           disabled={!canStart || versusStarting}
         >
-          {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 채우는 중"}
+          {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 없음"}
         </button>
       </div>
 
@@ -1240,6 +1247,9 @@ function CollectionPanel({
   const character = characters[index];
   const isMain = character.animal === mainCharacter;
   const cost = characterLevelCost(character);
+  const growth = perkGrowth(character.animal, character.level);
+  const topLevel = character.level >= MAX_CHARACTER_LEVEL;
+  const { unlock } = character;
   const passTier = pass?.tiers.find((tier) => tier.premium.character === character.animal);
 
   return (
@@ -1288,7 +1298,7 @@ function CollectionPanel({
         ))}
       </ul>
 
-      <div className="group collection-card">
+      <div className={`group collection-card ${character.unlocked ? "" : "locked"}`}>
         <div className="group-head">
           <h2>{character.role}</h2>
           <span className="num">
@@ -1297,6 +1307,15 @@ function CollectionPanel({
           </span>
         </div>
         <p>{character.skill}</p>
+        {character.unlocked && (
+          <p className="dex-growth num">
+            {growth.label} <b>{growth.now}</b>
+            {growth.next && <span>다음 레벨 {growth.next}</span>}
+          </p>
+        )}
+        {!character.unlocked && passTier && (
+          <p className="quiet">패스 {passTier.level}레벨 프리미엄 보상으로도 만나요</p>
+        )}
         {character.plays + character.affinity > 0 && (
           <p className="quiet num">
             함께 {formatNumber(character.plays)}판, 친밀도 {formatNumber(character.affinity)}
@@ -1316,17 +1335,34 @@ function CollectionPanel({
           </button>
           <button
             type="button"
-            className={`btn-secondary ${stars >= cost ? "" : "short"}`}
+            className={`btn-secondary ${stars >= cost || topLevel ? "" : "short"}`}
             onClick={() => onLevelUpCharacter(character)}
+            disabled={topLevel}
           >
-            레벨 올리기 <Stars value={cost} />
+            {topLevel ? (
+              "가장 높은 레벨"
+            ) : (
+              <>
+                레벨 올리기 <Stars value={cost} />
+              </>
+            )}
           </button>
         </div>
       ) : (
-        <p className="dex-lock">
-          <Icon name="lock" size={20} />
-          {passTier ? `패스 ${passTier.level}레벨 프리미엄 보상이에요` : "아직 만날 수 없어요"}
-        </p>
+        <div className="dex-lock">
+          <p>
+            <Icon name="lock" size={20} />
+            {unlock?.label ?? "아직 만날 수 없어요"}
+          </p>
+          {unlock && (
+            <div className="dex-count">
+              <Meter value={unlock.value / unlock.goal} label={unlock.label} />
+              <span className="num">
+                {formatNumber(Math.min(unlock.value, unlock.goal))} / {formatNumber(unlock.goal)}
+              </span>
+            </div>
+          )}
+        </div>
       )}
     </Layout>
   );
