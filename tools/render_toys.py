@@ -451,7 +451,7 @@ def render_pile(path, width, height, samples):
     reset()
     random.seed(23)
     wide = width > height
-    half = 9.6 if wide else 3.5
+    half = 9.6 if wide else 5.3
     faces = [(name, pose) for name in ANIMALS for pose in ("idle", "joy")]
     # 멀리서 보는 그림이라 털을 성기고 굵게 심는다
     originals = {face: figure(*face, density=7000, thick=1.5) for face in faces}
@@ -463,8 +463,8 @@ def render_pile(path, width, height, samples):
 
     placed, bag = [], []
     # 집게가 내려오는 자리는 낮게 비워 매달린 인형이 막 앞에 또렷이 보이게 한다
-    low, high, away, width_of = (2.6, 6.3, -2.0, 4.4) if wide else (4.3, 6.5, 0.4, 2.6)
-    spots = [p for p in heap(118 if wide else 46, half, -1.3, 2.6) if p[2] < low + (high - low) * min(1, abs(p[0] - away) / width_of)]
+    low, high, away, width_of = (2.6, 6.3, -2.0, 4.4) if wide else (7.6, 11.2, 0.6, 3.6)
+    spots = [p for p in heap(118 if wide else 138, half, -1.3, 2.6) if p[2] < low + (high - low) * min(1, abs(p[0] - away) / width_of)]
     for spot in sorted(spots, key=lambda p: p[1]):
         if len(bag) < len(faces):
             bag += random.sample(faces, len(faces))
@@ -482,7 +482,7 @@ def render_pile(path, width, height, samples):
     if wide:
         camera((0, -31, 6.4), (0, 0, 4.9), lens=62)
     else:
-        camera((0, -31, 6.6), (0, 0, 4.75), lens=100)
+        camera((0, -31, 9.2), (0, 0, 7.5), lens=67)
     shoot(path, width, height, samples, clear=False)
 
 

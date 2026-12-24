@@ -496,7 +496,7 @@
   align-items: center;
   justify-content: center;
   color: var(--chalk);
-  font-size: calc(min(var(--t-28), 5.4cqh) * var(--near));
+  font-size: calc(min(var(--t-28), 4.6cqh) * var(--near));
   line-height: 1;
   translate: -50% -50%;
   outline-offset: -4px;
@@ -522,8 +522,8 @@
   color: var(--bulb);
 }
 .stop .icon {
-  width: calc(min(18px, 3.4cqh) * var(--near));
-  height: calc(min(18px, 3.4cqh) * var(--near));
+  width: calc(min(18px, 2.8cqh) * var(--near));
+  height: calc(min(18px, 2.8cqh) * var(--near));
 }
 .stop.now span {
   display: none;
