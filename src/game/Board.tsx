@@ -194,6 +194,9 @@ export function Board({ rush }: { rush: Rush }) {
     }
   };
 
+  // 게임이 열리면 방향키가 바로 듣는다
+  useEffect(() => boardRef.current!.focus({ preventScroll: true }), []);
+
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const drag = drags.current.get(event.pointerId);
     if (!drag) return;

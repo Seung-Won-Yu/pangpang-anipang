@@ -128,16 +128,19 @@ import {
   saveProgress,
   stageStarsFromScore,
   todayKey,
+  josa,
 } from "./rules";
 import { Rush, type RushResult } from "./rush";
 import { Scene } from "./Scene";
-import { unlockSound } from "./sound";
+import { sfx, unlockSound } from "./sound";
+import { useBack } from "./useBack";
 
 const loadPanels = () => import("./panels");
 const LobbyMetaScreen = lazy(() => loadPanels().then((m) => ({ default: m.LobbyMetaScreen })));
-const RankingModal = lazy(() => loadPanels().then((m) => ({ default: m.RankingModal })));
-const AccountModal = lazy(() => loadPanels().then((m) => ({ default: m.AccountModal })));
-const OnboardingModal = lazy(() => loadPanels().then((m) => ({ default: m.OnboardingModal })));
+const loadSheets = () => import("./sheets");
+const RankingModal = lazy(() => loadSheets().then((m) => ({ default: m.RankingModal })));
+const AccountModal = lazy(() => loadSheets().then((m) => ({ default: m.AccountModal })));
+const OnboardingModal = lazy(() => loadSheets().then((m) => ({ default: m.OnboardingModal })));
 
 type Phase = "start" | "playing" | "ended";
 
@@ -159,6 +162,7 @@ interface Finished {
 /** 첫 화면을 띄운 뒤 한가할 때 보드 그림과 메뉴 화면을 받아 둔다. */
 function warmUp(buddy: Animal) {
   void loadPanels();
+  void loadSheets();
   new Image().src = bodyImg[buddy];
   for (const animal of ANIMALS) {
     const image = new Image();
@@ -201,6 +205,8 @@ export default function Game() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [lobbyRoute, setLobbyRoute] = useState<LobbyRoute>("home");
+  /** 로비로 돌아왔을 때 초점을 둘 단추. 처음 열 때는 없다. */
+  const lobbyFocus = useRef<LobbyRoute | null>(null);
   const [shopItems, setShopItems] = useState<ShopItem[]>([]);
   const [dailyStatus, setDailyStatus] = useState<DailyCheckinStatus | null>(null);
   const [dailyMissionStatus, setDailyMissionStatus] = useState<DailyMissionStatus | null>(null);
@@ -213,12 +219,15 @@ export default function Game() {
   const [friends, setFriends] = useState<FriendEntry[]>([]);
   const [friendInput, setFriendInput] = useState("");
   const [socialLoading, setSocialLoading] = useState(false);
-  const [socialMessage, setSocialMessage] = useState("");
   const [guildState, setGuildState] = useState<GuildState | null>(null);
   const [guildNameInput, setGuildNameInput] = useState("");
   const [guildJoinInput, setGuildJoinInput] = useState("");
   const [versusResult, setVersusResult] = useState<VersusFinishResult | null>(null);
-  const [liveOpsMessage, setLiveOpsMessage] = useState("");
+  const [notice, setNotice] = useState({ id: 0, text: "" });
+  const notify = useCallback(
+    (text: string) => setNotice((last) => ({ id: last.id + 1, text })),
+    [],
+  );
   const [characterDex, setCharacterDex] = useState<CharacterDexEntry[]>([]);
 
   const playerInitRef = useRef(false);
@@ -384,7 +393,7 @@ export default function Game() {
 
     let cancelled = false;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     void Promise.all([getFriendCode(player), getFriends(player), getGuild(player)])
       .then(([nextCode, nextFriends, nextGuildState]) => {
         if (cancelled) return;
@@ -393,7 +402,7 @@ export default function Game() {
         setGuildState(nextGuildState);
       })
       .catch(() => {
-        if (!cancelled) setSocialMessage("친구 정보를 불러오지 못했어요.");
+        if (!cancelled) notify("친구 정보를 불러오지 못했어요.");
       })
       .finally(() => {
         if (!cancelled) setSocialLoading(false);
@@ -402,7 +411,7 @@ export default function Game() {
     return () => {
       cancelled = true;
     };
-  }, [lobbyRoute, player]);
+  }, [lobbyRoute, player, notify]);
 
   // 하트를 기다릴 때만 1초마다 센다. 판이 도는 동안에는 멈춘다.
   const recovering = Boolean(player && player.hearts < MAX_HEARTS);
@@ -452,7 +461,8 @@ export default function Game() {
   };
 
   const handleSaveNickname = () => {
-    setLiveOpsMessage(`이제 ${savePlayerName()}님으로 보여요.`);
+    savePlayerName();
+    notify("이름을 바꿨어요.");
   };
 
   const handleLinkAccount = async (provider: AccountProviderKey) => {
@@ -566,18 +576,18 @@ export default function Game() {
 
   const handleInviteFriend = async () => {
     if (!player) {
-      setSocialMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
     const code = friendInput.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     if (code.length !== 6) {
-      setSocialMessage("6자리 친구 코드를 입력해주세요.");
+      notify("6자리 친구 코드를 입력해주세요.");
       return;
     }
 
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       const friend = await inviteFriend(player, code);
       const nextFriends = await getFriends(player).catch(() => [
@@ -586,9 +596,9 @@ export default function Game() {
       ]);
       setFriends(nextFriends);
       setFriendInput("");
-      setSocialMessage(`${friend.nickname}님을 친구로 추가했어요.`);
+      notify(`${friend.nickname}님을 친구로 추가했어요.`);
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "친구 추가에 실패했어요.");
+      notify(error instanceof Error ? error.message : "친구 추가에 실패했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -597,13 +607,13 @@ export default function Game() {
   const handleRemoveFriend = async (friendId: string) => {
     if (!player) return;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       await removeFriend(player, friendId);
       setFriends((items) => items.filter((item) => item.id !== friendId));
-      setSocialMessage("친구를 삭제했어요.");
+      notify("친구를 삭제했어요.");
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "친구 삭제에 실패했어요.");
+      notify(error instanceof Error ? error.message : "친구 삭제에 실패했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -612,13 +622,13 @@ export default function Game() {
   const handleBlockFriend = async (friendId: string) => {
     if (!player) return;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       await blockUser(player, friendId);
       setFriends((items) => items.filter((item) => item.id !== friendId));
-      setSocialMessage("친구를 차단했어요.");
+      notify("친구를 차단했어요.");
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "차단에 실패했어요.");
+      notify(error instanceof Error ? error.message : "차단에 실패했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -627,12 +637,12 @@ export default function Game() {
   const handleReportFriend = async (friendId: string) => {
     if (!player) return;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       await reportPlayer(player, friendId, "cheat");
-      setSocialMessage("신고를 접수했어요.");
+      notify("신고를 접수했어요.");
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "신고에 실패했어요.");
+      notify(error instanceof Error ? error.message : "신고에 실패했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -640,20 +650,20 @@ export default function Game() {
 
   const handleCreateGuild = async () => {
     if (!player) {
-      setSocialMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       const nextGuild = await createGuild(player, guildNameInput, "함께 보스를 공략해요.");
       setGuildState(nextGuild);
       setGuildNameInput("");
       setGuildJoinInput("");
-      setSocialMessage(`${nextGuild.guild?.name ?? "길드"}가 만들어졌어요.`);
+      notify(`${josa(nextGuild.guild?.name ?? "길드", "을", "를")} 만들었어요.`);
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "길드를 만들지 못했어요.");
+      notify(error instanceof Error ? error.message : "길드를 만들지 못했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -661,19 +671,19 @@ export default function Game() {
 
   const handleJoinGuild = async () => {
     if (!player) {
-      setSocialMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       const nextGuild = await joinGuild(player, guildJoinInput);
       setGuildState(nextGuild);
       setGuildJoinInput("");
-      setSocialMessage(`${nextGuild.guild?.name ?? "길드"}에 가입했어요.`);
+      notify(`${nextGuild.guild?.name ?? "길드"}에 가입했어요.`);
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "길드 가입에 실패했어요.");
+      notify(error instanceof Error ? error.message : "길드 가입에 실패했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -682,13 +692,13 @@ export default function Game() {
   const handleLeaveGuild = async () => {
     if (!player) return;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       const nextGuild = await leaveGuild(player);
       setGuildState(nextGuild);
-      setSocialMessage("길드에서 나왔어요.");
+      notify("길드에서 나왔어요.");
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "길드에서 나가지 못했어요.");
+      notify(error instanceof Error ? error.message : "길드에서 나가지 못했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -697,13 +707,13 @@ export default function Game() {
   const handleKickGuildMember = async (memberId: string) => {
     if (!player) return;
     setSocialLoading(true);
-    setSocialMessage("");
+    notify("");
     try {
       const nextGuild = await kickGuildMember(player, memberId);
       setGuildState(nextGuild);
-      setSocialMessage("길드 멤버를 내보냈어요.");
+      notify("길드 멤버를 내보냈어요.");
     } catch (error) {
-      setSocialMessage(error instanceof Error ? error.message : "멤버를 내보내지 못했어요.");
+      notify(error instanceof Error ? error.message : "멤버를 내보내지 못했어요.");
     } finally {
       setSocialLoading(false);
     }
@@ -812,7 +822,7 @@ export default function Game() {
 
   const handleClaimDaily = async () => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -821,9 +831,10 @@ export default function Game() {
       setPlayer(result.profile);
       setDailyStatus(result.status);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(
+      if (result.rewards.stars > 0) sfx.reward();
+      notify(
         result.rewards.stars > 0
-          ? `출석 보상 +${result.rewards.stars}별`
+          ? `별 ${result.rewards.stars}개를 받았어요.`
           : "오늘 출석 보상은 이미 받았어요.",
       );
       void logTelemetryEvent("daily_claim", {
@@ -831,13 +842,13 @@ export default function Game() {
         stars: result.rewards.stars,
       });
     } catch {
-      setLiveOpsMessage("출석 저장에 실패했어요.");
+      notify("출석 저장에 실패했어요.");
     }
   };
 
   const handleClaimWeeklyMission = async (missionId: string) => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -846,7 +857,8 @@ export default function Game() {
       setPlayer(result.profile);
       setWeeklyMissionStatus(result.status);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(result.message);
+      if (result.granted) sfx.reward();
+      notify(result.granted ? `별 ${result.rewards.stars}개를 받았어요.` : result.message);
       void logTelemetryEvent("mission_claim", {
         missionId,
         period: "weekly",
@@ -854,19 +866,19 @@ export default function Game() {
         stars: result.rewards.stars,
       });
     } catch {
-      setLiveOpsMessage("주간 미션 저장에 실패했어요.");
+      notify("주간 미션 저장에 실패했어요.");
     }
   };
 
   const handleClearStageReward = async () => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
     const earnedStars = stageStarsFromScore(best);
     if (earnedStars <= 0) {
-      setLiveOpsMessage("기록을 남기면 월드 별 보상을 받을 수 있어요.");
+      notify("기록을 남기면 월드 별 보상을 받을 수 있어요.");
       return;
     }
 
@@ -879,19 +891,20 @@ export default function Game() {
       setPlayer(result.profile);
       setStageProgress(result.progress);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(
+      if (result.rewards.stars > 0) sfx.reward();
+      notify(
         result.rewards.stars > 0
-          ? `월드 보상 +${result.rewards.stars}별`
+          ? `별 ${result.rewards.stars}개를 받았어요.`
           : "이미 최고 별 보상을 받았어요.",
       );
     } catch {
-      setLiveOpsMessage("월드 보상 저장에 실패했어요.");
+      notify("월드 보상 저장에 실패했어요.");
     }
   };
 
   const handlePurchaseItem = async (item: ShopItem) => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -899,7 +912,8 @@ export default function Game() {
       const result = await purchaseShopItem(player, item);
       setPlayer(result.profile);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(result.message);
+      if (result.purchased) sfx.reward();
+      notify(result.purchased ? `${josa(item.name, "을", "를")} 샀어요.` : result.message);
       void logTelemetryEvent("purchase", {
         productId: item.productId ?? item.id,
         price: item.price,
@@ -907,13 +921,13 @@ export default function Game() {
         purchased: result.purchased,
       });
     } catch {
-      setLiveOpsMessage("상점 저장에 실패했어요.");
+      notify("상점 저장에 실패했어요.");
     }
   };
 
   const handleClaimAdReward = async () => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -923,9 +937,9 @@ export default function Game() {
       const result = await claimAdReward(player, "heart");
       setPlayer(result.profile);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(
+      notify(
         result.rewards.hearts && result.rewards.hearts > 0
-          ? "광고 보상 하트 +1"
+          ? "하트 1개를 받았어요."
           : "하트가 이미 가득 차 있어요.",
       );
       void logTelemetryEvent("ad_reward", {
@@ -934,13 +948,13 @@ export default function Game() {
         alreadyGranted: result.alreadyGranted,
       });
     } catch {
-      setLiveOpsMessage("광고 보상 지급에 실패했어요.");
+      notify("광고 보상 지급에 실패했어요.");
     }
   };
 
   const handleClaimSeasonPassReward = async (level: number, track: SeasonPassTrack) => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -949,35 +963,42 @@ export default function Game() {
       setPlayer(result.profile);
       setSeasonPassStatus(result.status);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(result.message);
+      if (result.granted) sfx.reward();
+      notify(
+        result.granted && result.rewards
+          ? `${josa(result.rewards.label, "을", "를")} 받았어요.`
+          : result.message,
+      );
       void logTelemetryEvent("pass_claim", {
         level,
         track,
         granted: result.granted,
       });
     } catch {
-      setLiveOpsMessage("패스 보상 저장에 실패했어요.");
+      notify("패스 보상 저장에 실패했어요.");
     }
   };
 
   const handleSetMainCharacter = async (animal: CharacterId) => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
     try {
       const nextPlayer = await saveMainCharacter(player, animal);
       setPlayer(nextPlayer);
-      setLiveOpsMessage("대표 캐릭터가 바뀌었어요.");
+      sfx.special();
+      const name = characterDex.find((item) => item.animal === animal)?.name ?? "이 동물";
+      notify(`이제 ${josa(name, "과", "와")} 함께해요.`);
     } catch {
-      setLiveOpsMessage("캐릭터 저장에 실패했어요.");
+      notify("대표 동물을 바꾸지 못했어요.");
     }
   };
 
   const handleLevelUpCharacter = async (character: CharacterDexEntry) => {
     if (!player) {
-      setLiveOpsMessage("계정 정보를 준비 중이에요.");
+      notify("계정 정보를 준비 중이에요.");
       return;
     }
 
@@ -985,13 +1006,14 @@ export default function Game() {
       const result = await levelUpCharacter(player, character.animal);
       setPlayer(result.profile);
       syncProgressStars(result.profile);
-      setLiveOpsMessage(
+      if (result.leveled) sfx.reward();
+      notify(
         result.leveled
-          ? `${character.name} 레벨 ${character.level + 1} 달성!`
+          ? `${josa(character.name, "이", "가")} 레벨 ${josa(String(character.level + 1), "이", "가")} 됐어요.`
           : `별 ${result.cost}개가 필요해요.`,
       );
     } catch {
-      setLiveOpsMessage("캐릭터 강화에 실패했어요.");
+      notify("레벨을 올리지 못했어요.");
     }
   };
 
@@ -1096,6 +1118,7 @@ export default function Game() {
     setFinished(null);
     setPhase("start");
     setLobbyRoute("home");
+    lobbyFocus.current = "home";
     setRankingMessage("");
     setVersusResult(null);
     void refreshLeaderboards();
@@ -1213,10 +1236,10 @@ export default function Game() {
       setRankingMessage(
         trouble ||
           (entry.savedOnline
-            ? "주간 랭킹에 올렸어요."
+            ? "주간 랭킹에 올렸어요"
             : player?.authMode === "firebase" && isFirebaseConfigured
-              ? "연결이 불안정해서 이 기기에만 저장했어요."
-              : "이 기기의 주간 랭킹에 저장했어요."),
+              ? "연결이 불안정해서 이 기기에만 저장했어요"
+              : "이 기기의 주간 랭킹에 저장했어요"),
       );
     } catch {
       setRankingMessage(trouble || "랭킹에 올리지 못했어요. 연결을 확인해 주세요.");
@@ -1263,6 +1286,30 @@ export default function Game() {
         onClose={() => setRankingOpen(false)}
       />
     </Suspense>
+  );
+
+  const closeMeta = useCallback(() => {
+    lobbyFocus.current = lobbyRoute;
+    setLobbyRoute("home");
+  }, [lobbyRoute]);
+  const closeAccount = () => {
+    setAccountOpen(false);
+    setAccountMessage("");
+    setAccountDeleteArmed(false);
+  };
+  useBack(
+    phase !== "start" || lobbyRoute !== "home" || rankingOpen || accountOpen || onboardingOpen,
+    () => {
+      if (rankingOpen) setRankingOpen(false);
+      else if (accountOpen) closeAccount();
+      else if (onboardingOpen) closeOnboarding();
+      else if (phase === "playing" && run) {
+        // 판이 통째로 사라지지 않게 멈추기만 한다
+        if (run.rush.hud.paused) run.rush.resume();
+        else run.rush.pause();
+      } else if (phase === "ended") showStart();
+      else closeMeta();
+    },
   );
 
   if (phase === "playing" && run) {
@@ -1332,11 +1379,12 @@ export default function Game() {
             ),
           }}
           message={heartMessage}
+          focusOn={lobbyFocus}
           loading={playerLoading}
           canStart={canStart}
           onStart={() => void startGame()}
           onOpen={(route) => {
-            setLiveOpsMessage("");
+            notify("");
             setLobbyRoute(route);
           }}
           onRanking={() => setRankingOpen(true)}
@@ -1344,13 +1392,17 @@ export default function Game() {
           onAccount={() => setAccountOpen(true)}
         />
       ) : (
-        <main className="screen meta">
+        <main className="screen meta" data-route={lobbyRoute} onPointerDown={unlockSound}>
           <Scene />
           <Suspense>
             <LobbyMetaScreen
               route={lobbyRoute}
-              progress={progress}
               player={activePlayer}
+              stars={activePlayer?.stars ?? progress.stars}
+              hearts={hearts}
+              mainCharacter={mainCharacter}
+              notice={notice}
+              onNotify={notify}
               shopItems={shopItems}
               dailyStatus={dailyStatus}
               weeklyMissionStatus={weeklyMissionStatus}
@@ -1365,13 +1417,11 @@ export default function Game() {
               guildNameInput={guildNameInput}
               guildJoinInput={guildJoinInput}
               socialLoading={socialLoading}
-              socialMessage={socialMessage}
               versusStarting={starting}
               characterDex={characterDex}
               best={best}
-              liveOpsMessage={liveOpsMessage}
               canStart={canStart}
-              onBack={() => setLobbyRoute("home")}
+              onBack={closeMeta}
               onPlay={() => void startGame()}
               nickname={nickname}
               onNicknameChange={setNickname}
@@ -1381,7 +1431,7 @@ export default function Game() {
               onClaimPassReward={(level, track) => void handleClaimSeasonPassReward(level, track)}
               onClaimStage={() => void handleClearStageReward()}
               onOpenShop={() => {
-                setLiveOpsMessage("");
+                notify("");
                 setLobbyRoute("shop");
               }}
               onPurchaseItem={(item) => void handlePurchaseItem(item)}
@@ -1428,11 +1478,7 @@ export default function Game() {
             onRestoreProfile={() => void handleRestoreProfile()}
             onExportData={() => void handleExportAccountData()}
             onDeleteAccount={() => void handleDeleteAccount()}
-            onClose={() => {
-              setAccountOpen(false);
-              setAccountMessage("");
-              setAccountDeleteArmed(false);
-            }}
+            onClose={closeAccount}
           />
         </Suspense>
       )}

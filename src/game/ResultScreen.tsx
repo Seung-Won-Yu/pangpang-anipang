@@ -104,13 +104,18 @@ export function ResultScreen({
     reward?.unlockedPang && "이제 팡이와 보너스 블록이 나와요",
   ].filter(Boolean) as string[];
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current!.focus({ preventScroll: true }), []);
+
   return (
     <main className={`screen result ${record && score > 0 ? "record" : ""}`} data-armed={armed}>
       <Scene />
       <div className="result-grid result-modal">
         <section className="result-hero">
           <canvas ref={canvas} className="confetti" aria-hidden="true" />
-          <h1>{title}</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
           <div className="result-face">
             <img src={bodyImg[mainCharacter]} alt="" draggable={false} />
           </div>

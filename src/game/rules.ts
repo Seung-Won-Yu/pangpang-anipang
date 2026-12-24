@@ -531,6 +531,14 @@ export function missionProgress(
   return stats[mission.metric];
 }
 
+/** 받침에 맞는 조사를 붙인다. josa("초코단", "을", "를") → "초코단을" */
+export function josa(word: string, closed: string, open: string) {
+  const code = word.charCodeAt(word.length - 1);
+  const ends =
+    code >= 0xac00 && code <= 0xd7a3 ? (code - 0xac00) % 28 > 0 : /[013678lmnr]$/i.test(word);
+  return word + (ends ? closed : open);
+}
+
 export function vipStatusLabel(vipUntil = 0) {
   const daysLeft = Math.ceil((vipUntil - Date.now()) / 86400000);
   return daysLeft > 0 ? `VIP D-${daysLeft}` : "VIP 미가입";
@@ -543,25 +551,13 @@ export function formatHeartWait(ms: number) {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+/** 별 1·2·3개를 받는 점수. */
+export const STAGE_STAR_SCORES = [1, 15000, 30000];
+
 export function stageStarsFromScore(value: number) {
-  if (value >= 30000) return 3;
-  if (value >= 15000) return 2;
-  if (value > 0) return 1;
-  return 0;
+  return STAGE_STAR_SCORES.filter((goal) => value >= goal).length;
 }
 
 export function characterLevelCost(character: CharacterDexEntry) {
   return Math.max(1, character.level || 1) * 80;
-}
-
-export function shopCategoryLabel(category: ShopItem["category"]) {
-  if (category === "hearts") return "하트";
-  if (category === "boosters") return "도움";
-  if (category === "skins") return "스킨";
-  return "묶음";
-}
-
-export function shopPriceLabel(item: ShopItem) {
-  if (item.currency === "iap") return `₩${formatNumber(item.price)}`;
-  return `${formatNumber(item.price)} ${item.currency === "stars" ? "별" : "코인"}`;
 }

@@ -960,6 +960,9 @@ export async function getStageProgress(profile: PlayerProfile): Promise<StagePro
   }
 }
 
+/** 스테이지 별 하나에 주는 별(재화). */
+export const STAGE_STAR_REWARD = 25;
+
 export async function clearStage(
   profile: PlayerProfile,
   input: { stageId: number; stars: number; score: number },
@@ -979,7 +982,8 @@ export async function clearStage(
     ...current.stars,
     [stageId]: Math.max(current.stars[stageId] || 0, earnedStars),
   };
-  const rewardStars = Math.max(0, nextStars[stageId] - (current.stars[stageId] || 0)) * 25;
+  const rewardStars =
+    Math.max(0, nextStars[stageId] - (current.stars[stageId] || 0)) * STAGE_STAR_REWARD;
   const nextProgress = normalizeStageProgress({
     ...current,
     currentStage:

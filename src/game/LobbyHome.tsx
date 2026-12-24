@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 import partyImg from "@/assets/party-hero.webp";
 import partyPhoneImg from "@/assets/party-hero-960.webp";
 import { MAX_HEARTS } from "@/lib/player";
@@ -37,6 +37,8 @@ const floaters: {
 ];
 
 export interface LobbyHomeProps {
+  /** 화면이 열릴 때 초점을 둘 곳. 비어 있으면 옮기지 않는다. */
+  focusOn: RefObject<LobbyRoute | null>;
   nickname: string;
   mainCharacter: Animal;
   level: number;
@@ -61,6 +63,14 @@ export function LobbyHome(props: LobbyHomeProps) {
   const { nickname, level, hearts, heartWait, best, leader, daily, alerts, loading } = props;
   const stage = useRef<HTMLElement>(null);
   const streak = useRef(0);
+
+  useEffect(() => {
+    const route = props.focusOn.current;
+    if (!route) return;
+    const target = route === "home" ? "[data-start]" : `[data-opens="${route}"]`;
+    stage.current!.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    // 돌아온 순간에만 옮긴다
+  }, [props.focusOn]);
 
   const look = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== "mouse") return;
@@ -107,7 +117,12 @@ export function LobbyHome(props: LobbyHomeProps) {
       <Scene />
       <div className="lobby-grid">
         <header className="lobby-top">
-          <button type="button" className="me" onClick={() => props.onOpen("profile")}>
+          <button
+            type="button"
+            className="me"
+            data-opens="profile"
+            onClick={() => props.onOpen("profile")}
+          >
             <img {...tileImg[props.mainCharacter]} sizes="40px" alt="" draggable={false} />
             <span className="me-text">
               <strong>{loading ? "준비 중" : nickname || "게스트"}</strong>
@@ -229,7 +244,12 @@ export function LobbyHome(props: LobbyHomeProps) {
 
           <nav className="menu" aria-label="로비 메뉴">
             {menu.map((item) => (
-              <button type="button" key={item.route} onClick={() => props.onOpen(item.route)}>
+              <button
+                type="button"
+                key={item.route}
+                data-opens={item.route}
+                onClick={() => props.onOpen(item.route)}
+              >
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
                 {alerts[item.route] && <i className="dot" aria-label="받을 보상 있음" />}

@@ -518,7 +518,7 @@
 }
 
 /* 휴대폰에서 해머까지 넷이면 그림 아래에 이름을 둔다 */
-@media (max-width: 899px) {
+@media (max-width: 639px), (max-width: 899px) and (min-height: 560px) {
   .play-boosters.four {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -533,6 +533,14 @@
     position: absolute;
     top: 4px;
     right: 6px;
+  }
+}
+
+/* 아주 좁은 화면에서는 이름과 숫자를 남기고 그림을 뺀다 */
+@media (max-width: 340px) {
+  .play-boosters:not(.four) .icon,
+  .play-pang .bar {
+    display: none;
   }
 }
 
@@ -595,7 +603,8 @@
 
 /* ---- 넓은 화면: 왼쪽 점수, 가운데 보드, 오른쪽 할 일 ---- */
 
-@media (min-width: 900px) and (min-height: 560px) {
+/* 넓은 화면, 그리고 가로로 돌린 휴대폰 */
+@media (min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px) {
   .play {
     --frame: 12px;
     --board: min(100dvh - 176px, 100vw - 640px, 760px);
@@ -629,6 +638,7 @@
   }
   .play-score small {
     margin-top: 4px;
+    white-space: nowrap;
     font-size: var(--t-14);
   }
   .play-time {
@@ -715,5 +725,66 @@
     height: 24px;
     margin-left: auto;
     line-height: 24px;
+  }
+}
+
+/* 가로로 돌린 휴대폰: 같은 배치를 낮은 높이에 맞춘다 */
+@media (min-width: 640px) and (max-height: 559px) {
+  .play {
+    --frame: 8px;
+    --board: min(100dvh - 60px, 100vw - 390px);
+  }
+  .play-grid {
+    grid-template-columns: minmax(0, 200px) var(--board) minmax(0, 200px);
+    justify-content: center;
+    column-gap: 20px;
+    row-gap: 10px;
+    padding: 44px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
+  }
+  .play-top {
+    row-gap: 8px;
+  }
+  .play-score {
+    height: 56px;
+  }
+  .play-score strong {
+    font-size: min(2.25rem, 4.4vw);
+  }
+  .play-time {
+    gap: 4px;
+  }
+  .play-time span,
+  .combo-text b {
+    font-size: var(--t-28);
+  }
+  .play-combo {
+    row-gap: 10px;
+  }
+  .combo-text,
+  .fever-meter {
+    font-size: var(--t-16);
+  }
+  .combo .bar,
+  .fever-meter .bar,
+  .pips {
+    height: 8px;
+  }
+  .buddy {
+    --buddy: 64px;
+    bottom: calc(100% - 20px);
+  }
+  .play-foot,
+  .play-boosters {
+    gap: 8px;
+  }
+  .play-mission,
+  .play-pang {
+    height: 40px;
+    padding-inline: 12px;
+    font-size: var(--t-14);
+  }
+  .play-boosters button {
+    height: 48px;
+    padding-inline: 12px;
   }
 }

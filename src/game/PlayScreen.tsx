@@ -75,7 +75,7 @@ export const PlayScreen = memo(function PlayScreen({
           <button
             type="button"
             className="icon-button"
-            onClick={() => rush.pause()}
+            onClick={() => (rush.hud.paused ? rush.resume() : rush.pause())}
             aria-label="잠시 멈춤"
           >
             <Icon name="pause" />
@@ -122,9 +122,17 @@ export function SoundButton() {
 }
 
 /** 목표 값까지 짧게 굴러 올라가는 숫자. */
-export function RollingNumber({ value, ms = 240 }: { value: number; ms?: number }) {
+export function RollingNumber({
+  value,
+  ms = 240,
+  from = 0,
+}: {
+  value: number;
+  ms?: number;
+  from?: number;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
-  const shown = useRef(0);
+  const shown = useRef(from);
   useEffect(() => {
     const from = shown.current;
     if (from === value) {
@@ -427,12 +435,25 @@ function Announcer({ rush }: { rush: Rush }) {
   );
 }
 
+const BEHIND = ".board-frame, .play-foot";
+
 function PauseSheet({ rush, onQuit }: { rush: Rush; onQuit: () => void }) {
   const paused = useHud(rush, (hud) => hud.paused);
   const resuming = useHud(rush, (hud) => hud.resuming);
+  const sheet = useRef<HTMLDivElement>(null);
+  // 멈춘 동안 뒤에 있는 보드와 도움 아이템은 키보드로도 닿지 않게 한다
+  useEffect(() => {
+    if (!paused) return;
+    const behind = [...sheet.current!.closest(".play-grid")!.querySelectorAll<HTMLElement>(BEHIND)];
+    for (const node of behind) node.inert = true;
+    return () => {
+      for (const node of behind) node.inert = false;
+      behind[0]?.querySelector<HTMLElement>(".game-board")?.focus({ preventScroll: true });
+    };
+  }, [paused]);
   if (!paused) return null;
   return (
-    <div className="pause-sheet" role="dialog" aria-modal="true" aria-label="잠시 멈춤">
+    <div ref={sheet} className="pause-sheet" role="dialog" aria-label="잠시 멈춤">
       {resuming ? (
         <strong className="pause-ready">준비</strong>
       ) : (

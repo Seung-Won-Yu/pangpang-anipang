@@ -27,6 +27,8 @@
   --t-44: 2.75rem;
 
   --gutter: 16px;
+  /* Jua는 글자가 줄 한가운데보다 조금 위에 그려진다. 납작한 상자 안의 글자를 이만큼 내린다 */
+  --jua: 0.18em;
   --r-s: 12px;
   --r-m: 18px;
   --r-l: 28px;
@@ -70,6 +72,10 @@
   }
   input {
     font-size: var(--t-16);
+  }
+  /* 화면이 열릴 때 읽어 줄 자리일 뿐, 누르는 것이 아니다 */
+  h1:focus {
+    outline: none;
   }
   :focus-visible {
     outline: 3px solid var(--ink);
@@ -120,6 +126,7 @@
 }
 .btn-primary.start {
   min-height: 68px;
+  padding-bottom: 1px;
   border-radius: 24px;
   font-size: var(--t-28);
 }
@@ -127,7 +134,7 @@
 .btn-secondary,
 .btn-quiet {
   min-height: 48px;
-  padding: 0 16px;
+  padding: var(--jua) 16px 0;
   border-radius: var(--r-m);
   background: var(--cream);
   color: var(--ink);

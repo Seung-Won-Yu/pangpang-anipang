@@ -119,6 +119,10 @@ export const sfx = {
   warn: () => tone(988, 940, 0.07, { gain: 0.26, type: "square" }),
   end: () =>
     [4, 2, 0].forEach((s, i) => tone(note(s), note(s), 0.24, { wait: i * 0.12, gain: 0.34 })),
+  reward: () =>
+    [2, 5].forEach((s, i) =>
+      tone(note(s + 5), note(s + 5), 0.16, { wait: i * 0.07, gain: 0.3, type: "triangle" }),
+    ),
   record: () =>
     [0, 2, 3, 5, 7].forEach((s, i) =>
       tone(note(s + 2), note(s + 2), 0.26, { wait: i * 0.09, gain: 0.34, type: "triangle" }),

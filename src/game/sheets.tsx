@@ -1,0 +1,418 @@
+import type { LeaderboardAudience, LeaderboardEntry, LeaderboardScope } from "@/lib/leaderboard";
+import type { NotificationPreferences, NotificationTopic } from "@/lib/notifications";
+import type { AccountProviderKey, AuthProviderId, PlayerProfile } from "@/lib/player";
+import { tileImg } from "./art";
+import { SpecialMark } from "./Board";
+import type { Animal } from "./engine";
+import { accountProviderLabels, formatNumber, onboardingSteps } from "./rules";
+import { Sheet } from "./Sheet";
+import { Icon } from "./icons";
+import "./sheets.css";
+
+const accountLinkOptions: { key: AccountProviderKey; providerId: AuthProviderId; label: string }[] =
+  [
+    { key: "google", providerId: "google.com", label: "Google" },
+    { key: "apple", providerId: "apple.com", label: "Apple" },
+    { key: "kakao", providerId: "oidc.kakao", label: "Kakao" },
+  ];
+
+function Leaderboard({
+  scores,
+  loading,
+  scope,
+}: {
+  scores: LeaderboardEntry[];
+  loading: boolean;
+  scope: LeaderboardScope;
+}) {
+  const topScores = scores.slice(0, 20);
+  return (
+    <div className="leaderboard-box">
+      {loading && !topScores.length ? (
+        <div className="leaderboard-empty" role="status">
+          불러오는 중…
+        </div>
+      ) : topScores.length ? (
+        <div>
+          {topScores.map((entry, index) => (
+            <div className="leaderboard-row" key={`${entry.id ?? entry.nickname}-${index}`}>
+              <span className="rank">{index + 1}</span>
+              <span className="name">{entry.nickname}</span>
+              <span className="combo">x{entry.maxCombo}</span>
+              <strong>{formatNumber(entry.score)}</strong>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="leaderboard-empty">
+          {scope === "today" ? "오늘 첫 기록을 남겨보세요." : "첫 기록을 남겨보세요."}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function RankingModal({
+  leaderboards,
+  scope,
+  onScopeChange,
+  audience,
+  onAudienceChange,
+  loading,
+  online,
+  onClose,
+}: {
+  leaderboards: Record<LeaderboardScope, LeaderboardEntry[]>;
+  scope: LeaderboardScope;
+  onScopeChange: (scope: LeaderboardScope) => void;
+  audience: LeaderboardAudience;
+  onAudienceChange: (audience: LeaderboardAudience) => void;
+  loading: boolean;
+  online: boolean;
+  onClose: () => void;
+}) {
+  const scores = leaderboards[scope];
+  return (
+    <Sheet
+      title="랭킹"
+      note={online ? "온라인 기록" : "이 기기의 기록"}
+      className="ranking-modal"
+      onClose={onClose}
+    >
+      <div className="ranking-tabs audience-tabs" role="group" aria-label="랭킹 대상">
+        <button
+          className={`ranking-tab ${audience === "global" ? "active" : ""}`}
+          aria-pressed={audience === "global"}
+          onClick={() => onAudienceChange("global")}
+        >
+          모두
+        </button>
+        <button
+          className={`ranking-tab ${audience === "friends" ? "active" : ""}`}
+          aria-pressed={audience === "friends"}
+          onClick={() => onAudienceChange("friends")}
+        >
+          친구
+        </button>
+      </div>
+      <div className="ranking-tabs" role="group" aria-label="랭킹 범위">
+        <button
+          className={`ranking-tab ${scope === "today" ? "active" : ""}`}
+          aria-pressed={scope === "today"}
+          onClick={() => onScopeChange("today")}
+        >
+          오늘
+        </button>
+        <button
+          className={`ranking-tab ${scope === "weekly" ? "active" : ""}`}
+          aria-pressed={scope === "weekly"}
+          onClick={() => onScopeChange("weekly")}
+        >
+          주간
+        </button>
+        <button
+          className={`ranking-tab ${scope === "all" ? "active" : ""}`}
+          aria-pressed={scope === "all"}
+          onClick={() => onScopeChange("all")}
+        >
+          전체
+        </button>
+      </div>
+      <Leaderboard scores={scores} loading={loading} scope={scope} />
+    </Sheet>
+  );
+}
+
+export function AccountModal({
+  player,
+  message,
+  busyProvider,
+  restoreBusy,
+  restoreCode,
+  restoreInput,
+  deleteArmed,
+  notificationPrefs,
+  onLink,
+  onCopyId,
+  onToggleNotification,
+  onCreateRestoreCode,
+  onRestoreInputChange,
+  onRestoreProfile,
+  onExportData,
+  onDeleteAccount,
+  onClose,
+}: {
+  player: PlayerProfile | null;
+  message: string;
+  busyProvider: AccountProviderKey | null;
+  restoreBusy: boolean;
+  restoreCode: string;
+  restoreInput: string;
+  deleteArmed: boolean;
+  notificationPrefs: NotificationPreferences | null;
+  onLink: (provider: AccountProviderKey) => void;
+  onCopyId: () => void;
+  onToggleNotification: (topic?: NotificationTopic) => void;
+  onCreateRestoreCode: () => void;
+  onRestoreInputChange: (value: string) => void;
+  onRestoreProfile: () => void;
+  onExportData: () => void;
+  onDeleteAccount: () => void;
+  onClose: () => void;
+}) {
+  const linked = new Set(player?.linkedProviders ?? ["anonymous"]);
+  const providerSummary = player
+    ? (player.linkedProviders || ["anonymous"])
+        .map((provider) => accountProviderLabels[provider])
+        .filter(Boolean)
+        .join(" · ")
+    : "준비 중";
+  const prefs = notificationPrefs ?? { pushEnabled: true, topics: [] };
+  const notificationTopics: { topic: NotificationTopic; label: string }[] = [
+    { topic: "heart_full", label: "하트" },
+    { topic: "friend_score", label: "친구" },
+    { topic: "daily_reminder", label: "출석" },
+    { topic: "season_ending", label: "시즌" },
+  ];
+
+  return (
+    <Sheet title="계정" note={providerSummary} className="account-modal" onClose={onClose}>
+      <div className="account-summary">
+        <span>내 ID</span>
+        <button type="button" onClick={onCopyId} disabled={!player} aria-label="내 ID 복사">
+          <Icon name="copy" size={18} />
+          {player ? player.uid.slice(-10).toUpperCase() : "준비 중"}
+        </button>
+      </div>
+
+      <div className="account-link-list">
+        {accountLinkOptions.map((option) => {
+          const isLinked = linked.has(option.providerId);
+          return (
+            <button
+              type="button"
+              key={option.key}
+              className={`account-link-button ${isLinked ? "linked" : ""}`}
+              disabled={!player || busyProvider !== null || isLinked}
+              onClick={() => onLink(option.key)}
+            >
+              <span>{option.label}</span>
+              <strong>
+                {isLinked ? "연결됨" : busyProvider === option.key ? "연결 중" : "연동"}
+              </strong>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="account-notification-panel">
+        <div className="account-notification-head">
+          <div>
+            <strong>{prefs.pushEnabled ? "알림 켜짐" : "알림 꺼짐"}</strong>
+          </div>
+          <button type="button" onClick={() => onToggleNotification()} disabled={!player}>
+            {prefs.pushEnabled ? "끄기" : "켜기"}
+          </button>
+        </div>
+        <div className="account-topic-row">
+          {notificationTopics.map((item) => {
+            const active = prefs.topics.includes(item.topic);
+            return (
+              <button
+                type="button"
+                key={item.topic}
+                className={active ? "active" : ""}
+                aria-pressed={active}
+                onClick={() => onToggleNotification(item.topic)}
+                disabled={!player || !prefs.pushEnabled}
+              >
+                {active && <Icon name="check" size={16} />}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="account-restore-panel">
+        <div>
+          <strong>{restoreCode || "다른 기기 복원"}</strong>
+        </div>
+        <button type="button" onClick={onCreateRestoreCode} disabled={!player || restoreBusy}>
+          {restoreBusy && !restoreInput ? "처리 중" : "코드 만들기"}
+        </button>
+        <div className="account-restore-input">
+          <input
+            value={restoreInput}
+            maxLength={6}
+            onChange={(event) => onRestoreInputChange(event.target.value)}
+            placeholder="6자리 코드"
+            aria-label="복원 코드"
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+          />
+          <button
+            type="button"
+            onClick={onRestoreProfile}
+            disabled={!player || restoreBusy || restoreInput.length !== 6}
+          >
+            복원
+          </button>
+        </div>
+      </div>
+
+      <p className="account-note">
+        소셜 계정 연동이 가장 안전해요. 복원 코드는 기존 기기에서 만들고 10분 안에 새 기기에서
+        입력하세요.
+      </p>
+      <button
+        type="button"
+        className="account-export-button"
+        onClick={onExportData}
+        disabled={!player || busyProvider !== null || restoreBusy}
+      >
+        계정 데이터 내보내기
+      </button>
+      <button
+        type="button"
+        className={`account-danger-button ${deleteArmed ? "armed" : ""}`}
+        onClick={onDeleteAccount}
+        disabled={!player || busyProvider !== null || restoreBusy}
+      >
+        {deleteArmed ? "정말 삭제" : "계정 삭제"}
+      </button>
+      <p className="account-message" role="status">
+        {message}
+      </p>
+    </Sheet>
+  );
+}
+
+export function OnboardingModal({
+  step,
+  onStepChange,
+  onNext,
+  onClose,
+}: {
+  step: number;
+  onStepChange: (step: number) => void;
+  onNext: () => void;
+  onClose: () => void;
+}) {
+  const current = onboardingSteps[step];
+  const isLast = step === onboardingSteps.length - 1;
+
+  return (
+    <Sheet
+      title="게임 방법"
+      note={`${step + 1} / ${onboardingSteps.length}`}
+      className="onboarding-card"
+      closeText="건너뛰기"
+      onClose={onClose}
+    >
+      <OnboardingVisual step={step} />
+
+      <div className="onboarding-copy">
+        <h2>{current.title}</h2>
+        <p>{current.detail}</p>
+        <div className="onboarding-tips">
+          {current.tips.map((tip) => (
+            <span key={tip}>{tip}</span>
+          ))}
+        </div>
+      </div>
+
+      <div className="onboarding-dots" aria-label="게임 방법 단계">
+        {onboardingSteps.map((item, index) => (
+          <button
+            key={item.title}
+            className={index === step ? "active" : ""}
+            onClick={() => onStepChange(index)}
+            aria-label={`${index + 1}단계 보기`}
+          />
+        ))}
+      </div>
+
+      <div className="onboarding-actions">
+        <button
+          className="btn-secondary"
+          onClick={() => onStepChange(Math.max(0, step - 1))}
+          disabled={step === 0}
+        >
+          이전
+        </button>
+        <button className="btn-primary" onClick={onNext}>
+          {isLast ? "로비로 가기" : "다음"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function OnboardingVisual({ step }: { step: number }) {
+  if (step === 0) {
+    const animals: Animal[] = [
+      "cat",
+      "puppy",
+      "bear",
+      "rabbit",
+      "puppy",
+      "panda",
+      "chick",
+      "puppy",
+      "cat",
+    ];
+    return (
+      <div className="onboarding-visual">
+        <div className="onboarding-board">
+          {animals.map((animal, index) => (
+            <div className={index === 4 || index === 7 ? "moving" : ""} key={`${animal}-${index}`}>
+              <img {...tileImg[animal]} sizes="56px" alt="" draggable={false} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 1) {
+    return (
+      <div className="onboarding-visual">
+        <div className="combo-demo">
+          <div>
+            <strong>4콤보</strong>
+          </div>
+          <div className="combo-demo-meter">
+            <i />
+          </div>
+          <b>피버 시작!</b>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="onboarding-visual">
+      <div className="special-demo">
+        {(
+          [
+            ["cat", "smile", "4개를 이으면"],
+            ["panda", "rainbow", "5개를 이으면"],
+            ["bear", "bomb", "레벨 3부터"],
+          ] as const
+        ).map(([animal, special, label]) => (
+          <div key={special}>
+            <div className={`tile-body ${special}`}>
+              <img {...tileImg[animal]} sizes="72px" alt="" draggable={false} />
+              <SpecialMark special={special} />
+            </div>
+            <strong>{label}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
