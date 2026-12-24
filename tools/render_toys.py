@@ -17,14 +17,14 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plush
-from plush import ANIMALS, SIDES, figure, place
+from plush import ANIMALS, SIDES, figure, place, strands
 
-FELT, ENAMEL, SOCKET, BULB = "#1b4a63", "#e2391f", "#7d1a10", "#ffd75a"
-BUTTONS = {"red": "#e2331f", "yellow": "#ffc21c", "blue": "#2c86ea", "green": "#1fa36b", "ivory": "#f4ecd6"}
+WALL, FELT, RIM, SOCKET, BULB = "#93d3e8", "#2a6886", "#ffb1a3", "#c9412f", "#ffd75a"
 #        뽑기 캡슐의 아래쪽과 이음매
 CAPSULE = {
     "puppy": ("#2c86ea", "#1550a8"),
@@ -134,9 +134,9 @@ def softbox(at, target, power, size, color):
 
 
 def studio():
-    sky((1, 0.98, 0.96), 1.15)
+    sky((1, 0.985, 0.97), 0.92)
     target = (0, 0, 0.6)
-    softbox((-2.6, -5.2, 4.2), target, 470, 4.2, (1, 0.96, 0.90))
+    softbox((-2.6, -5.2, 4.2), target, 560, 3.6, (1, 0.97, 0.92))
     softbox((4, -3, 1.2), target, 70, 3.5, (0.86, 0.93, 1))
     softbox((2.4, 3.2, 3.6), target, 260, 2.2, (1, 0.98, 0.95))
     softbox((-2.6, 3, 2.6), target, 160, 2.0, (0.9, 0.95, 1))
@@ -198,7 +198,7 @@ def rod(a, b, radius, material):
 def claw_arm(top, wide, reach, tip):
     """줄, 뭉치, 손가락 세 개. reach는 손가락이 벌어지는 정도, tip은 손끝 높이"""
     steel = vinyl("steel", "#dfe6e6", 0.18, 0, 0, metal=1)
-    grip = vinyl("grip", ENAMEL, 0.35, 0, 0, 0.4)
+    grip = vinyl("grip", "#d8392a", 0.35, 0, 0, 0.4)
     rod((0, 0, top + 0.62), (0, 0, top + 6), 0.085, vinyl("cable", "#b9c4c6", 0.5, 0, 0))
     rod((0, 0, top + 0.40), (0, 0, top + 0.92), 0.40, grip)
     rod((0, 0, top + 0.28), (0, 0, top + 0.42), 0.50, steel)
@@ -267,6 +267,27 @@ def bulb_at(k):
     return x, y
 
 
+def rim_nap(inner, outer, puff, count=170000):
+    rng = np.random.default_rng(11)
+    after = np.roll(np.arange(len(inner)), -1)
+    long = np.linalg.norm(outer[after] - outer, axis=1)
+    k, along = rng.choice(len(inner), count, p=long / long.sum()), rng.random((count, 1))
+    a, b = inner[k] + (inner[after[k]] - inner[k]) * along, outer[k] + (outer[after[k]] - outer[k]) * along
+    t = rng.uniform(0.02, 0.98, count)
+    top = np.array([puff(v) for v in t])
+    slope = np.array([(puff(min(1, v + 0.01)) - puff(max(0, v - 0.01))) / 0.02 for v in t]) * 0.24
+    side = (b - a) / np.linalg.norm(b - a, axis=1)[:, None]
+    root = np.column_stack([a + (b - a) * t[:, None], -0.05 + 0.24 * top])
+    way = np.column_stack([-side * (slope / EDGE)[:, None], np.ones(count)])
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    way += rng.normal(size=(count, 3)) * 0.3
+    size = 0.028 * (0.7 + 0.5 * rng.random(count))
+    points = np.stack([root + way * (size * s)[:, None] for s in (0, 0.34, 0.68, 1)], 1)
+    tint = np.ones((count, 4))
+    tint[:, :3] = np.clip(np.array(linear(RIM)[:3]) * (0.93 + 0.14 * rng.random(count))[:, None], 0, 1)
+    return strands("nap", [(points.reshape(-1, 3), np.tile(np.array([0.0062, 0.0056, 0.0044, 0.0018]), count), tint)])
+
+
 def render_frame(path, size, samples, mode):
     """인형이 앉는 진열판과, 1초에 하나씩 꺼지는 전구 60개 테두리"""
     reset()
@@ -292,11 +313,13 @@ def render_frame(path, size, samples, mode):
     data.shade_smooth()
     link("tray", data, vinyl("felt", FELT, 0.66, 0, 0.2))
 
-    inner, outer = rounded(HALF - 0.02, 0.16), rounded(HALF + EDGE, 0.52)
+    # 솜을 넣고 짧은 털을 입힌 둘레
+    inner, outer = rounded(HALF - 0.02, 0.16), rounded(HALF + EDGE - 0.02, 0.52)
+    puff = lambda t: (1 - abs(2 * t - 1) ** 2.8) ** (1 / 2.8)
     mesh = bmesh.new()
     loops = [
-        [mesh.verts.new((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z)) for a, b in zip(inner, outer)]
-        for t, z in ((0, -0.25), (0, 0.10), (0.05, 0.17), (0.5, 0.185), (0.95, 0.17), (1, 0.10), (1, -0.25))
+        [mesh.verts.new((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -0.05 + 0.24 * puff(t))) for a, b in zip(inner, outer)]
+        for t in (0.5 - 0.5 * math.cos(math.pi * k / 24) for k in range(25))
     ]
     for a, b in zip(loops, loops[1:]):
         for k in range(len(a)):
@@ -306,11 +329,10 @@ def render_frame(path, size, samples, mode):
     data = bpy.data.meshes.new("rim")
     mesh.to_mesh(data)
     data.shade_smooth()
-    rim = link("rim", data, vinyl("enamel", ENAMEL, 0.30, 0, 0, 0.6))
-    rounder = rim.modifiers.new("round", "SUBSURF")
-    rounder.levels = rounder.render_levels = 2
+    link("rim", data, vinyl("rim", RIM, 0.9, 0, 0.4, 0))
+    link("nap", rim_nap(np.array(inner), np.array(outer), puff))
 
-    lamp = vinyl("bulb", BULB if mode == "on" else "#8d7a56", 0.18, 0, 0)
+    lamp = vinyl("bulb", BULB if mode == "on" else "#c79c66", 0.18, 0, 0)
     if mode == "on":
         shader = lamp.node_tree.nodes["Principled BSDF"].inputs
         shader["Emission Color"].default_value = linear("#ffb52a")
@@ -401,16 +423,7 @@ def lathe(profile, material, steps=96):
 
 
 def render_parts(folder, size, samples):
-    """조작판의 누름 단추, 아직 안 연 뽑기 캡슐, 옆으로 이어 붙이는 막"""
-    for name, color in BUTTONS.items():
-        reset()
-        lathe([(1.0, 0), (1.0, 0.10), (0.97, 0.15), (0.90, 0.17), (0.86, 0.15), (0.84, 0.05)], vinyl("ring", "#0e2a37", 0.35, 0, 0, 0.3))
-        arc = [(0.80 - 0.10 * (1 - math.cos(t)), 0.42 + 0.10 * math.sin(t)) for t in [math.pi / 2 * k / 8 for k in range(9)]]
-        crown = [(0.70 * math.cos(t), 0.52 + 0.07 * math.sin(t)) for t in [math.pi / 2 * k / 12 for k in range(1, 12)]]
-        lathe([(0.80, 0), *arc, *crown], vinyl("cap", color, 0.30, 0.12, 0, 0.35))
-        studio()
-        camera((0, -3.4, 9), (0, 0, 0.26), flat=2.06)
-        shoot(f"{folder}/button-{name}.png", size, size, samples)
+    """아직 안 연 뽑기 캡슐과 옆으로 이어 붙이는 막"""
     for name in ANIMALS:
         reset()
         curve = [math.pi / 2 * k / 24 for k in range(25)]
@@ -424,7 +437,7 @@ def render_parts(folder, size, samples):
         camera((0, -9, 1.9), (0, 0, 1.0), flat=2.16)
         shoot(f"{folder}/capsule-{name}.png", size, size, samples)
     reset()
-    curtain(vinyl("velvet", FELT, 0.8, 0, 0.35), 0)
+    curtain(vinyl("velvet", WALL, 0.8, 0, 0.35), 0)
     sky((0.75, 0.95, 0.95), 0.34)
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy, sun.angle, sun.color = 2.2, 0.8, (1, 0.93, 0.82)
@@ -443,13 +456,16 @@ def render_pile(path, width, height, samples):
     # 멀리서 보는 그림이라 털을 성기고 굵게 심는다
     originals = {face: figure(*face, density=7000, thick=1.5) for face in faces}
 
-    velvet = vinyl("velvet", FELT, 0.8, 0, 0.35)
+    velvet = vinyl("velvet", WALL, 0.8, 0, 0.35)
     bpy.ops.mesh.primitive_plane_add(size=90, location=(0, 0, 0))
     bpy.context.object.data.materials.append(velvet)
     curtain(velvet)
 
     placed, bag = [], []
-    for spot in sorted(heap(118 if wide else 46, half, -1.3, 2.6), key=lambda p: p[1]):
+    # 집게가 내려오는 자리는 낮게 비워 매달린 인형이 막 앞에 또렷이 보이게 한다
+    low, high, away, width_of = (2.6, 6.3, -2.0, 4.4) if wide else (4.3, 6.5, 0.4, 2.6)
+    spots = [p for p in heap(118 if wide else 46, half, -1.3, 2.6) if p[2] < low + (high - low) * min(1, abs(p[0] - away) / width_of)]
+    for spot in sorted(spots, key=lambda p: p[1]):
         if len(bag) < len(faces):
             bag += random.sample(faces, len(faces))
         beside = {name for at, name in placed if math.dist(at, spot) < 2.4}
@@ -459,7 +475,7 @@ def render_pile(path, width, height, samples):
         roll = random.choice(SIDES) * random.uniform(0.7, 1.2) if random.random() < 0.10 else random.gauss(0, 0.26)
         place(originals[face], spot, (random.uniform(-0.22, 0.10), roll, random.uniform(-0.36, 0.36)), 0.98)
 
-    sky((0.95, 0.95, 0.90), 0.32)
+    sky((0.97, 0.98, 1), 0.62)
     span = 6 if wide else 3
     softbox((-span * 0.6, -7, 15), (0, 0, 4), 3000 if wide else 2400, 6, (1, 0.92, 0.80))
     softbox((span * 1.2, -10, 5), (0, 0, 4), 520, 7, (0.90, 0.95, 1))

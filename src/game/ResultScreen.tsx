@@ -154,6 +154,9 @@ export function ResultScreen({
   const missed = versusResult?.result === "lose" || (stage !== null && stage.stars === 0);
   const face = missed ? sadImg : score > 0 ? joyImg : bodyImg;
 
+  // 잘한 판에는 다른 인형들도 모여든다. 아깝게 놓친 판에는 혼자 앉아 있다
+  const friends = face === joyImg ? ANIMALS.filter((it) => it !== mainCharacter).slice(0, 4) : [];
+
   const again = !stage
     ? "한 판 더"
     : stage.next > stage.stage
@@ -205,12 +208,23 @@ export function ResultScreen({
                     : "최고 기록과 같아요"}
           </p>
           <div className="result-face">
+            {friends.map((animal, i) => (
+              <img
+                key={animal}
+                className="friend"
+                style={{ "--side": i % 2 ? 1 : -1, "--i": i } as CSSProperties}
+                data-far={i > 1}
+                src={joyImg[animal]}
+                alt=""
+                draggable={false}
+              />
+            ))}
             <img src={face[mainCharacter]} alt="" draggable={false} />
           </div>
         </section>
 
-        <section className="dock shelf">
-          <div className="dock-lines">
+        <section className="dock">
+          <div className="dock-lines cushion">
             {versus && (
               <div className="facts two">
                 <Fact label="내 점수" value={formatNumber(versusResult?.playerScore ?? score)} />

@@ -23,9 +23,10 @@ const down = (depth: number) => NEAR_Y - ((NEAR_Y - FAR_Y) * (1 - near(depth))) 
 const corner = (x: number, depth: number) =>
   `${across(x, depth).toFixed(2)} ${down(depth).toFixed(2)}`;
 
-/** 분필로 그은 칸 하나. */
+/** 매트에 꿰매 붙인 조각 하나. 옆 조각과 바늘땀이 겹치지 않게 조금씩 띄운다. */
+const SEAM = 0.12;
 const outline = ({ row, x }: { row: number; x: number }) =>
-  `M${corner(x - 0.5, row)}L${corner(x + 0.5, row)}L${corner(x + 0.5, row + 1)}L${corner(x - 0.5, row + 1)}Z`;
+  `M${corner(x - 0.5 + SEAM / 2, row + SEAM)}L${corner(x + 0.5 - SEAM / 2, row + SEAM)}L${corner(x + 0.5 - SEAM / 2, row + 1 - SEAM)}L${corner(x - 0.5 + SEAM / 2, row + 1 - SEAM)}Z`;
 
 const SKY = `M${corner(-1, ROWS)}C${across(-1, ROWS)} 1 ${across(1, ROWS)} 1 ${corner(1, ROWS)}Z`;
 
@@ -44,7 +45,7 @@ const friends: { animal: Animal; x: number; depth: number }[] = [
   { animal: "panda", x: 1.42, depth: 6.4 },
 ];
 
-/** 문방구 앞 바닥에 그린 사방치기 판. 열린 칸을 누르면 대표 동물이 그 칸으로 간다. */
+/** 펠트 매트에 수놓은 사방치기 판. 열린 칸을 누르면 대표 동물이 그 칸으로 간다. */
 export function WorldMap({
   progress,
   animal,

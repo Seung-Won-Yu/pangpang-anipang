@@ -3,12 +3,12 @@ import { COLS } from "./engine";
 import type { PopCell } from "./rush";
 
 const ANIMAL_COLOR: Record<Animal, [string, string]> = {
-  puppy: ["#2c86ea", "#8cc6ff"],
-  cat: ["#8350e6", "#c9adff"],
-  rabbit: ["#ff6a9d", "#ffc0d6"],
-  bear: ["#b85a2e", "#f3c79a"],
-  panda: ["#f7f4ea", "#ffffff"],
-  chick: ["#ffc814", "#ffec9a"],
+  puppy: ["#6fb0f2", "#c3e0ff"],
+  cat: ["#9a7ae0", "#ddcffb"],
+  rabbit: ["#ff94b2", "#ffd9e4"],
+  bear: ["#cf9560", "#f3d3ac"],
+  panda: ["#f3efe6", "#ffffff"],
+  chick: ["#ffd75a", "#fff0b0"],
 };
 
 interface Bit {
@@ -126,7 +126,7 @@ export class Burst {
     g.textBaseline = "middle";
     g.lineJoin = "round";
     g.lineWidth = px * 0.22;
-    g.strokeStyle = "#0a2532";
+    g.strokeStyle = "#123a4e";
     g.strokeText(text, art.width / 2, art.height / 2);
     g.fillStyle = color;
     g.fillText(text, art.width / 2, art.height / 2);

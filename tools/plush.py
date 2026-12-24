@@ -16,21 +16,21 @@ ANIMALS = ["puppy", "cat", "rabbit", "bear", "panda", "chick"]
 SIDES = (-1, 1)
 #        털, 짙은 털, 밝은 털, 볼
 FUR = {
-    "puppy": ("#84caff", "#4a93f0", "#fffaf0", "#ffa3bb"),
-    "cat": ("#c3a0ff", "#8f62f2", "#fff4ff", "#ff9fd2"),
-    "rabbit": ("#ffc2da", "#ff8dba", "#fffafc", "#ff7fae"),
-    "bear": ("#e3b083", "#b98055", "#fff3e0", "#ff9f86"),
-    "panda": ("#ffffff", "#4d4a50", "#ffffff", "#ffb3aa"),
-    "chick": ("#fff59a", "#ffcb55", "#fff7c8", "#ffa860"),
+    "puppy": ("#bfe0fb", "#8fbdec", "#fffdf6", "#ffc0cc"),
+    "cat": ("#d6c6f7", "#a78fe0", "#fffaff", "#ffbcdc"),
+    "rabbit": ("#ffd9e2", "#ffb3c8", "#fffdfd", "#ff9fba"),
+    "bear": ("#e8c29c", "#c79a72", "#fff6e8", "#ffb39c"),
+    "panda": ("#fffefb", "#5a565e", "#ffffff", "#ffc4bd"),
+    "chick": ("#fff3b0", "#ffd77a", "#fffbe0", "#ffbf90"),
 }
 #       눈의 자리 (x, z)와 크기
 EYES = {
-    "puppy": (0.44, -0.04, 0.158),
-    "cat": (0.45, -0.06, 0.160),
-    "rabbit": (0.43, -0.07, 0.156),
-    "bear": (0.42, -0.02, 0.150),
-    "panda": (0.42, -0.06, 0.142),
-    "chick": (0.44, -0.02, 0.158),
+    "puppy": (0.43, -0.13, 0.165),
+    "cat": (0.44, -0.14, 0.168),
+    "rabbit": (0.42, -0.14, 0.162),
+    "bear": (0.42, -0.10, 0.150),
+    "panda": (0.42, -0.12, 0.146),
+    "chick": (0.43, -0.12, 0.160),
 }
 
 random = np.random.default_rng(3)
@@ -87,12 +87,12 @@ def tinted(key):
     else:
         # 뿌리는 조금 어둡고 끝은 밝아 털이 촘촘해 보인다
         along, depth = tree.nodes.new("ShaderNodeHairInfo"), tree.nodes.new("ShaderNodeMapRange")
-        depth.inputs["To Min"].default_value, depth.inputs["To Max"].default_value = 0.80, 1.10
+        depth.inputs["To Min"].default_value, depth.inputs["To Max"].default_value = 0.90, 1.06
         color = tree.nodes.new("ShaderNodeVectorMath")
         color.operation = "SCALE"
         front, through = tree.nodes.new("ShaderNodeBsdfDiffuse"), tree.nodes.new("ShaderNodeBsdfTranslucent")
         both = tree.nodes.new("ShaderNodeMixShader")
-        both.inputs[0].default_value = 0.45
+        both.inputs[0].default_value = 0.30
         for a, b in (
             (along.outputs["Intercept"], depth.inputs["Value"]),
             (tint.outputs["Color"], color.inputs[0]),
@@ -160,7 +160,7 @@ def shell(at, scale, turn=(0, 0, 0), power=2.0, bend=None):
     return link("shell", data), inside
 
 
-def sew(piece, paint, length=0.055, comb=(0, 0, -0.35), trim=None, hides=True):
+def sew(piece, paint, length=0.030, comb=(0, 0, -0.35), trim=None, hides=True):
     """조각에 털을 심도록 올려 둔다. comb은 털을 빗은 쪽, trim은 짧게 깎을 곳"""
     sheets.append((*piece, paint, length, np.array(comb), trim, hides))
 
@@ -300,7 +300,7 @@ def grow(sheet, others, density, thick):
 
     size = length * (0.72 + 0.5 * random.random(count)) * (trim(p) if trim else 1)
     flow = np.zeros((count, 3))  # 결을 조금씩 흩뜨려 천에서 자란 털처럼 보이게 한다
-    for wave, amount in ((9, 0.09), (21, 0.20), (43, 0.26)):
+    for wave, amount in ((21, 0.06), (43, 0.10)):
         for k in range(3):
             flow[:, k] += amount * np.sin(p @ (random.normal(size=3) * wave) + random.random() * 6.28)
     way = n + comb * 0.8 + flow * 0.55 + random.normal(size=(count, 3)) * 0.16
@@ -310,7 +310,7 @@ def grow(sheet, others, density, thick):
     points = np.stack([p - n * 0.006 + way * (size * t)[:, None] + droop * (size * t * t * 0.55)[:, None] for t in (0, 0.34, 0.68, 1)], 1)
     tint = np.ones((count, 4))
     tint[:, :3] = np.clip(paint(p, n) * (0.93 + 0.14 * random.random(count))[:, None], 0, 1)
-    return points.reshape(-1, 3), np.tile(np.array([0.0044, 0.0040, 0.0030, 0.0012]) * thick, count), tint
+    return points.reshape(-1, 3), np.tile(np.array([0.0036, 0.0033, 0.0026, 0.0012]) * thick, count), tint
 
 
 # ---- 여섯 마리 ----
@@ -354,7 +354,7 @@ def head(name, pose):
 
     def blushed(color, p, x, z, rx=0.20, rz=0.14):
         for s in SIDES:
-            color = over(color, spot(p, s * x, z, rx, rz, 0.9) * 0.8, blush)
+            color = over(color, spot(p, s * x, z, rx, rz, 1.4) * 0.62, blush)
         return color
 
     if name == "puppy":
@@ -362,8 +362,8 @@ def head(name, pose):
         lay(face, nose)
 
         def paint(p, n):
-            color = over(flat(fur)(p, n), spot(p, 0, 0.62, 0.12, 0.66, 0.5), pale)
-            return blushed(over(color, spot(p, ex, ez + 0.05, 0.30, 0.34, 0.2, -0.2), deep), p, 0.68, -0.31)
+            color = flat(fur)(p, n)
+            return blushed(over(color, spot(p, ex, ez + 0.05, 0.30, 0.34, 0.2, -0.2), deep), p, 0.66, -0.40)
 
         sew(face, paint, trim=shaved(name))
         sew(nose, flat(pale), 0.034, down, short)
@@ -388,7 +388,7 @@ def head(name, pose):
                 for s in SIDES:
                     for z in (-0.02, -0.20):
                         color = over(color, spot(p, s * 0.94, z, 0.16, 0.045, 0.4, s * -0.15), deep)
-            return blushed(color, p, 0.68, -0.32)
+            return blushed(color, p, 0.66, -0.40)
 
         sew(face, paint, trim=shaved(name))
         for lip in lips:
@@ -397,7 +397,7 @@ def head(name, pose):
             tip = lambda c: (c.x * max(0.05, (1 - c.z) * 0.62 + 0.08), c.y * max(0.25, (1 - c.z) * 0.5 + 0.1), c.z)
             for s in SIDES:
                 ear = shell((s * 0.62, 0, 0.80), (0.36, 0.17, 0.44), (0, s * 0.34, 0), bend=tip)
-                sew(ear, patched(fur, blush, s * 0.655, 0.80, 0.17, 0.25, 0.3, s * -0.34), 0.045, (0, 0, 0.5), hides=False)
+                sew(ear, patched(fur, (blush + pale) / 2, s * 0.655, 0.80, 0.17, 0.25, 0.3, s * -0.34), 0.045, (0, 0, 0.5), hides=False)
                 for a, b in ((-0.27, -0.24), (-0.36, -0.40)):
                     thread([(s * 0.46, a), (s * 0.60, (a + b) / 2 + 0.01), (s * 0.80, b)], 0.011, wool, 0.055)
         else:
@@ -423,7 +423,7 @@ def head(name, pose):
             if not bear:
                 for s in SIDES:
                     color = over(color, spot(p, s * 0.44, -0.05, 0.24, 0.305, 0.16, s * 0.55), deep)
-            return blushed(color, p, 0.69, -0.31 if bear else -0.39)
+            return blushed(color, p, 0.66, -0.40)
 
         sew(face, paint, trim=shaved(name))
         sew(nose, flat(pale), 0.034, down, short)
@@ -437,7 +437,7 @@ def head(name, pose):
     else:
         face = shell((0, 0, 0), (0.98, 0.87, 0.91), power=2.12, bend=round_)
         lay(face)
-        sew(face, lambda p, n: blushed(flat(fur)(p, n), p, 0.69, -0.28), trim=shaved(name))
+        sew(face, lambda p, n: blushed(flat(fur)(p, n), p, 0.66, -0.40), trim=shaved(name))
         for x, high, lean in ((-0.15, 0.25, -0.5), (0, 0.32, 0.05), (0.16, 0.24, 0.6)):
             sew(shell((x, 0, 0.98), (0.095, 0.09, high), (0, lean, 0)), flat(fur * 0.6 + deep * 0.4), comb=(0, 0, 0.6))
         eyes()
@@ -484,7 +484,20 @@ def body(name):
         sew(shell((0.66, 0.28, -1.30), (0.13, 0.13, 0.30), (0, 0.7, 0)), flat(deep))
 
 
-def figure(name, pose="idle", whole=True, density=15000, thick=1.0):
+def strands(name, tufts):
+    """심은 털을 한 덩어리의 가닥 데이터로 묶는다"""
+    points, radii, tints = (np.concatenate(column) for column in zip(*tufts))
+    fur = bpy.data.hair_curves.new(name)
+    fur.add_curves([4] * len(tints))
+    fur.points.foreach_set("position", points.ravel())
+    radius = fur.attributes.get("radius") or fur.attributes.new("radius", "FLOAT", "POINT")
+    radius.data.foreach_set("value", radii)
+    fur.attributes.new("tint", "FLOAT_COLOR", "CURVE").data.foreach_set("color", tints.ravel())
+    fur.materials.append(tinted("fur"))
+    return fur
+
+
+def figure(name, pose="idle", whole=True, density=30000, thick=1.0):
     """인형 하나를 (몸, 털) 데이터로 만든다. 여러 번 놓아도 데이터는 하나다"""
     sheets.clear()
     trims.clear()
@@ -495,14 +508,7 @@ def figure(name, pose="idle", whole=True, density=15000, thick=1.0):
     tufts = [
         grow(sheet, [other[1] for other in sheets if other is not sheet and other[6]], density, thick) for sheet in sheets
     ]
-    points, radii, tints = (np.concatenate(column) for column in zip(*tufts))
-    fur = bpy.data.hair_curves.new(f"{name}-fur")
-    fur.add_curves([4] * len(tints))
-    fur.points.foreach_set("position", points.ravel())
-    radius = fur.attributes.get("radius") or fur.attributes.new("radius", "FLOAT", "POINT")
-    radius.data.foreach_set("value", radii)
-    fur.attributes.new("tint", "FLOAT_COLOR", "CURVE").data.foreach_set("color", tints.ravel())
-    fur.materials.append(tinted("fur"))
+    fur = strands(f"{name}-fur", tufts)
 
     bpy.ops.object.select_all(action="DESELECT")
     for item in trims:

@@ -7,7 +7,7 @@ import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
 import { Art, type ArtName } from "./ArtIcon";
 import { TabBar } from "./TabBar";
-import { clawImg, joyImg, tileImg } from "./art";
+import { clawImg, tileImg } from "./art";
 import { ANIMALS, type Animal } from "./engine";
 import { type LobbyRoute, formatNumber, shortNumber } from "./rules";
 import { useBarColor } from "./barColor";
@@ -149,13 +149,13 @@ export function LobbyHome(props: LobbyHomeProps) {
           </nav>
         </section>
 
-        <section className="dock shelf">
+        <section className="dock">
           <p className="lobby-say" role="status">
             {props.message}
           </p>
           <button
             type="button"
-            className={`quest ${daily.done ? "done" : ""}`}
+            className={`quest cushion ${daily.done ? "done" : ""}`}
             onClick={() => props.onOpen("daily")}
           >
             <Art name="target" size={44} />
@@ -188,9 +188,6 @@ export function LobbyHome(props: LobbyHomeProps) {
                 : "채워지면 할 수 있어요"}
             </small>
           </button>
-          <div className="chute" aria-hidden="true">
-            <img src={joyImg[props.mainCharacter]} alt="" loading="lazy" draggable={false} />
-          </div>
         </section>
 
         <TabBar current="home" onOpen={props.onOpen} />
@@ -216,7 +213,13 @@ function RailButton({
   onClick: () => void;
 }) {
   return (
-    <button type="button" data-opens={route} onClick={onClick} aria-label={name}>
+    <button
+      type="button"
+      className="cushion"
+      data-opens={route}
+      onClick={onClick}
+      aria-label={name}
+    >
       <Art name={art} size={52} />
       <span>{label}</span>
       {alert && <i className="dot" role="img" aria-label="받을 보상 있음" />}

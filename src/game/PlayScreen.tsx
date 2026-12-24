@@ -93,7 +93,7 @@ export const PlayScreen = memo(function PlayScreen({
           >
             <Icon name="pause" />
           </button>
-          <div className="display">
+          <div className="display cushion">
             <Clock rush={rush} />
             <Score rush={rush} best={best} stage={stage} rival={rival} />
           </div>
@@ -388,7 +388,7 @@ function MissionLine({ rush }: { rush: Rush }) {
       ? `${Math.floor((value / goal) * 100)}%`
       : `${value}/${goal}`;
   return (
-    <div className={`play-mission ${done ? "done" : ""}`}>
+    <div className={`play-mission cushion ${done ? "done" : ""}`}>
       <Art name="target" size={24} />
       <span>{rush.mission.title}</span>
       <b className="num">{progress}</b>
@@ -400,7 +400,7 @@ function ClawGauge({ rush }: { rush: Rush }) {
   const gauge = useHud(rush, (hud) => hud.clawGauge);
   const claws = useHud(rush, (hud) => hud.claws);
   return (
-    <div className="play-claw">
+    <div className="play-claw cushion">
       <span>집게</span>
       <div className="bar claw-gauge" aria-hidden="true">
         <i style={{ transform: `scaleX(${Math.min(1, gauge / 100)})` }} />
@@ -447,7 +447,7 @@ function Boosters({ rush }: { rush: Rush }) {
 function StageCard({ rush, stage }: { rush: Rush; stage: number }) {
   const waiting = useHud(rush, (hud) => hud.phase === "ready");
   return (
-    <p className="stage-card" data-on={waiting}>
+    <p className="stage-card cushion" data-on={waiting}>
       <b className="num">스테이지 {stage}</b>
       {stageOf(stage).note}
     </p>
@@ -534,7 +534,7 @@ function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: 
   }, [paused]);
   if (!paused) return null;
   return (
-    <div ref={sheet} className="pause-sheet" role="dialog" aria-label="잠시 멈춤">
+    <div ref={sheet} className="pause-sheet cushion" role="dialog" aria-label="잠시 멈춤">
       {resuming ? (
         <strong className="pause-ready">준비</strong>
       ) : (

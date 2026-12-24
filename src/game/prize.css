@@ -6,7 +6,7 @@
   grid-template: 100% / 100%;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(closest-side, rgb(4 20 30 / 0.78), rgb(4 20 30 / 0.5));
+  background: radial-gradient(farthest-side, #fff3c0, #ffd277 45%, #ffa07c);
   pointer-events: none;
   animation: prize-veil 1.7s linear forwards;
 }
@@ -26,19 +26,15 @@
   }
 }
 .prize-rays {
-  width: 560px;
-  height: 560px;
+  width: hypot(100vw, 100vh);
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: repeating-conic-gradient(rgb(255 211 77 / 0.5) 0 12deg, transparent 12deg 30deg);
-  mask-image: radial-gradient(closest-side, #000 20%, transparent);
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.3) 0 9deg, transparent 9deg 18deg);
   animation: prize-turn 1.7s linear forwards;
 }
 @keyframes prize-turn {
-  from {
-    transform: scale(0.6);
-  }
   to {
-    transform: rotate(60deg);
+    transform: rotate(40deg);
   }
 }
 .prize-body {
@@ -57,7 +53,7 @@
   font-size: var(--t-44);
   line-height: 1.1;
   text-align: center;
-  -webkit-text-stroke: 0.2em var(--night-deep);
+  -webkit-text-stroke: 0.22em var(--red);
   paint-order: stroke fill;
 }
 @keyframes prize-in {

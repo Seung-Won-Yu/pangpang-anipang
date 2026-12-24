@@ -63,7 +63,7 @@ export function Layout({ stage, children }: { stage: ReactNode; children: ReactN
   return (
     <>
       <div className="meta-stage">{stage}</div>
-      <div className="meta-sheet shelf">{children}</div>
+      <div className="meta-sheet">{children}</div>
     </>
   );
 }
