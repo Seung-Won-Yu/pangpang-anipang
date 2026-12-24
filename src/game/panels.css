@@ -80,6 +80,7 @@
 .pass-hero,
 .pass-track-list,
 .shop-wallet,
+.shop-owned,
 .ad-reward-row,
 .shop-list,
 .social-code-card,
@@ -425,6 +426,28 @@
 /* ---- 상점 ---- */
 
 .shop-wallet strong {
+  font-size: var(--t-20);
+}
+.shop-owned {
+  display: grid;
+  gap: 12px;
+}
+.shop-owned ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.shop-owned li {
+  display: grid;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+  text-align: center;
+}
+.shop-owned li + li {
+  border-left: 1px solid var(--line);
+}
+.shop-owned b {
+  order: -1;
+  color: var(--ink);
   font-size: var(--t-20);
 }
 .shop-row,

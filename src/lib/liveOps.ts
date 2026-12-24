@@ -233,7 +233,7 @@ const fallbackShopItems: ShopItem[] = [
   {
     id: "shuffle-3",
     category: "boosters",
-    name: "셔플 x3",
+    name: "섞기 x3",
     desc: "보드 다시 섞기",
     price: 240,
     currency: "stars",
@@ -383,7 +383,7 @@ const passTiers: Array<Omit<SeasonPassTier, "unlocked" | "claimed">> = [
   },
   {
     level: 8,
-    free: { label: "셔플 x1", inventory: { shuffle: 1 } },
+    free: { label: "섞기 x1", inventory: { shuffle: 1 } },
     premium: { label: "황금 보드", cosmetic: "gold-board" },
   },
 ];

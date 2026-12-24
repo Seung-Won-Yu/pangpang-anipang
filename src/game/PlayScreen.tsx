@@ -6,7 +6,6 @@ import { Icon, type IconName } from "./icons";
 import type { Rush } from "./rush";
 import {
   type BoosterKey,
-  FEVER_DURATION_MS,
   FEVER_TRIGGER_COMBO,
   GAME_SECONDS,
   MAX_ACTIVE_PANG_BOMBS,
@@ -21,6 +20,7 @@ const boosters: { key: BoosterKey; icon: IconName; label: string }[] = [
   { key: "hint", icon: "bulb", label: "힌트" },
   { key: "shuffle", icon: "shuffle", label: "섞기" },
   { key: "timePlus", icon: "clock", label: "3초 더" },
+  { key: "hammer", icon: "hammer", label: "해머" },
 ];
 
 /** 판이 진행되는 화면. 구간마다 필요한 값만 구독해서 보드와 따로 다시 그린다. */
@@ -55,6 +55,8 @@ export const PlayScreen = memo(function PlayScreen({
       if (fx.type === "go") sfx.go();
       if (fx.type === "warn") sfx.warn();
       if (fx.type === "timeup") sfx.end();
+      if (fx.type === "smash") sfx.smash();
+      if (fx.type === "time" && fx.lucky) sfx.special();
     });
     rush.start();
     return () => {
@@ -150,12 +152,15 @@ function Score({
 }) {
   const score = useHud(rush, (hud) => hud.score);
   const gap = useHud(rush, (hud) => hud.paceGap);
+  const waiting = useHud(rush, (hud) => hud.phase === "ready");
   return (
     <div className="play-score">
       <strong className="num" aria-label={`점수 ${formatNumber(score)}`}>
         <RollingNumber value={score} />
       </strong>
-      {rival ? (
+      {waiting && rush.perk.note ? (
+        <small>{rush.perk.note}</small>
+      ) : rival ? (
         <small className="num">
           {rival.nickname} {formatNumber(rival.scoreTarget)}
         </small>
@@ -196,6 +201,16 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
           380,
         );
       }
+      if (fx.type === "time" && fx.lucky)
+        act(
+          [
+            { transform: "none" },
+            { transform: "translateY(-34%) rotate(-10deg)", offset: 0.3 },
+            { transform: "translateY(-30%) rotate(10deg)", offset: 0.6 },
+            { transform: "none" },
+          ],
+          640,
+        );
       if (fx.type === "miss")
         act(
           [0, -7, 6, -4, 0].map((x) => ({ transform: `translateX(${x}%) translateY(6%)` })),
@@ -295,11 +310,14 @@ function ComboRow({ rush }: { rush: Rush }) {
           <DrainBar
             rush={rush}
             until={feverUntil}
-            span={FEVER_DURATION_MS}
+            span={rush.perk.feverMs}
             className="fever-left"
           />
         ) : (
-          <div className="pips" aria-label={`피버까지 ${FEVER_TRIGGER_COMBO - charge}콤보`}>
+          <div
+            className="pips"
+            aria-label={`피버까지 ${Math.ceil((FEVER_TRIGGER_COMBO - charge) / rush.perk.feverCharge)}콤보`}
+          >
             {Array.from({ length: FEVER_TRIGGER_COMBO }, (_, i) => (
               <i key={i} className={i < charge ? "on" : ""} />
             ))}
@@ -342,15 +360,19 @@ function PangGauge({ rush }: { rush: Rush }) {
 function Boosters({ rush }: { rush: Rush }) {
   const left = useHud(rush, (hud) => hud.boosters);
   const open = useHud(rush, (hud) => hud.phase === "play");
+  const aiming = useHud(rush, (hud) => hud.aiming);
+  // 해머는 공짜로 주지 않으므로 가진 판에만 보인다
+  const [shown] = useState(() => boosters.filter(({ key }) => rush.hud.boosters[key] > 0));
   return (
-    <div className="play-boosters">
-      {boosters.map(({ key, icon, label }) => (
+    <div className={`play-boosters ${shown.length > 3 ? "four" : ""}`}>
+      {shown.map(({ key, icon, label }) => (
         <button
           type="button"
           key={key}
           disabled={!open || left[key] <= 0}
           onClick={() => rush.boost(key)}
           aria-label={`${label}, ${left[key]}개 남음`}
+          aria-pressed={key === "hammer" ? aiming : undefined}
         >
           <Icon name={icon} />
           <span>{label}</span>
@@ -381,7 +403,10 @@ function Announcer({ rush }: { rush: Rush }) {
       if (fx.type === "warn" && fx.left === 10) say("10초 남았어요", "note", 1000);
       if (fx.type === "mission") say("미션 완료", "note", 1000);
       if (fx.type === "shuffle" && fx.auto) say("블록을 섞었어요", "note", 900);
-      if (fx.type === "time") say(`+${fx.added}초`, "note", 800);
+      if (fx.type === "time")
+        say(fx.lucky ? `행운의 +${fx.added}초` : `+${fx.added}초`, "note", 800);
+      if (fx.type === "smash") setNotice(null);
+      if (fx.type === "aim") say("깰 블록을 누르세요", "note", 1300);
       if (fx.type === "fuse") say("합체 팡!", "fever", 800);
       if (fx.type === "timeup") say("시간 끝!", "count", 1200);
       if (fx.type === "lastpang") say(`마지막 팡 +${formatNumber(fx.bonus)}`, "last", 1500);

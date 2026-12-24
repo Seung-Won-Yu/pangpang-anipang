@@ -142,6 +142,7 @@ export function expandSpecials(
   fever: boolean,
   random: RandomSource = Math.random,
   rainbowTargets?: ReadonlyMap<number, Animal>,
+  wideBomb = false,
 ): { cleared: boolean[][]; specialsTriggered: number; coinHits: number; timeHits: number } {
   const cleared = baseCleared.map((row) => row.slice());
   let specialsTriggered = 0;
@@ -158,8 +159,8 @@ export function expandSpecials(
         const cell = board[r][c];
         if (!cell || processed.has(cell.id)) continue;
         processed.add(cell.id);
-        if (cell.special === "smile") {
-          specialsTriggered++;
+        if (cell.special === "smile" || (wideBomb && cell.special === "bomb")) {
+          if (cell.special === "smile") specialsTriggered++;
           for (let dr = -1; dr <= 1; dr++)
             for (let dc = -1; dc <= 1; dc++) {
               const nr = r + dr,
@@ -169,7 +170,8 @@ export function expandSpecials(
                 changed = true;
               }
             }
-        } else if (cell.special === "rainbow") {
+        }
+        if (cell.special === "rainbow") {
           specialsTriggered++;
           const target = rainbowTargets?.get(cell.id) ?? rand(ANIMALS, random);
           for (let nr = 0; nr < ROWS; nr++)

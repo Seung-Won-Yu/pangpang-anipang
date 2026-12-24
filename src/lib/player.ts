@@ -659,6 +659,15 @@ export async function spendHeart(profile: PlayerProfile) {
   return { spent: true, profile: nextProfile };
 }
 
+/** 가진 도움 아이템 하나를 뺀다. */
+export function takeInventoryItem(
+  profile: PlayerProfile,
+  key: keyof PlayerInventory,
+): PlayerProfile {
+  const left = Math.max(0, profile.inventory[key] - 1);
+  return { ...profile, inventory: { ...profile.inventory, [key]: left } };
+}
+
 export async function claimHeartTimer(profile: PlayerProfile) {
   if (profile.authMode === "firebase") {
     const result = await callPlayerFunction<

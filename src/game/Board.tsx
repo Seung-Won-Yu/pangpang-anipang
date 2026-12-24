@@ -48,6 +48,7 @@ export function Board({ rush }: { rush: Rush }) {
   const tiles = useSyncExternalStore(rush.subscribeBoard, rush.getTiles);
   const hint = useHud(rush, (hud) => hud.hint);
   const fever = useHud(rush, (hud) => hud.fever);
+  const aiming = useHud(rush, (hud) => hud.aiming);
   const [cursor, setCursor] = useState<{ r: number; c: number; held: boolean } | null>(null);
 
   const boardRef = useRef<HTMLDivElement>(null);
@@ -227,7 +228,7 @@ export function Board({ rush }: { rush: Rush }) {
   };
 
   return (
-    <div className={`board-frame ${fever ? "fever" : ""}`}>
+    <div className={`board-frame ${fever ? "fever" : ""} ${aiming ? "aiming" : ""}`}>
       <div
         ref={boardRef}
         className="game-board"

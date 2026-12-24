@@ -101,6 +101,10 @@ export const sfx = {
       tone(150, 48, 0.28, { gain: 0.7 });
     }
   },
+  smash() {
+    puff(0.18, 2600, 0.7);
+    tone(210, 60, 0.2, { gain: 0.8, type: "triangle" });
+  },
   special: () =>
     [0, 2, 4].forEach((s, i) =>
       tone(note(s + 5), note(s + 5), 0.14, { wait: i * 0.05, gain: 0.24 }),

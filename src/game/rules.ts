@@ -1,5 +1,5 @@
 import type { CharacterDexEntry, ShopItem } from "@/lib/liveOps";
-import type { AuthProviderId, PlayerProfile } from "@/lib/player";
+import type { AuthProviderId, CharacterId, PlayerProfile } from "@/lib/player";
 
 export const GAME_SECONDS = 60;
 export const FEVER_DURATION_MS = 5000;
@@ -115,7 +115,7 @@ export const accountProviderLabels: Record<AuthProviderId, string> = {
   "oidc.kakao": "Kakao",
 };
 
-export type BoosterKey = "hint" | "shuffle" | "timePlus";
+export type BoosterKey = "hint" | "shuffle" | "timePlus" | "hammer";
 export type RunBoosters = Record<BoosterKey, number>;
 
 export interface OnboardingStep {
@@ -272,11 +272,48 @@ export const emptyRunStats = (): RunStats => ({
   missCount: 0,
 });
 
-export const initialRunBoosters = (): RunBoosters => ({
-  hint: 2,
-  shuffle: 1,
-  timePlus: 1,
-});
+/** 매 판 공짜로 주는 도움 아이템. 가진 아이템보다 먼저 쓴다. */
+export const FREE_BOOSTERS: Readonly<RunBoosters> = { hint: 2, shuffle: 1, timePlus: 1, hammer: 0 };
+
+/** 가진 아이템은 종류마다 한 판에 이만큼만 쓴다. 시간 아이템을 쌓아 판을 끝없이 늘리지 못하게 한다. */
+export const OWNED_PER_RUN = 2;
+
+/** 대표 동물이 한 판에 주는 도움. 문구는 도감의 능력 설명과 맞춘다. */
+export interface RunPerk {
+  /** 판을 시작할 때 보여 주는 말 */
+  note: string;
+  /** 새 콤보가 시작될 때 더해 주는 콤보 */
+  startCombo: number;
+  /** 매치할 때마다 3초를 더 얻을 확률 */
+  luckyTime: number;
+  /** 4개를 이었을 때 랜덤팡이 대신 나올 확률 */
+  rainbowChance: number;
+  /** 팡이가 둘레 8칸도 함께 터뜨린다 */
+  wideBomb: boolean;
+  feverMs: number;
+  /** 콤보 하나에 차는 피버 */
+  feverCharge: number;
+}
+
+export const NO_PERK: RunPerk = {
+  note: "",
+  startCombo: 0,
+  luckyTime: 0,
+  rainbowChance: 0,
+  wideBomb: false,
+  feverMs: FEVER_DURATION_MS,
+  feverCharge: 1,
+};
+export const MAX_LUCKY_TIMES = 2;
+
+export const RUN_PERKS: Record<CharacterId, RunPerk> = {
+  puppy: { ...NO_PERK, note: "가끔 3초를 더해 줘요", luckyTime: 0.03 },
+  cat: { ...NO_PERK, note: "콤보가 2부터 시작해요", startCombo: 1 },
+  rabbit: { ...NO_PERK, note: "랜덤팡이 더 자주 나와요", rainbowChance: 0.3 },
+  bear: { ...NO_PERK, note: "팡이가 더 넓게 터져요", wideBomb: true },
+  panda: { ...NO_PERK, note: "피버가 2초 더 이어져요", feverMs: FEVER_DURATION_MS + 2000 },
+  chick: { ...NO_PERK, note: "피버가 더 빨리 차요", feverCharge: 1.5 },
+};
 
 export function dayKeyFromDate(date: Date) {
   const year = date.getFullYear();

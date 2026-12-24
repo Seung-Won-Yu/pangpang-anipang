@@ -25,21 +25,24 @@ import {
   specialFromMatch,
 } from "./engine";
 import {
-  FEVER_DURATION_MS,
   FEVER_TRIGGER_COMBO,
+  FREE_BOOSTERS,
   GAME_SECONDS,
   MAX_ACTIVE_PANG_BOMBS,
+  MAX_LUCKY_TIMES,
+  NO_PERK,
+  OWNED_PER_RUN,
   PANG_GAUGE_PER_MATCH_CELL,
   PANG_GAUGE_SPECIAL_BONUS,
   type BoosterKey,
   type Mission,
   type RunBoosters,
+  type RunPerk,
   type RunStats,
   comboMilestone,
   comboPower,
   comboWindowMs,
   emptyRunStats,
-  initialRunBoosters,
   missionProgress,
 } from "./rules";
 
@@ -90,6 +93,8 @@ export interface Hud {
   missionValue: number;
   missionDone: boolean;
   boosters: RunBoosters;
+  /** 해머를 들고 깰 블록을 고르는 중 */
+  aiming: boolean;
   hint: { from: Pos; to: Pos } | null;
   /** 최고 기록을 세운 판의 같은 시각 점수와의 차이. 비교할 기록이 없으면 null */
   paceGap: number | null;
@@ -122,7 +127,9 @@ export type RushFx =
   | { type: "land"; rows: number }
   | { type: "spawn"; at: Pos; special: Special }
   | { type: "fever"; on: boolean }
-  | { type: "time"; added: number }
+  | { type: "time"; added: number; lucky: boolean }
+  | { type: "aim" }
+  | { type: "smash" }
   | { type: "warn"; left: number }
   | { type: "mission"; bonus: number }
   | { type: "fuse" }
@@ -146,6 +153,11 @@ export interface RushOptions {
   specialsUnlocked: boolean;
   counts: number;
   pace: readonly number[] | null;
+  /** 대표 동물의 도움 */
+  perk?: RunPerk;
+  /** 가진 도움 아이템. 공짜로 주는 것을 다 쓴 뒤에 쓰고, 쓸 때마다 onSpend로 알린다. */
+  owned?: Partial<RunBoosters>;
+  onSpend?: (kind: BoosterKey) => void;
   onMove: (from: Pos, dir: "up" | "down" | "left" | "right") => void;
   onEnd: (result: RushResult) => void;
   now?: () => number;
@@ -174,6 +186,7 @@ const mask = () => Array.from({ length: ROWS }, () => Array<boolean>(COLS).fill(
 export class Rush {
   hud: Hud;
   readonly mission: Mission;
+  readonly perk: RunPerk;
   stats: RunStats = emptyRunStats();
   tiles: readonly Tile[] = [];
 
@@ -193,6 +206,8 @@ export class Rush {
   private tickToken = 0;
   private hintToken = 0;
   private timeDrops = 0;
+  private luckyTimes = 0;
+  private free: RunBoosters = { ...FREE_BOOSTERS };
   private trail: number[] = [0];
   private originAt: number;
   private pausedAt: number | null = null;
@@ -204,6 +219,9 @@ export class Rush {
     this.now = options.now ?? (() => performance.now());
     this.originAt = this.now();
     this.mission = options.mission;
+    this.perk = options.perk ?? NO_PERK;
+    const stock = (kind: BoosterKey) =>
+      FREE_BOOSTERS[kind] + Math.min(OWNED_PER_RUN, options.owned?.[kind] ?? 0);
     this.hud = {
       phase: "ready",
       count: options.counts,
@@ -224,7 +242,13 @@ export class Rush {
       bombs: 0,
       missionValue: 0,
       missionDone: false,
-      boosters: initialRunBoosters(),
+      boosters: {
+        hint: stock("hint"),
+        shuffle: stock("shuffle"),
+        timePlus: stock("timePlus"),
+        hammer: stock("hammer"),
+      },
+      aiming: false,
       hint: null,
       paceGap: null,
     };
@@ -419,10 +443,10 @@ export class Rush {
     step();
   }
 
-  private addTime(seconds: number) {
+  private addTime(seconds: number, lucky = false) {
     const endAt = Math.min(this.hud.endAt + seconds * 1000, this.time() + MAX_SECONDS * 1000);
     this.set({ endAt });
-    this.emit({ type: "time", added: seconds });
+    this.emit({ type: "time", added: seconds, lucky });
     if (this.hud.phase === "play") this.tick();
   }
 
@@ -430,7 +454,7 @@ export class Rush {
     this.tickToken++;
     this.hintToken++;
     this.queued = null;
-    this.set({ phase: "closing", timeLeft: 0, hint: null });
+    this.set({ phase: "closing", timeLeft: 0, hint: null, aiming: false });
     this.emit({ type: "timeup" });
     // 연쇄가 길어져도 결과 화면이 늦어지지 않게 한다
     this.after(2600, () => {
@@ -452,7 +476,14 @@ export class Rush {
     }
     const seed = mask();
     loaded.forEach((tile) => (seed[tile.r][tile.c] = true));
-    const { cleared, coinHits } = expandSpecials(this.view(true), seed, false, this.options.random);
+    const { cleared, coinHits } = expandSpecials(
+      this.view(true),
+      seed,
+      false,
+      this.options.random,
+      undefined,
+      this.perk.wideBomb,
+    );
     const cells = cleared.flat().filter(Boolean).length;
     const bonus = cells * 50 + coinHits * 200;
     this.stats = { ...this.stats, lastPangBonus: this.stats.lastPangBonus + bonus };
@@ -501,12 +532,16 @@ export class Rush {
     return true;
   }
 
-  /** 팡이·랜덤팡은 눌러서 바로 터뜨린다. */
+  /** 팡이·랜덤팡은 눌러서 바로 터뜨린다. 해머를 들었으면 어떤 블록이든 깬다. */
   tap(id: number): boolean {
     if (this.hud.phase !== "play" || this.pausedAt !== null) return false;
     const tile = this.find(id);
-    if (!tile || tile.state !== "idle" || (tile.special !== "bomb" && tile.special !== "rainbow"))
-      return false;
+    if (!tile || tile.state !== "idle") return false;
+    if (this.hud.aiming) {
+      this.set({ aiming: false });
+      this.spend("hammer");
+      this.emit({ type: "smash" });
+    } else if (tile.special !== "bomb" && tile.special !== "rainbow") return false;
     this.detonate([tile]);
     this.settle();
     this.flush();
@@ -522,8 +557,18 @@ export class Rush {
       if (this.isIdle()) this.reshuffle(false);
     }
     if (kind === "timePlus") this.addTime(3);
-    this.set({ boosters: { ...this.hud.boosters, [kind]: this.hud.boosters[kind] - 1 } });
+    if (kind === "hammer") {
+      // 깰 블록을 누를 때 쓴 것으로 친다. 다시 누르면 내려놓는다
+      this.set({ aiming: !this.hud.aiming });
+      if (this.hud.aiming) this.emit({ type: "aim" });
+    } else this.spend(kind);
     this.flush();
+  }
+
+  private spend(kind: BoosterKey) {
+    this.set({ boosters: { ...this.hud.boosters, [kind]: this.hud.boosters[kind] - 1 } });
+    if (this.free[kind] > 0) this.free[kind]--;
+    else this.options.onSpend?.(kind);
   }
 
   private inside(r: number, c: number) {
@@ -660,7 +705,7 @@ export class Rush {
       cells.forEach(([r, c]) => (seed[r][c] = true));
       baseCells += cells.length;
       depth = Math.max(depth, ...tiles.map((tile) => tile.chain));
-      const special = specialFromMatch(cells.length);
+      const special = this.upgrade(specialFromMatch(cells.length));
       if (special === "none") continue;
       // 방금 민 자리에 특수 블록이 생겨야 어디서 나왔는지 바로 보인다
       const plain = tiles.filter((tile) => tile.special === "none");
@@ -684,6 +729,13 @@ export class Rush {
       comboRate: 0.5,
       created,
     });
+  }
+
+  private upgrade(special: Special): Special {
+    if (special !== "smile" || !this.perk.rainbowChance) return special;
+    // 웃는 블록을 만드는 미션을 방해하지 않는다
+    if (this.mission.metric === "smileCreates" && !this.hud.missionDone) return special;
+    return this.options.random() < this.perk.rainbowChance ? "rainbow" : special;
   }
 
   private detonate(tiles: Tile[], targets?: Map<number, Animal>) {
@@ -747,6 +799,7 @@ export class Rush {
       fever,
       this.options.random,
       blast.targets,
+      this.perk.wideBomb,
     );
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++)
@@ -754,7 +807,7 @@ export class Rush {
     const cells = cleared.flat().filter(Boolean).length;
     if (!cells) return;
 
-    const combo = this.hud.combo + 1;
+    const combo = this.hud.combo + 1 + (this.hud.combo ? 0 : this.perk.startCombo);
     const milestone = comboMilestone(combo);
     const base = cells * blast.perCell;
     const skill =
@@ -797,6 +850,7 @@ export class Rush {
       : (blast.created[0]?.special ?? "none");
     this.emitPop(cleared, at, gained, combo, specialsTriggered, milestone?.label ?? null, created);
     if (timeHits && this.hud.phase === "play") this.addTime(3 * timeHits);
+    if (blast.groups && blast.depth === 1) this.tryLuck();
     this.checkMission();
 
     this.after(wait, () => {
@@ -807,6 +861,13 @@ export class Rush {
       }
       this.settle();
     });
+  }
+
+  private tryLuck() {
+    if (!this.perk.luckyTime || this.luckyTimes >= MAX_LUCKY_TIMES) return;
+    if (this.hud.phase !== "play" || this.options.random() >= this.perk.luckyTime) return;
+    this.luckyTimes++;
+    this.addTime(3, true);
   }
 
   private pop(cleared: boolean[][], delayOf: (r: number, c: number) => number) {
@@ -847,7 +908,8 @@ export class Rush {
   private bumpCombo(combo: number, gained: number) {
     const span = comboWindowMs(combo);
     const comboUntil = this.time() + span;
-    const charge = this.hud.fever ? 0 : this.hud.feverCharge + 1;
+    const steps = (combo - this.hud.combo) * this.perk.feverCharge;
+    const charge = this.hud.fever ? 0 : this.hud.feverCharge + steps;
     this.set({
       score: this.hud.score + gained,
       combo,
@@ -859,7 +921,7 @@ export class Rush {
     this.watchCombo(comboUntil);
 
     if (charge < FEVER_TRIGGER_COMBO) return;
-    const feverUntil = this.time() + FEVER_DURATION_MS;
+    const feverUntil = this.time() + this.perk.feverMs;
     this.set({
       fever: true,
       feverUntil,
@@ -867,7 +929,7 @@ export class Rush {
       feverCount: this.hud.feverCount + 1,
     });
     this.emit({ type: "fever", on: true });
-    this.after(FEVER_DURATION_MS, () => {
+    this.after(this.perk.feverMs, () => {
       this.set({ fever: false, feverUntil: 0, feverCharge: 0 });
       this.emit({ type: "fever", on: false });
     });

@@ -216,6 +216,14 @@
 .board-frame.fever::before {
   opacity: 1;
 }
+/* 해머를 든 동안 어디든 깰 수 있다는 표시 */
+.board-frame.aiming::before {
+  background: #ff5a1f;
+  opacity: 1;
+}
+.board-frame.aiming .game-board {
+  cursor: crosshair;
+}
 .game-board {
   position: relative;
   aspect-ratio: 1;
@@ -488,6 +496,11 @@
 .play-boosters button:active:not(:disabled) {
   transform: translateY(2px);
 }
+.play-boosters button[aria-pressed="true"] {
+  background: #ff5a1f;
+  box-shadow: inset 0 -4px 0 #c93a07;
+  color: #fff;
+}
 .play-boosters button:disabled {
   background: rgb(255 253 248 / 0.6);
   box-shadow: none;
@@ -502,6 +515,25 @@
   font-size: var(--t-14);
   line-height: 20px;
   text-align: center;
+}
+
+/* 휴대폰에서 해머까지 넷이면 그림 아래에 이름을 둔다 */
+@media (max-width: 899px) {
+  .play-boosters.four {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .play-boosters.four button {
+    position: relative;
+    flex-direction: column;
+    gap: 0;
+    font-size: var(--t-12);
+    line-height: 1.2;
+  }
+  .play-boosters.four em {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+  }
 }
 
 /* ---- 멈춤 ---- */

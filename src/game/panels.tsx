@@ -24,6 +24,7 @@ import { SpecialMark } from "./Board";
 import type { Animal } from "./engine";
 import { Icon } from "./icons";
 import {
+  OWNED_PER_RUN,
   XP_PER_LEVEL,
   accountProviderLabels,
   characterLevelCost,
@@ -681,6 +682,13 @@ function PassRewardButton({
   );
 }
 
+const OWNED_ITEMS = [
+  ["hint", "힌트"],
+  ["shuffle", "섞기"],
+  ["timePlus", "3초 더"],
+  ["hammer", "해머"],
+] as const;
+
 function ShopPanel({
   items,
   progress,
@@ -703,6 +711,20 @@ function ShopPanel({
         <strong>별 {formatNumber(stars)}</strong>
         <em>{vipStatusLabel(player?.vipUntil)}</em>
       </div>
+
+      {player && (
+        <div className="shop-owned">
+          <strong>가진 도움 아이템</strong>
+          <ul>
+            {OWNED_ITEMS.map(([key, label]) => (
+              <li key={key}>
+                {label} <b className="num">{player.inventory[key]}</b>
+              </li>
+            ))}
+          </ul>
+          <small>판마다 기본으로 받는 것에 더해 종류마다 {OWNED_PER_RUN}개까지 써요.</small>
+        </div>
+      )}
 
       <div className="ad-reward-row">
         <div>

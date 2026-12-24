@@ -83,12 +83,14 @@ import {
   getPlayerStats,
   linkPlayerAccount,
   MAX_HEARTS,
+  persistPlayerProfile,
   recordRunProgress,
   recoverHearts,
   refundHeart,
   restorePlayerProfile,
   savePlayerNickname,
   spendHeart,
+  takeInventoryItem,
   type AccountProviderKey,
   type CharacterId,
   type PlayerProfile,
@@ -101,10 +103,12 @@ import { PlayScreen } from "./PlayScreen";
 import { ResultScreen } from "./ResultScreen";
 import {
   BEST_KEY,
+  type BoosterKey,
   type LobbyRoute,
   NICKNAME_KEY,
   ONBOARDING_KEY,
   type ProgressProfile,
+  RUN_PERKS,
   type RewardSummary,
   accountProviderLabels,
   createRunId,
@@ -1070,9 +1074,20 @@ export default function Game() {
       pace: loadPace(best),
       onMove: ([r, c], dir) =>
         replay.push({ r, c, dir, t: Math.max(0, Date.now() - match.startedAtMs) }),
-      onEnd: (result) => finishRef.current(result),
+      onEnd: (result) => liveRef.current.finish(result),
+      perk: RUN_PERKS[paid.profile.mainCharacter],
+      owned: paid.profile.inventory,
+      onSpend: (kind) => liveRef.current.spend(kind),
     });
     return { rush, match, versus, replay };
+  };
+
+  /** 가진 도움 아이템을 썼다. 판을 그만두거나 새로고침해도 되돌아오지 않게 바로 저장한다. */
+  const spendItem = (kind: BoosterKey) => {
+    if (!player) return;
+    const next = takeInventoryItem(player, kind);
+    setPlayer(next);
+    void persistPlayerProfile(next).catch(() => {});
   };
 
   const showStart = () => {
@@ -1208,10 +1223,10 @@ export default function Game() {
     }
   };
 
-  // 판이 끝나는 순간의 최신 상태로 저장한다
-  const finishRef = useRef<(result: RushResult) => void>(() => {});
+  // 엔진이 부르는 순간의 최신 상태로 저장한다
+  const liveRef = useRef({ finish: (_: RushResult) => {}, spend: (_: BoosterKey) => {} });
   useEffect(() => {
-    finishRef.current = (result) => void finishRun(result);
+    liveRef.current = { finish: (result) => void finishRun(result), spend: spendItem };
   });
 
   const share = async () => {
