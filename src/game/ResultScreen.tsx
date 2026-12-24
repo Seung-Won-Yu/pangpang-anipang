@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
-import { bodyImg } from "./art";
+import { bodyImg, joyImg, sadImg } from "./art";
 import { Burst } from "./burst";
 import { ANIMALS, type Animal } from "./engine";
 import { stageGoals } from "./goals";
@@ -135,6 +135,10 @@ export function ResultScreen({
       `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
   ].filter(Boolean) as string[];
 
+  // 이기거나 통과하면 웃고, 아깝게 놓치면 풀이 죽는다
+  const missed = versusResult?.result === "lose" || (stage !== null && stage.stars === 0);
+  const face = missed ? sadImg : score > 0 ? joyImg : bodyImg;
+
   const again = !stage
     ? "한 판 더"
     : stage.next > stage.stage
@@ -169,9 +173,6 @@ export function ResultScreen({
               ))}
             </div>
           )}
-          <div className="result-face">
-            <img src={bodyImg[mainCharacter]} alt="" draggable={false} />
-          </div>
           <strong className="result-score num" aria-label={`점수 ${formatNumber(score)}`}>
             <RollingNumber value={score} ms={700} />
           </strong>
@@ -186,47 +187,52 @@ export function ResultScreen({
                   ? `최고 기록까지 ${formatNumber(gap)}`
                   : "최고 기록과 같아요"}
           </p>
+          <div className="result-face">
+            <img src={face[mainCharacter]} alt="" draggable={false} />
+          </div>
         </section>
 
-        <section className="dock">
-          {versus && (
-            <div className="facts two">
-              <Fact label="내 점수" value={formatNumber(versusResult?.playerScore ?? score)} />
-              <Fact
-                label={versusResult?.opponent.nickname ?? versus.opponent.nickname}
-                value={formatNumber(versusResult?.opponentScore ?? versus.opponent.scoreTarget)}
-              />
+        <section className="dock shelf">
+          <div className="dock-lines">
+            {versus && (
+              <div className="facts two">
+                <Fact label="내 점수" value={formatNumber(versusResult?.playerScore ?? score)} />
+                <Fact
+                  label={versusResult?.opponent.nickname ?? versus.opponent.nickname}
+                  value={formatNumber(versusResult?.opponentScore ?? versus.opponent.scoreTarget)}
+                />
+              </div>
+            )}
+            <div className="facts">
+              <Fact label="최대 콤보" value={String(maxCombo)} />
+              <Fact label="피버" value={`${feverCount}번`} />
+              <Fact label="터뜨린 블록" value={formatNumber(stats.matchedCells)} />
             </div>
-          )}
-          <div className="facts">
-            <Fact label="최대 콤보" value={String(maxCombo)} />
-            <Fact label="피버" value={`${feverCount}번`} />
-            <Fact label="터뜨린 블록" value={formatNumber(stats.matchedCells)} />
+            {reward && (
+              <div className="growth">
+                <div className="growth-line">
+                  <span className="num">
+                    레벨 {progress.level}
+                    {reward.leveledUp && <em>올랐어요</em>}
+                  </span>
+                  <span className="num">
+                    경험치 +{formatNumber(reward.xp)} · 별 +{formatNumber(reward.stars)}
+                  </span>
+                </div>
+                <div
+                  className="bar level"
+                  role="progressbar"
+                  aria-valuenow={levelProgressPercent(progress)}
+                  aria-label={`다음 레벨까지 ${XP_PER_LEVEL - (progress.xp % XP_PER_LEVEL)} 경험치`}
+                >
+                  <i style={{ transform: `scaleX(${levelProgressPercent(progress) / 100})` }} />
+                </div>
+                {notes.map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+              </div>
+            )}
           </div>
-          {reward && (
-            <div className="growth">
-              <div className="growth-line">
-                <span className="num">
-                  레벨 {progress.level}
-                  {reward.leveledUp && <em>올랐어요</em>}
-                </span>
-                <span className="num">
-                  경험치 +{formatNumber(reward.xp)} · 별 +{formatNumber(reward.stars)}
-                </span>
-              </div>
-              <div
-                className="bar level"
-                role="progressbar"
-                aria-valuenow={levelProgressPercent(progress)}
-                aria-label={`다음 레벨까지 ${XP_PER_LEVEL - (progress.xp % XP_PER_LEVEL)} 경험치`}
-              >
-                <i style={{ transform: `scaleX(${levelProgressPercent(progress) / 100})` }} />
-              </div>
-              {notes.map((note) => (
-                <p key={note}>{note}</p>
-              ))}
-            </div>
-          )}
 
           <button
             type="button"

@@ -24,8 +24,10 @@ import {
   type PlayerProfile,
   type PlayerStats,
 } from "@/lib/player";
+import pileWide from "@/assets/machine/pile-wide.webp";
+import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
-import { animalImg, bodyImg, tileImg } from "./art";
+import { bodyImg, capsuleImg, joyImg, tileImg } from "./art";
 import type { Animal } from "./engine";
 import { STAGE_COUNT, stageGoals } from "./goals";
 import { Icon, type IconName } from "./icons";
@@ -94,7 +96,7 @@ const ITEM_ICON: Record<ItemKind, IconName> = {
   trophy: "trophy",
 };
 
-/** 게임 블록과 같은 모양의 아이템 그림. */
+/** 게임 조작판과 같은 누름 단추 모양의 아이템 그림. */
 function Item({ kind, count }: { kind: ItemKind; count?: number }) {
   return (
     <span className={`item ${kind}`} aria-hidden={count === undefined}>
@@ -113,13 +115,37 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-/** 카드 위에 서 있는 동물과 그 화면의 한마디. */
-function Pose({ animal, title, note }: { animal: Animal; title: string; note?: string }) {
+/** 턱 위에 서 있는 동물과 그 화면의 한마디. */
+function Pose({
+  animal,
+  title,
+  note,
+  calm,
+  prize,
+}: {
+  animal: Animal;
+  title: string;
+  note?: string;
+  calm?: boolean;
+  /** 옆에 놓인 캡슐 속 동물 */
+  prize?: Animal;
+}) {
   return (
-    <div className="pose">
-      <img key={animal} src={bodyImg[animal]} alt="" draggable={false} />
-      <strong className={`pose-title num ${title.length > 6 ? "long" : ""}`}>{title}</strong>
-      {note && <p className="num">{note}</p>}
+    <div className={`pose ${prize ? "with-prize" : ""}`}>
+      <img key={animal} src={(calm ? bodyImg : joyImg)[animal]} alt="" draggable={false} />
+      {prize && (
+        <img
+          className="pose-prize"
+          src={capsuleImg[prize]}
+          alt=""
+          loading="lazy"
+          draggable={false}
+        />
+      )}
+      <div>
+        <strong className={`pose-title num ${title.length > 6 ? "long" : ""}`}>{title}</strong>
+        {note && <p className="num">{note}</p>}
+      </div>
     </div>
   );
 }
@@ -128,7 +154,7 @@ function Layout({ stage, children }: { stage: ReactNode; children: ReactNode }) 
   return (
     <>
       <div className="meta-stage">{stage}</div>
-      <div className="meta-sheet">{children}</div>
+      <div className="meta-sheet shelf">{children}</div>
     </>
   );
 }
@@ -346,7 +372,6 @@ export function LobbyMetaScreen({
               player={player}
               stars={stars}
               hearts={hearts}
-              mainCharacter={mainCharacter}
               onPurchaseItem={onPurchaseItem}
               onClaimAdReward={onClaimAdReward}
             />
@@ -420,6 +445,7 @@ function ProfilePanel({
     <Layout
       stage={
         <Pose
+          calm
           animal={stats.mainCharacter}
           title={stats.nickname}
           note={`${accountProviderLabels[stats.authProvider] ?? "게스트"} · ${TIER[stats.tier]} · RP ${formatNumber(stats.rp)}`}
@@ -674,6 +700,7 @@ function PassPanel({
           animal={mainCharacter}
           title={`레벨 ${status.currentLevel}`}
           note={status.season.title}
+          prize={status.tiers.find((tier) => tier.premium.character)?.premium.character}
         />
       }
     >
@@ -807,7 +834,6 @@ function ShopPanel({
   player,
   stars,
   hearts,
-  mainCharacter,
   onPurchaseItem,
   onClaimAdReward,
 }: {
@@ -815,7 +841,6 @@ function ShopPanel({
   player: PlayerProfile | null;
   stars: number;
   hearts: number;
-  mainCharacter: Animal;
   onPurchaseItem: (item: ShopItem) => void;
   onClaimAdReward: () => void;
 }) {
@@ -865,7 +890,20 @@ function ShopPanel({
   };
 
   return (
-    <Layout stage={<Pose animal={mainCharacter} title="어서 와요" />}>
+    <Layout
+      stage={
+        <div className="shop-window">
+          <img
+            src={pileWide1440}
+            srcSet={`${pileWide1440} 1440w, ${pileWide} 2200w`}
+            sizes="(min-width: 640px) 70vw, 100vw"
+            alt=""
+            draggable={false}
+          />
+          <strong className="pose-title">어서 와요</strong>
+        </div>
+      }
+    >
       <Group title="가진 도움 아이템" note={`종류마다 한 판에 ${OWNED_PER_RUN}개까지`}>
         <ul className="shop-owned">
           {OWNED_ITEMS.map(([key, label]) => (
@@ -1005,7 +1043,7 @@ function SocialPanel({
             {friends.map((friend) => (
               <li className="row friend-row" key={friend.id}>
                 <span className="avatar">
-                  <img src={animalImg[friend.animal]} alt="" draggable={false} />
+                  <img {...tileImg[friend.animal]} sizes="48px" alt="" draggable={false} />
                   {friend.isOnline && <i aria-label="접속 중" />}
                 </span>
                 <div className="row-text">
@@ -1167,7 +1205,7 @@ function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: 
         {(state?.members ?? []).slice(0, 4).map((member) => (
           <li className="row" key={member.id}>
             <span className="avatar">
-              <img src={animalImg[member.animal]} alt="" draggable={false} />
+              <img {...tileImg[member.animal]} sizes="48px" alt="" draggable={false} />
             </span>
             <div className="row-text">
               <strong>{member.nickname}</strong>
@@ -1269,7 +1307,7 @@ function CollectionPanel({
             {characters.map((item) => (
               <div key={item.animal} className={item.unlocked ? "" : "locked"}>
                 <img
-                  src={bodyImg[item.animal]}
+                  src={(item.unlocked ? bodyImg : capsuleImg)[item.animal]}
                   alt=""
                   loading={item === character ? "eager" : "lazy"}
                   draggable={false}

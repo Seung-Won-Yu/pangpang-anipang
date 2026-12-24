@@ -370,7 +370,7 @@ function OnboardingVisual({ step }: { step: number }) {
         <div className="onboarding-board">
           {animals.map((animal, index) => (
             <div className={index === 4 || index === 7 ? "moving" : ""} key={`${animal}-${index}`}>
-              <img {...tileImg[animal]} sizes="56px" alt="" draggable={false} />
+              <img {...tileImg[animal]} sizes="48px" alt="" draggable={false} />
             </div>
           ))}
         </div>
@@ -405,7 +405,8 @@ function OnboardingVisual({ step }: { step: number }) {
           ] as const
         ).map(([animal, special, label]) => (
           <div key={special}>
-            <div className={`tile-body ${special}`}>
+            <div className={`tile-body lit ${special}`}>
+              <span className={`mark-ring ${special}`} />
               <img {...tileImg[animal]} sizes="72px" alt="" draggable={false} />
               <SpecialMark special={special} />
             </div>

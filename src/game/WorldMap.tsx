@@ -1,58 +1,50 @@
 import type { CSSProperties } from "react";
 import type { StageProgress } from "@/lib/liveOps";
-import { bodyImg, tileImg } from "./art";
+import { bodyImg, joyImg } from "./art";
 import type { Animal } from "./engine";
 import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
 
-const LAST = STAGE_COUNT - 1;
+/** 사방치기 판의 칸. 앞에서부터 한 칸과 두 칸이 번갈아 나온다. 마지막 줄 너머가 하늘이다. */
+const CELLS = Array.from({ length: STAGE_COUNT }, (_, i) => {
+  const pair = i % 3;
+  const row = Math.floor(i / 3) * 2 + (pair > 0 ? 1 : 0);
+  return { row, x: pair === 0 ? 0 : pair === 1 ? -0.5 : 0.5 };
+});
+const ROWS = CELLS[STAGE_COUNT - 1].row + 1;
 
-/**
- * 길 위의 한 지점(단위 %). u는 0(발밑)에서 11(지평선)까지이고, 멀수록 작고 촘촘해진다.
- * 길·발판·동물이 모두 이 함수로 자리를 잡아서 원근이 서로 맞는다.
- */
-function road(u: number) {
-  const near = 1 - (0.48 * u) / LAST;
-  const far = u - (0.24 * u * u) / LAST;
-  // 사인 곡선의 꼭대기를 눌러 굽이를 둥글게 만든다
-  const sway = Math.tanh(1.5 * Math.sin((u * Math.PI) / 2.7 + 0.35)) / Math.tanh(1.5);
-  return { x: 50 + 31 * near * sway, y: 90 - (75 * far) / (0.76 * LAST), near };
-}
+/** 멀리 있는 줄일수록 작고 촘촘하게 보인다. */
+const near = (depth: number) => 1 / (1 + 0.045 * depth);
+const NEAR_Y = 96;
+const FAR_Y = 15;
+const across = (x: number, depth: number) => 50 + x * 30 * near(depth);
+const down = (depth: number) => NEAR_Y - ((NEAR_Y - FAR_Y) * (1 - near(depth))) / (1 - near(ROWS));
 
-/** 길의 면. 지나는 방향에 수직으로 폭을 주어 굽은 길로 만든다. */
-function ribbon(from: number, to: number, width: number, drop = 0) {
-  const left: string[] = [];
-  const right: string[] = [];
-  for (let u = from; u <= to + 0.001; u += 0.08) {
-    const a = road(u - 0.02);
-    const b = road(u + 0.02);
-    const { x, y, near } = road(u);
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const nx = (-(b.y - a.y) / length) * width * near;
-    const ny = ((b.x - a.x) / length) * width * near * 0.8;
-    left.push(`${(x + nx).toFixed(2)} ${(y + ny + drop * near).toFixed(2)}`);
-    right.unshift(`${(x - nx).toFixed(2)} ${(y - ny + drop * near).toFixed(2)}`);
-  }
-  return `M${left.join("L")}L${right.join("L")}Z`;
-}
+const corner = (x: number, depth: number) =>
+  `${across(x, depth).toFixed(2)} ${down(depth).toFixed(2)}`;
 
-const EDGE = ribbon(-1.4, 11.5, 7.4, 1.4);
-const FACE = ribbon(-1.4, 11.5, 7.4);
+/** 분필로 그은 칸 하나. */
+const outline = ({ row, x }: { row: number; x: number }) =>
+  `M${corner(x - 0.5, row)}L${corner(x + 0.5, row)}L${corner(x + 0.5, row + 1)}L${corner(x - 0.5, row + 1)}Z`;
 
-/** 길이 비켜 간 자리에 서 있는 친구들 */
-const friends: { animal: Animal; u: number; x: number }[] = [
-  { animal: "cat", u: 0.8, x: 21 },
-  { animal: "rabbit", u: 3.5, x: 82 },
-  { animal: "chick", u: 6.1, x: 27 },
-  { animal: "puppy", u: 8.7, x: 75 },
+const SKY = `M${corner(-1, ROWS)}C${across(-1, ROWS)} 1 ${across(1, ROWS)} 1 ${corner(1, ROWS)}Z`;
+
+const place = (x: number, depth: number) =>
+  ({
+    left: `${across(x, depth)}%`,
+    top: `${down(depth)}%`,
+    "--near": near(depth),
+  }) as CSSProperties;
+
+/** 옆에서 차례를 기다리는 친구들 */
+const friends: { animal: Animal; x: number; depth: number }[] = [
+  { animal: "cat", x: -1.32, depth: 0.3 },
+  { animal: "rabbit", x: 1.36, depth: 2.4 },
+  { animal: "chick", x: -1.4, depth: 4.4 },
+  { animal: "panda", x: 1.42, depth: 6.4 },
 ];
 
-const place = (u: number, x?: number) => {
-  const spot = road(u);
-  return { left: `${x ?? spot.x}%`, top: `${spot.y}%`, "--near": spot.near } as CSSProperties;
-};
-
-/** 스테이지가 놓인 길. 열린 발판을 누르면 대표 동물이 그리로 간다. */
+/** 문방구 앞 바닥에 그린 사방치기 판. 열린 칸을 누르면 대표 동물이 그 칸으로 간다. */
 export function WorldMap({
   progress,
   animal,
@@ -65,18 +57,26 @@ export function WorldMap({
   onSelect: (stage: number) => void;
 }) {
   const reached = progress?.currentStage ?? 1;
+  const stages = CELLS.map((cell, index) => {
+    const stage = index + 1;
+    const stars = progress?.stars[String(stage)] ?? 0;
+    const open = stage <= reached;
+    const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "";
+    return { ...cell, stage, stars, open, state };
+  });
+  const here = CELLS[selected - 1];
+
   return (
     <div className="world-map">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="road-face" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0" stopColor="#ffe9bd" />
-            <stop offset="1" stopColor="#fff8e4" />
-          </linearGradient>
-        </defs>
-        <path d={EDGE} fill="#d9a55c" />
-        <path d={FACE} fill="url(#road-face)" />
+        {stages.map((cell) => (
+          <path key={cell.stage} className={cell.state} d={outline(cell)} />
+        ))}
+        <path d={SKY} />
       </svg>
+      <span className="world-sky" style={place(0, ROWS)} aria-hidden="true">
+        하늘
+      </span>
       {friends
         .filter((item) => item.animal !== animal)
         .map((item) => (
@@ -84,45 +84,43 @@ export function WorldMap({
             key={item.animal}
             className="world-friend"
             src={bodyImg[item.animal]}
-            style={place(item.u, item.x)}
+            style={place(item.x, item.depth)}
             alt=""
             draggable={false}
           />
         ))}
       <ol>
-        {Array.from({ length: STAGE_COUNT }, (_, index) => {
-          const stage = index + 1;
-          const stars = progress?.stars[String(stage)] ?? 0;
-          const open = stage <= reached;
-          const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "";
-          return (
-            <li key={stage}>
-              <button
-                type="button"
-                className={`stop ${state}`}
-                style={place(index)}
-                disabled={!open}
-                aria-current={stage === selected ? "step" : undefined}
-                aria-label={`스테이지 ${stage}, ${open ? `별 ${stars}개` : "잠김"}`}
-                onClick={() => onSelect(stage)}
-              >
-                <b className="num">{stage}</b>
-                {stars > 0 && (
-                  <span aria-hidden="true">
-                    {[1, 2, 3].map((n) => (
-                      <i key={n} className={n <= stars ? "on" : ""}>
-                        <Icon name="star" size={14} />
-                      </i>
-                    ))}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
+        {stages.map(({ stage, stars, open, state, row, x }) => (
+          <li key={stage}>
+            <button
+              type="button"
+              className={`stop ${state}`}
+              style={{
+                ...place(x, row + 0.5),
+                width: `${30 * near(row + 0.5)}%`,
+                height: `${down(row) - down(row + 1)}%`,
+              }}
+              disabled={!open}
+              aria-current={stage === selected ? "step" : undefined}
+              aria-label={`스테이지 ${stage}, ${open ? `별 ${stars}개` : "잠김"}`}
+              onClick={() => onSelect(stage)}
+            >
+              <b className="num">{stage}</b>
+              {stars > 0 && (
+                <span aria-hidden="true">
+                  {[1, 2, 3].map((n) => (
+                    <i key={n} className={n <= stars ? "on" : ""}>
+                      <Icon name="star" size={14} />
+                    </i>
+                  ))}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
       </ol>
-      <span className="world-me" style={place(selected - 1)} aria-hidden="true">
-        <img {...tileImg[animal]} sizes="80px" alt="" draggable={false} />
+      <span className="world-me" style={place(here.x, here.row + 0.3)} aria-hidden="true">
+        <img src={joyImg[animal]} alt="" draggable={false} />
       </span>
     </div>
   );

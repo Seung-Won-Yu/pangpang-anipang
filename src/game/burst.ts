@@ -3,12 +3,12 @@ import { COLS } from "./engine";
 import type { PopCell } from "./rush";
 
 const ANIMAL_COLOR: Record<Animal, [string, string]> = {
-  puppy: ["#4b9bee", "#a8dcff"],
-  cat: ["#8a63e8", "#cdb6ff"],
-  rabbit: ["#f25f98", "#ffc0d8"],
-  bear: ["#f5b125", "#ffe39a"],
-  panda: ["#2fb673", "#a4ecc4"],
-  chick: ["#f0603e", "#ffbda8"],
+  puppy: ["#2c86ea", "#8cc6ff"],
+  cat: ["#8350e6", "#c9adff"],
+  rabbit: ["#ff6a9d", "#ffc0d6"],
+  bear: ["#b85a2e", "#f3c79a"],
+  panda: ["#f7f4ea", "#ffffff"],
+  chick: ["#ffc814", "#ffec9a"],
 };
 
 interface Bit {
@@ -100,7 +100,7 @@ export class Burst {
     this.bits.push({
       kind: "text",
       x: Math.min(Math.max(x, left), Math.max(left, right)),
-      y: Math.max(y, this.bleed + size),
+      y: Math.max(y, this.bleed + size * 0.6),
       vx: 0,
       vy: -this.cell * 0.85,
       size,
@@ -126,7 +126,7 @@ export class Burst {
     g.textBaseline = "middle";
     g.lineJoin = "round";
     g.lineWidth = px * 0.22;
-    g.strokeStyle = "#ffffff";
+    g.strokeStyle = "#0a2532";
     g.strokeText(text, art.width / 2, art.height / 2);
     g.fillStyle = color;
     g.fillText(text, art.width / 2, art.height / 2);

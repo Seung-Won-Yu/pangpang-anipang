@@ -69,6 +69,7 @@ import {
   type PlayerStats,
 } from "@/lib/player";
 import { TILE_SIZES, bodyImg, tileImg } from "./art";
+import { FRAME_SET, FRAME_SIZES } from "./Board";
 import { ANIMALS, type Animal } from "./engine";
 import { STAGE_COUNT, rivalPace, runMarks, stageStars } from "./goals";
 import { LobbyHome } from "./LobbyHome";
@@ -142,6 +143,9 @@ function warmUp(buddy: Animal) {
   // 못 받아도 게임은 되고, 화면을 열 때 다시 받는다
   void Promise.allSettled([loadPanels(), loadSheets()]);
   new Image().src = bodyImg[buddy];
+  const frame = new Image();
+  frame.sizes = FRAME_SIZES;
+  frame.srcset = FRAME_SET;
   for (const animal of ANIMALS) {
     const image = new Image();
     image.sizes = TILE_SIZES;
@@ -1029,7 +1033,7 @@ export default function Game() {
         />
       ) : (
         <main className="screen meta" data-route={lobbyRoute} onPointerDown={unlockSound}>
-          <Scene />
+          <Scene kind={lobbyRoute === "world" ? "yard" : "curtain"} />
           <Suspense>
             <LobbyMetaScreen
               route={lobbyRoute}

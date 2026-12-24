@@ -1,21 +1,33 @@
 @import "tailwindcss" source(none);
 
 /*
- * 화면 전체가 함께 쓰는 기준.
+ * 화면 전체가 함께 쓰는 기준. 세계는 문방구 앞 인형 뽑기 기계 하나다.
+ *   유리 안(--night, 막)  : 인형이 사는 곳
+ *   기계 몸통(--mint)      : 누르는 것이 모이는 곳
+ *   종이(--paper)          : 읽는 것이 적히는 곳
+ *   빨강(--red)            : 지금 누를 것 하나와 테두리
+ *   전구(--bulb)           : 남은 시간과 별
  * 글꼴은 Jua 하나, 굵기는 400 하나(가짜 굵은 글씨를 만들지 않는다).
  * 왼쪽·오른쪽 정렬선은 --gutter, 간격은 4의 배수, 글자 크기는 아래 여섯 단계만 쓴다.
  */
 :root {
-  --ink: #4a2413;
-  --ink-soft: #80543c;
-  --paper: #fffdf8;
-  --cream: #fff2da;
-  --line: #f3dfc0;
-  --orange: #fb6a14;
-  --orange-deep: #df4a02;
-  --edge: #a93300;
-  --pink: #ea3f8d;
-  --green: #2f9e5c;
+  --ink: #0f2d3a;
+  --ink-soft: #3d5a63;
+  --paper: #f8f3e6;
+  --cream: #ebe3cd;
+  --line: #ddd4bc;
+  --night: #123a4d;
+  --night-deep: #0a2532;
+  --mint: #8ad0bc;
+  --mint-light: #a9dfcf;
+  --mint-deep: #5fae99;
+  --red: #d92b20;
+  --red-light: #f2685c;
+  --red-deep: #9c1710;
+  --red-ink: #b51f16;
+  --bulb: #ffd34d;
+  --gold: #b57500;
+  --green: #14805a;
 
   --t-12: 0.75rem;
   --t-14: 0.875rem;
@@ -27,18 +39,17 @@
   --gutter: 16px;
   /* Jua는 글자가 줄 한가운데보다 조금 위에 그려진다. 납작한 상자 안의 글자를 이만큼 내린다 */
   --jua: 0.18em;
-  --r-s: 12px;
-  --r-m: 18px;
-  --r-l: 28px;
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 20px;
 
-  --lift: 0 10px 30px -12px rgb(110 52 14 / 0.35);
   --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @layer base {
   html {
-    background: #a9def8;
+    background: var(--night);
     color: var(--ink);
     font-family: Jua, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
     font-synthesis: none;
@@ -92,40 +103,79 @@
   overflow: hidden;
 }
 
+/* ---- 뒷배경: 기계 안쪽의 막, 기계 몸통, 문방구 앞 바닥 ---- */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+}
+.scene.curtain {
+  background:
+    linear-gradient(180deg, rgb(120 190 205 / 0.14), transparent 34%, rgb(5 22 31 / 0.55)),
+    url("./assets/machine/curtain.webp") 50% 0 / 480px 8px;
+}
+.scene.body {
+  background: linear-gradient(180deg, var(--mint-light), var(--mint) 38%, #79c1ad);
+}
+.scene.yard {
+  background: #46535a;
+}
+.scene.yard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./assets/machine/grain.webp") 0 0 / 192px;
+  opacity: 0.1;
+}
+.scene.yard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(10 24 31 / 0.55), transparent 40%);
+}
+
 /* ---- 누르는 것 ---- */
 
+/* 기계에 박힌 큰 단추. 검은 홈에 앉아 있고, 누르면 홈 안으로 들어간다 */
 .btn-primary {
+  --deep: 6px;
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   min-height: 52px;
   padding: 0 20px 4px;
-  border-radius: var(--r-m);
-  background: linear-gradient(180deg, #ff8a2e, var(--orange) 45%, var(--orange-deep));
+  border: 3px solid var(--night-deep);
+  border-radius: 16px;
+  background: var(--red);
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.4),
-    inset 0 -5px 0 var(--edge),
-    0 10px 20px -8px rgb(190 60 0 / 0.55);
+    inset 0 2px 0 var(--red-light),
+    inset 0 calc(var(--deep) * -1) 0 var(--red-deep);
   color: #fff;
   font-size: var(--t-20);
   transition:
-    transform 0.12s var(--out),
+    box-shadow 0.08s,
     filter 0.12s;
 }
 .btn-primary:active:not(:disabled) {
-  transform: translateY(3px) scale(0.985);
-  filter: brightness(0.95);
+  padding: 4px 20px 0;
+  box-shadow:
+    inset 0 calc(var(--deep) - 1px) 0 rgb(80 8 4 / 0.55),
+    inset 0 -1px 0 var(--red-deep);
 }
 .btn-primary:disabled {
-  background: #d9c4ab;
-  box-shadow: inset 0 -5px 0 #b89f83;
+  background: #b7c3bf;
+  box-shadow: inset 0 calc(var(--deep) * -1) 0 #93a39f;
   color: var(--ink);
 }
 .btn-primary.start {
-  min-height: 68px;
-  padding-bottom: 1px;
-  border-radius: 24px;
+  --deep: 8px;
+  min-height: 72px;
+  border-width: 4px;
+  border-radius: 22px;
   font-size: var(--t-28);
 }
 
@@ -150,22 +200,35 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  background: rgb(255 253 248 / 0.92);
-  box-shadow: 0 4px 12px -5px rgb(30 80 120 / 0.45);
+  border-radius: var(--r-m);
+  background: var(--paper);
   color: var(--ink);
   transition: transform 0.14s var(--out);
 }
 .icon-button:active {
-  transform: scale(0.9);
+  transform: scale(0.92);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.05);
+    filter: brightness(1.07);
   }
   .icon-button:hover {
-    transform: scale(1.06);
+    background: #fff;
   }
+}
+
+/* 유리와 조작판을 나누는 빨간 턱. 인형이 이 위에 선다 */
+.shelf::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12px;
+  background: linear-gradient(
+    180deg,
+    var(--red-light) 0 2px,
+    var(--red) 2px 8px,
+    var(--red-deep) 8px
+  );
 }
 
 /* ---- 막대 ---- */
@@ -174,13 +237,13 @@
   height: 10px;
   overflow: hidden;
   border-radius: 99px;
-  background: rgb(74 36 19 / 0.16);
+  background: rgb(15 45 58 / 0.18);
 }
 .bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--orange);
+  background: var(--red);
   transform-origin: 0 50%;
 }
 .bar.level i {

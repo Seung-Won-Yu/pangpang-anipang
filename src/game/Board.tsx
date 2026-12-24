@@ -8,7 +8,10 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import frame1140 from "@/assets/machine/frame-1140.webp";
+import frame1600 from "@/assets/machine/frame-1600.webp";
 import { TILE_SIZES, tileImg } from "./art";
+import { Bulbs } from "./Bulbs";
 import { Burst } from "./burst";
 import { COLS, ROWS, type Special } from "./engine";
 import { type Rush, type RushFx, type Tile, CLEAR_MS, FALL_MS, SWAP_MS } from "./rush";
@@ -29,6 +32,10 @@ const ANIMAL_NAME = {
   panda: "판다",
   chick: "병아리",
 };
+
+/** 인형이 앉는 판과 전구 테두리. */
+export const FRAME_SET = `${frame1140} 1140w, ${frame1600} 1600w`;
+export const FRAME_SIZES = "(min-width: 900px) 760px, 100vw";
 
 interface Drag {
   id: number;
@@ -90,8 +97,15 @@ export function Board({ rush }: { rush: Rush }) {
           const [r, c] = fx.at;
           const big = Math.min(1.45, 0.92 + fx.cells.length * 0.022 + fx.combo * 0.008);
           if (fx.gained > 0)
-            burst.text(r, c, `+${formatNumber(fx.gained)}`, fx.fever ? "#d8328a" : "#e0530a", big);
-          if (fx.combo >= 2) burst.text(r - 0.72, c, `${fx.combo}콤보`, "#4a2413", big * 0.72, 40);
+            burst.text(
+              Math.max(r, 0.5),
+              c,
+              `+${formatNumber(fx.gained)}`,
+              fx.fever ? "#ff9ccb" : "#ffd34d",
+              big,
+            );
+          if (fx.combo >= 2)
+            burst.text(Math.max(r, 0.5) - 0.78, c, `${fx.combo}콤보`, "#ffffff", big * 0.72, 40);
           break;
         }
         case "land":
@@ -232,6 +246,15 @@ export function Board({ rush }: { rush: Rush }) {
 
   return (
     <div className={`board-frame ${fever ? "fever" : ""} ${aiming ? "aiming" : ""}`}>
+      <img
+        className="board-art"
+        src={frame1140}
+        srcSet={FRAME_SET}
+        sizes={FRAME_SIZES}
+        alt=""
+        draggable={false}
+      />
+      <TimeBulbs rush={rush} fever={fever} />
       <div
         ref={boardRef}
         className="game-board"
@@ -267,6 +290,19 @@ export function Board({ rush }: { rush: Rush }) {
       </div>
     </div>
   );
+}
+
+/** 남은 시간을 보여 주는 전구. 판이 열리는 동안 차례로 켜진다. */
+function TimeBulbs({ rush, fever }: { rush: Rush; fever: boolean }) {
+  const left = useHud(rush, (hud) => hud.timeLeft);
+  const ready = useHud(rush, (hud) => hud.phase === "ready");
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setAwake(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const mood = ready ? "wake" : left <= 10 ? "hurry" : fever ? "party" : "";
+  return <Bulbs lit={awake ? left : 0} className={mood} />;
 }
 
 const TileView = memo(function TileView({
@@ -321,7 +357,7 @@ const TileView = memo(function TileView({
     >
       <div
         ref={inner}
-        className={`tile-body ${tile.special} ${nudge ? "nudge" : ""} ${tile.state === "morph" ? "morph" : ""}`}
+        className={`tile-body ${tile.special === "none" ? "" : `lit ${tile.special}`} ${nudge ? "nudge" : ""} ${tile.state === "morph" ? "morph" : ""}`}
         style={
           clearing
             ? { animation: `tile-pop ${CLEAR_MS}ms ${tile.popDelay}ms both` }
@@ -330,6 +366,7 @@ const TileView = memo(function TileView({
               : undefined
         }
       >
+        {tile.special !== "none" && <span className={`mark-ring ${tile.special}`} />}
         <img
           {...tileImg[tile.animal]}
           sizes={TILE_SIZES}
@@ -347,19 +384,16 @@ const TileView = memo(function TileView({
 export function SpecialMark({ special }: { special: Special }) {
   if (special === "none") return null;
   return (
-    <>
-      <span className={`mark-ring ${special}`} />
-      <span className={`mark ${special}`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          {special === "smile" && (
-            <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7" />
-          )}
-          {special === "rainbow" && <circle cx="12" cy="12" r="6" />}
-          {special === "bomb" && <path d="M12 3v17M3.5 20h17M8.5 6.5 12 3l3.5 3.5" />}
-          {special === "coin" && <path d="M12 6v12M6 12h12" />}
-          {special === "time" && <path d="M12 6v6.5l4 2.5" />}
-        </svg>
-      </span>
-    </>
+    <span className={`mark ${special}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {special === "smile" && (
+          <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7" />
+        )}
+        {special === "rainbow" && <circle cx="12" cy="12" r="6" />}
+        {special === "bomb" && <path d="M12 3v17M3.5 20h17M8.5 6.5 12 3l3.5 3.5" />}
+        {special === "coin" && <path d="M12 6v12M6 12h12" />}
+        {special === "time" && <path d="M12 6v6.5l4 2.5" />}
+      </svg>
+    </span>
   );
 }

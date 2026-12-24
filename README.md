@@ -21,6 +21,7 @@
 ## 핵심 기능
 
 - 손가락을 따라오는 드래그. 다른 블록이 터지고 떨어지는 동안에도 계속 밀 수 있음
+- 인형 뽑기 기계 모양의 화면. 보드를 두른 전구 60개가 1초에 하나씩 꺼지며 남은 시간을 보여 줌
 - 4콤보마다 켜지는 5초 피버와, 맞바꾸면 합쳐져 더 크게 터지는 특수 블록
 - 내 최고 기록의 같은 시각 점수와 비교하는 실시간 표시, 판의 흐름에 반응하는 대표 동물
 - 대표 동물마다 다른 능력(추가 시간, 콤보 시작값, 피버 길이 등)이 실제 판에 적용
@@ -85,7 +86,8 @@ src/game/*.tsx       로비, 보드, 게임, 결과, 메뉴 화면과 화면별 
 src/styles.css       색·글자 크기·간격 기준과 공용 단추
 src/lib/             플레이어, 랭킹, 대전, 미션, 소셜, Firebase 연결
 src/assets/          동물 캐릭터와 UI 이미지
-tools/build_art.py   원본 PNG에서 블록·로비 그림 만들기(Pillow 필요)
+tools/render_toys.py 인형·집게·전구 테두리·누름 단추를 입체로 그리기(Blender 필요)
+tools/build_art.py   그린 원본을 게임 크기의 WebP로 줄이기(Pillow 필요)
 functions/src/       Firebase Callable Functions
 docs/images/         README 화면 이미지
 firestore.rules      Firestore 접근 규칙

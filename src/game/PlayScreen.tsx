@@ -1,5 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { bodyImg } from "./art";
+import blueButton from "@/assets/button/blue.webp";
+import greenButton from "@/assets/button/green.webp";
+import redButton from "@/assets/button/red.webp";
+import yellowButton from "@/assets/button/yellow.webp";
+import { bodyImg, joyImg, sadImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
 import { stageGoals } from "./goals";
@@ -8,7 +12,6 @@ import type { Rush } from "./rush";
 import {
   type BoosterKey,
   FEVER_TRIGGER_COMBO,
-  GAME_SECONDS,
   MAX_ACTIVE_PANG_BOMBS,
   formatNumber,
   josa,
@@ -18,11 +21,11 @@ import { isSoundOn, setSound, sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
 import "./play.css";
 
-const boosters: { key: BoosterKey; icon: IconName; label: string }[] = [
-  { key: "hint", icon: "bulb", label: "힌트" },
-  { key: "shuffle", icon: "shuffle", label: "섞기" },
-  { key: "timePlus", icon: "clock", label: "3초 더" },
-  { key: "hammer", icon: "hammer", label: "해머" },
+const boosters: { key: BoosterKey; icon: IconName; label: string; push: string }[] = [
+  { key: "hint", icon: "bulb", label: "힌트", push: yellowButton },
+  { key: "shuffle", icon: "shuffle", label: "섞기", push: blueButton },
+  { key: "timePlus", icon: "clock", label: "3초 더", push: greenButton },
+  { key: "hammer", icon: "hammer", label: "해머", push: redButton },
 ];
 
 /** 판이 진행되는 화면. 구간마다 필요한 값만 구독해서 보드와 따로 다시 그린다. */
@@ -78,7 +81,7 @@ export const PlayScreen = memo(function PlayScreen({
 
   return (
     <main className={`screen play ${fever ? "is-fever" : ""}`}>
-      <Scene />
+      <Scene kind="body" />
       <div className="fever-sky" aria-hidden="true" />
       <div className="play-grid">
         <header className="play-top">
@@ -90,10 +93,12 @@ export const PlayScreen = memo(function PlayScreen({
           >
             <Icon name="pause" />
           </button>
-          <Score rush={rush} best={best} stage={stage} rival={rival} />
+          <div className="display">
+            <Clock rush={rush} />
+            <Score rush={rush} best={best} stage={stage} rival={rival} />
+          </div>
           <SoundButton />
         </header>
-        <TimeBar rush={rush} />
         <ComboRow rush={rush} />
         <div className="play-board">
           <Buddy rush={rush} animal={buddy} />
@@ -210,16 +215,24 @@ function Score({
   );
 }
 
-/** 보드 뒤에서 고개를 내밀고 판의 흐름에 반응하는 대표 동물. */
+/** 기계 위에 올라앉아 판의 흐름에 반응하는 대표 동물. */
 function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
-  const ref = useRef<HTMLImageElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const fever = useHud(rush, (hud) => hud.fever);
+  const [mood, setMood] = useState<"calm" | "joy" | "sad">("calm");
   useEffect(() => {
+    let timer = 0;
+    const feel = (next: "joy" | "sad", ms: number) => {
+      window.clearTimeout(timer);
+      setMood(next);
+      timer = window.setTimeout(() => setMood("calm"), ms);
+    };
     const act = (frames: Keyframe[], duration: number) =>
       ref.current?.animate(frames, { duration, easing: "ease-out" });
-    return rush.subscribeFx((fx) => {
+    const off = rush.subscribeFx((fx) => {
       if (fx.type === "pop") {
-        const high = Math.min(32, 8 + fx.combo * 1.2 + fx.power * 6);
+        if (fx.combo >= 3 || fx.power > 0) feel("joy", 1100);
+        const high = Math.min(20, 6 + fx.combo * 0.8 + fx.power * 4);
         const spin = fx.power >= 2 ? 14 : fx.combo % 2 ? 6 : -6;
         act(
           [
@@ -235,12 +248,15 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
           380,
         );
       }
+      if (fx.type === "miss") feel("sad", 700);
+      if (fx.type === "timeup") feel("sad", 900);
+      if (fx.type === "lastpang" || fx.type === "mark") feel("joy", 1600);
       if ((fx.type === "time" && fx.lucky) || fx.type === "mark")
         act(
           [
             { transform: "none" },
-            { transform: "translateY(-34%) rotate(-10deg)", offset: 0.3 },
-            { transform: "translateY(-30%) rotate(10deg)", offset: 0.6 },
+            { transform: "translateY(-22%) rotate(-10deg)", offset: 0.3 },
+            { transform: "translateY(-18%) rotate(10deg)", offset: 0.6 },
             { transform: "none" },
           ],
           640,
@@ -258,10 +274,18 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
       if (fx.type === "timeup")
         act([{ transform: "none" }, { transform: "translateY(16%)" }, { transform: "none" }], 700);
     });
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
   }, [rush]);
   return (
     <div className={`buddy ${fever ? "dance" : ""}`} aria-hidden="true">
-      <img ref={ref} src={bodyImg[animal]} alt="" draggable={false} />
+      <div ref={ref} data-mood={fever ? "joy" : mood}>
+        <img src={bodyImg[animal]} alt="" draggable={false} />
+        <img src={joyImg[animal]} alt="" draggable={false} />
+        <img src={sadImg[animal]} alt="" draggable={false} />
+      </div>
     </div>
   );
 }
@@ -302,23 +326,15 @@ function DrainBar({
   );
 }
 
-function TimeBar({ rush }: { rush: Rush }) {
+/** 남은 시간. 보드를 두른 전구와 같은 수를 숫자로 보여 준다. */
+function Clock({ rush }: { rush: Rush }) {
   const timeLeft = useHud(rush, (hud) => hud.timeLeft);
-  const endAt = useHud(rush, (hud) => hud.endAt);
-  const waiting = useHud(rush, (hud) => hud.phase === "ready");
-  const hurry = timeLeft <= 10 && !waiting;
+  const hurry = useHud(rush, (hud) => hud.phase !== "ready" && hud.timeLeft <= 10);
   return (
     <div className={`play-time ${hurry ? "hurry" : ""}`} role="timer" aria-label={`${timeLeft}초`}>
       <span className="num" key={hurry ? timeLeft : "calm"}>
         {timeLeft}
       </span>
-      {waiting ? (
-        <div className="bar time" aria-hidden="true">
-          <i />
-        </div>
-      ) : (
-        <DrainBar rush={rush} until={endAt} span={GAME_SECONDS * 1000} className="time" />
-      )}
     </div>
   );
 }
@@ -399,7 +415,7 @@ function Boosters({ rush }: { rush: Rush }) {
   const [shown] = useState(() => boosters.filter(({ key }) => rush.hud.boosters[key] > 0));
   return (
     <div className={`play-boosters ${shown.length > 3 ? "four" : ""}`}>
-      {shown.map(({ key, icon, label }) => (
+      {shown.map(({ key, icon, label, push }) => (
         <button
           type="button"
           key={key}
@@ -408,7 +424,9 @@ function Boosters({ rush }: { rush: Rush }) {
           aria-label={`${label}, ${left[key]}개 남음`}
           aria-pressed={key === "hammer" ? aiming : undefined}
         >
-          <Icon name={icon} />
+          <span className={`push ${key}`} style={{ backgroundImage: `url(${push})` }}>
+            <Icon name={icon} size={26} />
+          </span>
           <span>{label}</span>
           <em className="num">{left[key]}</em>
         </button>
