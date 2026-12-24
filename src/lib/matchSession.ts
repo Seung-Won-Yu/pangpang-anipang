@@ -1,7 +1,6 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 
 const LOCAL_MATCHES_KEY = "ani-pang-match-sessions";
-const VERSION = "0.2.0";
 let firebaseUnavailable = false;
 
 export type MatchMode = "rush" | "stage" | "versus";
@@ -21,7 +20,7 @@ export interface ReplayMove {
   t: number;
 }
 
-export interface MatchFinishInput {
+interface MatchFinishInput {
   matchId: string;
   playerUid?: string;
   mode: MatchMode;
@@ -39,7 +38,7 @@ export interface MatchFinishInput {
   replay?: ReplayMove[];
 }
 
-export interface MatchFinishResult {
+interface MatchFinishResult {
   accepted: boolean;
   savedOnline: boolean;
 }

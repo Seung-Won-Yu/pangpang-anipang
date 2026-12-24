@@ -9,7 +9,7 @@ import {
 
 const LOCAL_VERSUS_KEY = "ani-pang-versus-sessions";
 
-export interface VersusOpponent {
+interface VersusOpponent {
   id: string;
   nickname: string;
   animal: CharacterId;
@@ -24,7 +24,7 @@ export interface VersusQueueResult {
   startsAtMs: number;
 }
 
-export type VersusOutcome = "win" | "lose";
+type VersusOutcome = "win" | "lose";
 
 export interface VersusFinishResult {
   result: VersusOutcome;

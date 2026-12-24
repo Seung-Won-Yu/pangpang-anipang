@@ -2,12 +2,41 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="60초 캐주얼 매치 퍼즐, ANI PANG PARTY" />
-    <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>말랑</title>
+    <meta name="description" content="말랑한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐, 말랑" />
+    <meta name="theme-color" content="#174a5d" />
+    <meta property="og:title" content="말랑" />
+    <meta property="og:description" content="말랑한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- 첫 화면에서 가장 큰 그림. 스크립트를 기다리지 않고 받는다 -->
+    <link
+      rel="preload"
+      as="image"
+      media="(min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px)"
+      imagesrcset="/src/assets/machine/pile-wide-1440.webp 1440w, /src/assets/machine/pile-wide.webp 2200w"
+      imagesizes="100vw"
+    />
+    <link
+      rel="preload"
+      as="image"
+      media="(max-width: 639px), (max-width: 899px) and (min-height: 560px)"
+      imagesrcset="/src/assets/machine/pile-tall-780.webp 780w, /src/assets/machine/pile-tall.webp 1170w"
+      imagesizes="100vw"
+    />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <title>ANI PANG PARTY</title>
+    <!--
+      화면 문구에 쓰는 글자만 담은 글꼴은 vite.config.ts가 이 뒤에 넣는다.
+      아래는 별명처럼 문구에 없는 글자가 나올 때만 조각을 받아 쓰는 전체 글꼴이다.
+    -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Jua&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
   </head>
   <body>
     <div id="root"></div>

@@ -4,13 +4,13 @@ import type { CharacterId, PlayerProfile } from "./player";
 const LOCAL_GUILDS_KEY = "ani-pang-guilds";
 const LOCAL_USER_GUILD_PREFIX = "ani-pang-user-guild";
 
-export interface GuildBossState {
+interface GuildBossState {
   weekId: string;
   hp: number;
   hpMax: number;
 }
 
-export interface GuildSummary {
+interface GuildSummary {
   id: string;
   name: string;
   description: string;
@@ -22,7 +22,7 @@ export interface GuildSummary {
   boss: GuildBossState;
 }
 
-export interface GuildMember {
+interface GuildMember {
   id: string;
   nickname: string;
   animal: CharacterId;

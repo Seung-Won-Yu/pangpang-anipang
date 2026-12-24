@@ -1,5 +1,6 @@
 import { getTodayKey, getWeekKey } from "./leaderboard";
 import {
+  MAX_CHARACTER_LEVEL,
   MAX_HEARTS,
   persistPlayerProfile,
   type CharacterId,
@@ -18,7 +19,7 @@ const PASS_XP_PER_LEVEL = 500;
 let firebaseUnavailable = false;
 let liveOpsConfigPromise: Promise<LiveOpsConfig | null> | null = null;
 
-export interface SeasonCurrent {
+interface SeasonCurrent {
   id: string;
   title: string;
   theme: string;
@@ -26,7 +27,7 @@ export interface SeasonCurrent {
   endsAt: string;
 }
 
-export type ShopCategory = "hearts" | "boosters" | "skins" | "pack";
+type ShopCategory = "hearts" | "boosters" | "skins" | "pack";
 
 export interface ShopItem {
   id: string;
@@ -39,7 +40,7 @@ export interface ShopItem {
   productId?: string;
 }
 
-export interface LiveOpsConfig {
+interface LiveOpsConfig {
   season: SeasonCurrent;
   shopItems: ShopItem[];
   eventBanners: unknown[];
@@ -55,10 +56,10 @@ export interface DailyCheckinStatus {
   rewards: { day: number; stars: number; label: string }[];
 }
 
-export type DailyMissionMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
-export type MissionAggregate = "max" | "sum";
+type DailyMissionMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
+type MissionAggregate = "max" | "sum";
 
-export interface DailyMission {
+interface DailyMission {
   id: string;
   label: string;
   title: string;
@@ -77,11 +78,11 @@ export interface DailyMissionStatus {
   resetAt: string;
 }
 
-export interface WeeklyMission extends DailyMission {
+interface WeeklyMission extends DailyMission {
   aggregate: MissionAggregate;
 }
 
-export interface WeeklyMissionItemStatus {
+interface WeeklyMissionItemStatus {
   mission: WeeklyMission;
   progress: number;
   claimed: boolean;
@@ -95,7 +96,7 @@ export interface WeeklyMissionStatus {
   resetAt: string;
 }
 
-export interface DailyMissionClaimResult {
+interface DailyMissionClaimResult {
   profile: PlayerProfile;
   status: DailyMissionStatus;
   granted: boolean;
@@ -103,7 +104,7 @@ export interface DailyMissionClaimResult {
   message: string;
 }
 
-export interface WeeklyMissionClaimResult {
+interface WeeklyMissionClaimResult {
   profile: PlayerProfile;
   status: WeeklyMissionStatus;
   granted: boolean;
@@ -147,7 +148,7 @@ export interface SeasonPassStatus {
   tiers: SeasonPassTier[];
 }
 
-export interface SeasonPassClaimResult {
+interface SeasonPassClaimResult {
   profile: PlayerProfile;
   status: SeasonPassStatus;
   granted: boolean;
@@ -166,22 +167,24 @@ export interface CharacterDexEntry {
   level: number;
   affinity: number;
   plays: number;
+  /** 여는 조건과 지금까지의 기록. 처음부터 함께하는 동물에는 없다. */
+  unlock?: { label: string; goal: number; value: number };
 }
 
-export interface ShopPurchaseResult {
+interface ShopPurchaseResult {
   profile: PlayerProfile;
   purchased: boolean;
   message: string;
 }
 
-export interface IapVerifyInput {
+interface IapVerifyInput {
   platform: "ios" | "android";
   productId: string;
   transactionId?: string;
   purchaseToken?: string;
 }
 
-export interface IapVerifyResult {
+interface IapVerifyResult {
   profile: PlayerProfile;
   granted: boolean;
   alreadyGranted: boolean;
@@ -233,7 +236,7 @@ const fallbackShopItems: ShopItem[] = [
   {
     id: "shuffle-3",
     category: "boosters",
-    name: "셔플 x3",
+    name: "섞기 x3",
     desc: "보드 다시 섞기",
     price: 240,
     currency: "stars",
@@ -383,7 +386,7 @@ const passTiers: Array<Omit<SeasonPassTier, "unlocked" | "claimed">> = [
   },
   {
     level: 8,
-    free: { label: "셔플 x1", inventory: { shuffle: 1 } },
+    free: { label: "섞기 x1", inventory: { shuffle: 1 } },
     premium: { label: "황금 보드", cosmetic: "gold-board" },
   },
 ];
@@ -408,9 +411,9 @@ const characterDex = [
   {
     animal: "rabbit",
     name: "토리",
-    role: "랜덤팡",
+    role: "캡슐",
     rarity: "RARE",
-    skill: "랜덤팡 생성 확률이 올라가요.",
+    skill: "캡슐 생성 확률이 올라가요.",
     skillId: "rabbit.rainbow_plus_1",
   },
   {
@@ -418,7 +421,7 @@ const characterDex = [
     name: "브라운",
     role: "폭발 범위",
     rarity: "RARE",
-    skill: "팡이 폭발 범위가 넓어져요.",
+    skill: "집게가 둘레 8칸까지 집어요.",
     skillId: "bear.bomb_radius_plus_1",
   },
   {
@@ -437,7 +440,28 @@ const characterDex = [
     skill: "피버 충전량이 1.5배가 돼요.",
     skillId: "chick.fever_charge_1_5x",
   },
-] satisfies Omit<CharacterDexEntry, "unlocked" | "level" | "affinity" | "plays">[];
+] satisfies Omit<CharacterDexEntry, "unlocked" | "level" | "affinity" | "plays" | "unlock">[];
+
+/**
+ * 동물을 만나는 조건. 모두 프로필에 이미 쌓이는 기록이라 예전 기록도 그대로 인정된다.
+ * 하트를 다 써 가며 하루 두세 번 하면 나비는 첫날, 판다는 사나흘째에 만나는 정도로 잡았다.
+ */
+const characterUnlocks: Partial<
+  Record<
+    CharacterId,
+    {
+      metric: "maxCombo" | "totalSpecials" | "totalMatches" | "totalPlays" | "level";
+      goal: number;
+      label: string;
+    }
+  >
+> = {
+  cat: { metric: "maxCombo", goal: 10, label: "한 판에서 10콤보를 이으면 만나요" },
+  rabbit: { metric: "totalSpecials", goal: 30, label: "특수 효과를 30번 내면 만나요" },
+  bear: { metric: "totalMatches", goal: 3000, label: "블록 3,000개를 터뜨리면 만나요" },
+  chick: { metric: "totalPlays", goal: 25, label: "25판을 하면 만나요" },
+  panda: { metric: "level", goal: 15, label: "내 레벨이 15가 되면 만나요" },
+};
 
 async function getFirebaseLiveOpsApi(requireAuth = false) {
   if (!isFirebaseConfigured || firebaseUnavailable) return null;
@@ -697,7 +721,7 @@ function applyPassReward(profile: PlayerProfile, reward: SeasonPassReward): Play
   };
 }
 
-export async function getSeasonCurrent(): Promise<SeasonCurrent> {
+async function getSeasonCurrent(): Promise<SeasonCurrent> {
   try {
     const config = await getLiveOpsConfigCached();
     if (config?.season) return { ...fallbackSeason, ...config.season };
@@ -960,6 +984,9 @@ export async function getStageProgress(profile: PlayerProfile): Promise<StagePro
   }
 }
 
+/** 스테이지 별 하나에 주는 별(재화). */
+export const STAGE_STAR_REWARD = 25;
+
 export async function clearStage(
   profile: PlayerProfile,
   input: { stageId: number; stars: number; score: number },
@@ -979,7 +1006,8 @@ export async function clearStage(
     ...current.stars,
     [stageId]: Math.max(current.stars[stageId] || 0, earnedStars),
   };
-  const rewardStars = Math.max(0, nextStars[stageId] - (current.stars[stageId] || 0)) * 25;
+  const rewardStars =
+    Math.max(0, nextStars[stageId] - (current.stars[stageId] || 0)) * STAGE_STAR_REWARD;
   const nextProgress = normalizeStageProgress({
     ...current,
     currentStage:
@@ -1091,13 +1119,39 @@ export async function claimSeasonPassReward(
 }
 
 function buildLocalCharacterDex(profile: PlayerProfile): CharacterDexEntry[] {
-  return characterDex.map((character) => ({
-    ...character,
-    unlocked: profile.unlockedCharacters.includes(character.animal),
-    level: profile.characterLevels[character.animal] || 0,
-    affinity: profile.characterAffinity[character.animal] || 0,
-    plays: profile.characterPlays[character.animal] || 0,
-  }));
+  return characterDex.map((character) => {
+    const rule = characterUnlocks[character.animal];
+    return {
+      ...character,
+      unlocked: profile.unlockedCharacters.includes(character.animal),
+      level: profile.characterLevels[character.animal] || 0,
+      affinity: profile.characterAffinity[character.animal] || 0,
+      plays: profile.characterPlays[character.animal] || 0,
+      unlock: rule && { label: rule.label, goal: rule.goal, value: profile[rule.metric] },
+    };
+  });
+}
+
+/** 조건을 채운 동물을 도감에 연다. 서버 함수를 쓰는 계정은 서버가 정한다. */
+export async function openCharacters(profile: PlayerProfile) {
+  const opened = characterDex.filter(({ animal }) => {
+    const rule = characterUnlocks[animal];
+    return (
+      rule && !profile.unlockedCharacters.includes(animal) && profile[rule.metric] >= rule.goal
+    );
+  });
+  if (!opened.length || (profile.authMode === "firebase" && useFirebaseFunctions))
+    return { profile, opened: [] };
+
+  const characterLevels = { ...profile.characterLevels };
+  for (const { animal } of opened) characterLevels[animal] = characterLevels[animal] || 1;
+  const nextProfile = {
+    ...profile,
+    unlockedCharacters: [...profile.unlockedCharacters, ...opened.map(({ animal }) => animal)],
+    characterLevels,
+  };
+  await persistPlayerProfile(nextProfile);
+  return { profile: nextProfile, opened: opened.map(({ name }) => name) };
 }
 
 export async function getCharacterDex(profile: PlayerProfile): Promise<CharacterDexEntry[]> {
@@ -1143,6 +1197,7 @@ export async function levelUpCharacter(profile: PlayerProfile, animal: Character
     return { profile, leveled: false, cost: 0 };
   }
   const currentLevel = profile.characterLevels[animal] || 1;
+  if (currentLevel >= MAX_CHARACTER_LEVEL) return { profile, leveled: false, cost: 0 };
   const cost = currentLevel * 80;
   if (profile.stars < cost) return { profile, leveled: false, cost };
   const nextProfile = {

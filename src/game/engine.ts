@@ -2,7 +2,7 @@ export const ROWS = 7;
 export const COLS = 7;
 export const ANIMALS = ["puppy", "cat", "rabbit", "bear", "panda", "chick"] as const;
 export type Animal = (typeof ANIMALS)[number];
-export type Special = "none" | "smile" | "rainbow" | "bomb" | "coin" | "time";
+export type Special = "none" | "smile" | "rainbow" | "claw" | "coin" | "time";
 export type RandomSource = () => number;
 
 export interface Cell {
@@ -11,21 +11,33 @@ export interface Cell {
   special: Special;
 }
 
-let nextId = 1;
-export const newId = () => nextId++;
-
-export const rand = <T>(arr: readonly T[], random: RandomSource = Math.random): T =>
-  arr[Math.floor(random() * arr.length)];
-
-export function makeCell(animal?: Animal, special: Special = "none", random = Math.random): Cell {
-  return { id: newId(), animal: animal ?? rand(ANIMALS, random), special };
+/** 판정에서 빼야 하는 칸(터지는 중 등)은 null로 둔 보드. */
+export type Grid = (Cell | null)[][];
+export type Pos = [number, number];
+interface Move {
+  from: Pos;
+  to: Pos;
+  size: number;
 }
 
-export function createBoard(random: RandomSource = Math.random): Cell[][] {
+let nextId = 1;
+const newId = () => nextId++;
+
+const rand = <T>(arr: readonly T[], random: RandomSource = Math.random): T =>
+  arr[Math.floor(random() * arr.length)];
+
+export function makeCell(random: RandomSource, animals: readonly Animal[] = ANIMALS): Cell {
+  return { id: newId(), animal: rand(animals, random), special: "none" };
+}
+
+export function createBoard(
+  random: RandomSource = Math.random,
+  animals: readonly Animal[] = ANIMALS,
+): Cell[][] {
   let board: Cell[][];
   do {
     board = Array.from({ length: ROWS }, () =>
-      Array.from({ length: COLS }, () => makeCell(undefined, "none", random)),
+      Array.from({ length: COLS }, () => makeCell(random, animals)),
     );
     // strip starting matches
     for (let r = 0; r < ROWS; r++) {
@@ -38,7 +50,7 @@ export function createBoard(random: RandomSource = Math.random): Cell[][] {
             board[r][c].animal === board[r - 1][c].animal &&
             board[r][c].animal === board[r - 2][c].animal)
         ) {
-          board[r][c] = makeCell(undefined, "none", random);
+          board[r][c] = makeCell(random, animals);
         }
       }
     }
@@ -46,13 +58,15 @@ export function createBoard(random: RandomSource = Math.random): Cell[][] {
   return board;
 }
 
-export function findMatches(board: Cell[][]): boolean[][] {
-  const m = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+export function findMatches(board: Grid): boolean[][] {
+  const m = Array.from({ length: ROWS }, () => Array<boolean>(COLS).fill(false));
+  const same = (a: Cell | null, b: Cell | null) =>
+    a !== null && b !== null && a.animal === b.animal;
   // horizontal
   for (let r = 0; r < ROWS; r++) {
     let run = 1;
     for (let c = 1; c <= COLS; c++) {
-      if (c < COLS && board[r][c].animal === board[r][c - 1].animal) {
+      if (c < COLS && same(board[r][c], board[r][c - 1])) {
         run++;
       } else {
         if (run >= 3) for (let k = 0; k < run; k++) m[r][c - 1 - k] = true;
@@ -64,7 +78,7 @@ export function findMatches(board: Cell[][]): boolean[][] {
   for (let c = 0; c < COLS; c++) {
     let run = 1;
     for (let r = 1; r <= ROWS; r++) {
-      if (r < ROWS && board[r][c].animal === board[r - 1][c].animal) {
+      if (r < ROWS && same(board[r][c], board[r - 1][c])) {
         run++;
       } else {
         if (run >= 3) for (let k = 0; k < run; k++) m[r - 1 - k][c] = true;
@@ -75,71 +89,67 @@ export function findMatches(board: Cell[][]): boolean[][] {
   return m;
 }
 
-export function hasAnyMatch(board: Cell[][]): boolean {
-  const m = findMatches(board);
-  return m.some((row) => row.some(Boolean));
+/** (r, c)를 지나는 가로·세로 줄 길이. 3칸 미만은 0으로 친다. */
+function runSize(board: Grid, r: number, c: number): number {
+  const animal = board[r][c]?.animal;
+  if (!animal) return 0;
+  const reach = (dr: number, dc: number) => {
+    let n = 0;
+    for (let y = r + dr, x = c + dc; board[y]?.[x]?.animal === animal; y += dr, x += dc) n++;
+    return n;
+  };
+  const across = 1 + reach(0, -1) + reach(0, 1);
+  const down = 1 + reach(-1, 0) + reach(1, 0);
+  return (across >= 3 ? across : 0) + (down >= 3 ? down : 0);
 }
 
-export function swap(board: Cell[][], a: [number, number], b: [number, number]) {
-  const t = board[a[0]][a[1]];
-  board[a[0]][a[1]] = board[b[0]][b[1]];
-  board[b[0]][b[1]] = t;
-}
-
-export function adjacent(a: [number, number], b: [number, number]) {
-  const d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
-  return d === 1;
-}
-
-export function findHint(board: Cell[][]): [number, number] | null {
-  for (let r = 0; r < ROWS; r++) {
+/** 매치가 되는 교환 중 가장 많이 터지는 수. 없으면 null. */
+export function findBestMove(board: Grid): Move | null {
+  let best: Move | null = null;
+  for (let r = ROWS - 1; r >= 0; r--) {
     for (let c = 0; c < COLS; c++) {
-      for (const [dr, dc] of [
-        [0, 1],
-        [1, 0],
+      for (const [nr, nc] of [
+        [r, c + 1],
+        [r + 1, c],
       ]) {
-        const nr = r + dr,
-          nc = c + dc;
-        if (nr >= ROWS || nc >= COLS) continue;
-        const cp = board.map((row) => row.slice());
-        swap(cp, [r, c], [nr, nc]);
-        if (hasAnyMatch(cp)) return [r, c];
+        const a = board[r][c];
+        const b = board[nr]?.[nc];
+        if (!a || !b || a.animal === b.animal) continue;
+        board[r][c] = b;
+        board[nr][nc] = a;
+        const here = runSize(board, r, c);
+        const there = runSize(board, nr, nc);
+        board[r][c] = a;
+        board[nr][nc] = b;
+        const size = here + there;
+        if (!size || (best && best.size >= size)) continue;
+        // 줄을 완성하는 쪽 블록을 미는 방향으로 안내한다
+        best =
+          there >= here
+            ? { from: [r, c], to: [nr, nc], size }
+            : { from: [nr, nc], to: [r, c], size };
       }
     }
   }
-  return null;
+  return best;
 }
 
-export function hasAnyMove(board: Cell[][]): boolean {
-  return findHint(board) !== null;
+function hasAnyMove(board: Grid): boolean {
+  return findBestMove(board) !== null;
 }
 
-/** Apply gravity + refill. Returns the new board. */
-export function collapseAndRefill(
-  board: Cell[][],
-  cleared: boolean[][],
-  random: RandomSource = Math.random,
-): Cell[][] {
-  const nb = board.map((row) => row.slice());
-  for (let c = 0; c < COLS; c++) {
-    const col: Cell[] = [];
-    for (let r = ROWS - 1; r >= 0; r--) {
-      if (!cleared[r][c]) col.push(nb[r][c]);
-    }
-    while (col.length < ROWS) col.push(makeCell(undefined, "none", random));
-    for (let r = ROWS - 1, i = 0; r >= 0; r--, i++) {
-      nb[r][c] = col[i];
-    }
-  }
-  return nb;
-}
+/** 지금 보드에 있는 동물. */
+const present = (board: Grid) =>
+  ANIMALS.filter((animal) => board.some((row) => row.some((cell) => cell?.animal === animal)));
 
 /** Expand cleared cells based on special blocks they touch. */
 export function expandSpecials(
-  board: Cell[][],
+  board: Grid,
   baseCleared: boolean[][],
   fever: boolean,
   random: RandomSource = Math.random,
+  rainbowTargets?: ReadonlyMap<number, Animal>,
+  wideClaw = false,
 ): { cleared: boolean[][]; specialsTriggered: number; coinHits: number; timeHits: number } {
   const cleared = baseCleared.map((row) => row.slice());
   let specialsTriggered = 0;
@@ -154,10 +164,10 @@ export function expandSpecials(
       for (let c = 0; c < COLS; c++) {
         if (!cleared[r][c]) continue;
         const cell = board[r][c];
-        if (processed.has(cell.id)) continue;
+        if (!cell || processed.has(cell.id)) continue;
         processed.add(cell.id);
-        if (cell.special === "smile") {
-          specialsTriggered++;
+        if (cell.special === "smile" || (wideClaw && cell.special === "claw")) {
+          if (cell.special === "smile") specialsTriggered++;
           for (let dr = -1; dr <= 1; dr++)
             for (let dc = -1; dc <= 1; dc++) {
               const nr = r + dr,
@@ -167,17 +177,18 @@ export function expandSpecials(
                 changed = true;
               }
             }
-        } else if (cell.special === "rainbow") {
+        }
+        if (cell.special === "rainbow") {
           specialsTriggered++;
-          const target = rand(ANIMALS, random);
+          const target = rainbowTargets?.get(cell.id) ?? rand(present(board), random);
           for (let nr = 0; nr < ROWS; nr++)
             for (let nc = 0; nc < COLS; nc++) {
-              if (!cleared[nr][nc] && board[nr][nc].animal === target) {
+              if (!cleared[nr][nc] && board[nr][nc]?.animal === target) {
                 cleared[nr][nc] = true;
                 changed = true;
               }
             }
-        } else if (cell.special === "bomb") {
+        } else if (cell.special === "claw") {
           specialsTriggered++;
           for (let nr = 0; nr < ROWS; nr++)
             if (!cleared[nr][c]) {
@@ -218,16 +229,26 @@ export function expandSpecials(
   return { cleared, specialsTriggered, coinHits, timeHits };
 }
 
-/** Decide if a match group should produce a special block. */
-export function specialFromMatch(size: number): Special {
-  if (size >= 5) return "rainbow";
-  if (size === 4) return "smile";
-  return "none";
+/** 이은 모양이 무엇을 만드는지 정한다. 한 줄 5개는 캡슐, 꺾인 5개는 집게, 4개는 웃는 인형. */
+export function specialFromMatch(cells: readonly Pos[]): Special {
+  if (cells.length < 4) return "none";
+  if (cells.length === 4) return "smile";
+  const longest = (line: 0 | 1) =>
+    Math.max(
+      ...cells.map((from) => {
+        let n = 1;
+        const step = (k: number) =>
+          cells.some((to) => to[line] === from[line] && to[1 - line] === from[1 - line] + k);
+        while (step(n)) n++;
+        return n;
+      }),
+    );
+  return longest(0) >= 5 || longest(1) >= 5 ? "rainbow" : "claw";
 }
 
 /** Find connected match groups in cleared map. */
 export function matchGroups(
-  board: Cell[][],
+  board: Grid,
   cleared: boolean[][],
 ): { cells: [number, number][]; animal: Animal }[] {
   const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -235,14 +256,15 @@ export function matchGroups(
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!cleared[r][c] || visited[r][c]) continue;
-      const animal = board[r][c].animal;
+      const animal = board[r][c]?.animal;
+      if (!animal) continue;
       const stack: [number, number][] = [[r, c]];
       const cells: [number, number][] = [];
       while (stack.length) {
         const [cr, cc] = stack.pop()!;
         if (cr < 0 || cr >= ROWS || cc < 0 || cc >= COLS) continue;
         if (visited[cr][cc] || !cleared[cr][cc]) continue;
-        if (board[cr][cc].animal !== animal) continue;
+        if (board[cr][cc]?.animal !== animal) continue;
         visited[cr][cc] = true;
         cells.push([cr, cc]);
         stack.push([cr + 1, cc], [cr - 1, cc], [cr, cc + 1], [cr, cc - 1]);

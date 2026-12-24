@@ -1,4 +1,21 @@
-# Cloudflare Pages and Firebase Setup
+# Deploy
+
+## GitHub Pages (default)
+
+The public site is <https://seung-won-yu.github.io/pangpang-anipang/>. Every push to `main` runs
+`.github/workflows/pages.yml`, which lints, type-checks, builds and deploys `dist`. To redeploy without a
+new commit, run the workflow from the Actions tab.
+
+The workflow builds with `VITE_FIREBASE_ENABLED=false`, so no server or secret is needed. Progress and
+rankings are saved in the player's browser (`localStorage`). They do not move between devices or between
+site addresses, and clearing the browser data erases them.
+
+Asset paths are relative (`base: "./"` in `vite.config.ts`), so the same build works under a sub-path or at
+the root of a domain.
+
+To undo a deploy, revert the commit on `main`, or re-run the last good workflow run.
+
+Everything below is only needed for the optional online mode.
 
 ## Cloudflare Pages deploy
 
@@ -19,6 +36,23 @@ NODE_VERSION=20.20.2
 ```
 
 Cloudflare Pages copies files from `public/` into `dist/` during the Vite build. The committed `public/_headers` file adds basic browser security headers and long-term caching for hashed Vite assets.
+
+### Manual deploy
+
+`pangpang-anipang.pages.dev` is uploaded from a local build with Wrangler. Pushing to GitHub does not
+update it.
+
+```bash
+npm run deploy:cloudflare:firebase
+```
+
+That site runs in online mode, so the local build needs every `VITE_FIREBASE_*` value below, in
+`.env.local` or exported in the shell. Values saved in the Cloudflare dashboard are not used for a local
+build. Without them the build still succeeds, but the site falls back to local-only mode and players lose
+access to their online profile and ranking. `npm run deploy:cloudflare` does not turn online mode on by
+itself.
+
+To undo a deploy, open Cloudflare Pages > the project > Deployments and roll back to the previous one.
 
 ## Cloudflare environment variables
 

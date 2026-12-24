@@ -1,4 +1,5 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { sendWrite } from "./onlineWrite";
 
 const LOCAL_KEY = "ani-pang-leaderboard";
 const VERSION = "0.1.0";
@@ -22,7 +23,7 @@ export interface LeaderboardEntry {
   playedAtWeek: string;
 }
 
-export interface ScorePayload {
+interface ScorePayload {
   runId: string;
   playerUid?: string;
   nickname: string;
@@ -31,7 +32,7 @@ export interface ScorePayload {
   feverCount: number;
 }
 
-export interface SavedScoreResult extends LeaderboardEntry {
+interface SavedScoreResult extends LeaderboardEntry {
   savedOnline: boolean;
 }
 
@@ -237,9 +238,9 @@ export async function saveScore(payload: ScorePayload): Promise<SavedScoreResult
       const { db, doc, setDoc } = api;
       const onlineEntry = { ...entry, playerUid: user.uid };
       const { id: _id, ...scoreData } = onlineEntry;
-      await setDoc(doc(db, "scores", payload.runId), scoreData);
+      const savedOnline = await sendWrite(setDoc(doc(db, "scores", payload.runId), scoreData));
       writeLocalScore(onlineEntry);
-      return { ...onlineEntry, savedOnline: true };
+      return { ...onlineEntry, savedOnline };
     }
   } catch {
     firebaseUnavailable = true;

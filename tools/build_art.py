@@ -1,0 +1,155 @@
+"""render_toys.py와 render_icons.py가 그린 큰 그림을 게임에서 쓰는 크기의 WebP와 아이콘으로 줄인다.
+
+  python3 tools/build_art.py <렌더링 폴더>
+
+폴더 안에는 toy/<동물>-<idle|joy|sad>.png, claw/claw-<동물|empty>.png, parts/*.png,
+frame-off.png, pile-tall.png, pile-wide.png 이 있어야 한다.
+
+  python3 tools/build_art.py icons <render_icons.py가 그린 폴더>
+
+이 폴더에는 logo.png와 아이콘 그림이 있어야 한다.
+"""
+
+import random
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS, PUBLIC = ROOT / "src" / "assets", ROOT / "public"
+ANIMALS = ("puppy", "cat", "rabbit", "bear", "panda", "chick")
+BUTTONS = ("red", "yellow", "blue", "green", "ivory")
+
+
+def save(image, name, quality=84):
+    path = ASSETS / f"{name}.webp"
+    path.parent.mkdir(exist_ok=True)
+    image.save(path, quality=quality, method=6)
+    print(f"{name}  {image.width}x{image.height}  {path.stat().st_size / 1024:.1f}KB")
+
+
+def fit(art, side, fill=0.97):
+    """정사각형 칸에 꽉 차게 넣는다"""
+    k = side * fill / max(art.size)
+    small = art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+    out = Image.new("RGBA", (side, side))
+    out.alpha_composite(small, ((side - small.width) // 2, (side - small.height) // 2))
+    return out
+
+
+def seated(art, side):
+    """진열판 홈에 앉은 인형. 바닥에 닿은 그림자까지 그림에 넣어 화면에서 따로 그리지 않는다"""
+    out = Image.new("RGBA", (side, side))
+    figure = fit(art, side, 0.93)
+    dark = Image.new("RGBA", (side, side), (4, 20, 30, 0))
+    dark.putalpha(figure.getchannel("A").point(lambda a: a * 0.6))
+    shade = Image.new("RGBA", (side, side), (4, 20, 30, 0))
+    shade.paste(dark, (0, round(side * 0.035)))
+    out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(side * 0.022)))
+    lifted = Image.new("RGBA", (side, side))
+    lifted.paste(figure, (0, -round(side * 0.012)))
+    out.alpha_composite(lifted)
+    return out
+
+
+def toy(source, name):
+    """표정만 다르고 몸은 같으므로 한 동물의 그림은 모두 같은 자리에서 자른다"""
+    box = None
+    for pose in ("idle", "joy", "sad"):
+        art = Image.open(source / "toy" / f"{name}-{pose}.png").convert("RGBA")
+        box = box or [v / art.width for v in art.getchannel("A").point(lambda a: 255 * (a > 8)).getbbox()]
+        art = art.crop([round(v * art.width) for v in box])
+        if pose == "idle":
+            for side in (160, 288):
+                save(seated(art, side), f"tiles/{name}-{side}", 88)
+        height = 600
+        art = art.resize((round(art.width * height / art.height), height), Image.LANCZOS)
+        save(art, f"{'body' if pose == 'idle' else pose}/{name}")
+    art = Image.open(source / "claw" / f"claw-{name}.png").convert("RGBA")
+    save(art.resize((520, 650), Image.LANCZOS), f"claw/{name}")
+    art = Image.open(source / "parts" / f"capsule-{name}.png").convert("RGBA")
+    save(fit(art.crop(art.getbbox()), 400, 1), f"capsule/{name}")
+
+
+def panel(source):
+    for name in BUTTONS:
+        art = Image.open(source / "parts" / f"button-{name}.png").convert("RGBA")
+        save(art.resize((192, 192), Image.LANCZOS), f"button/{name}", 88)
+    art = Image.open(source / "claw" / "claw-empty.png").convert("RGBA")
+    save(art.resize((390, 488), Image.LANCZOS), "claw/empty")
+    # 막은 위아래로 똑같으므로 한 줄만 있으면 된다
+    curtain = Image.open(source / "parts" / "curtain.png").convert("RGB")
+    save(curtain.resize((curtain.width, 1), Image.BOX).resize((curtain.width, 8)), "machine/curtain", 90)
+
+
+def resized(source, file, size, name, quality):
+    art = Image.open(source / file).convert("RGBA" if file == "frame-off.png" else "RGB")
+    save(art.resize(size, Image.LANCZOS), f"machine/{name}", quality)
+
+
+def grain():
+    """아스팔트와 분필에 쓰는 거친 알갱이. 네 변이 이어진다"""
+    random.seed(7)
+    side = 256
+    noise = Image.frombytes("L", (side, side), bytes(random.randrange(256) for _ in range(side * side)))
+    wide = Image.new("L", (side * 3, side * 3))
+    for x in range(3):
+        for y in range(3):
+            wide.paste(noise, (x * side, y * side))
+    soft = wide.filter(ImageFilter.GaussianBlur(0.9)).crop((side, side, side * 2, side * 2))
+    alpha = soft.point(lambda v: max(0, min(255, round((v - 104) * 7))))
+    out = Image.new("RGBA", (side, side), (255, 255, 255, 0))
+    out.putalpha(alpha.point(lambda v: v // 86 * 127))
+    path = ASSETS / "machine" / "grain.webp"
+    out.save(path, lossless=True, quality=100, method=6)
+    print(f"machine/grain  {path.stat().st_size / 1024:.1f}KB")
+
+
+def icons(source):
+    """브라우저 탭과 홈 화면 아이콘. 홈 화면 것은 기기가 모서리를 깎으므로 바탕을 끝까지 채운다"""
+    face = Image.open(source / "toy" / "puppy-joy.png").convert("RGBA")
+    face = face.crop(face.getbbox())
+    fit(face, 64, 1).save(PUBLIC / "favicon.png", optimize=True)
+    side = 512
+    curtain = Image.open(source / "parts" / "curtain.png").convert("RGBA")
+    full = curtain.crop((0, 0, curtain.width // 2, 8)).resize((side, side), Image.LANCZOS)
+    # 동그랗게 깎는 기기에서도 귀와 발이 남게 가운데 72%에 넣는다
+    full.alpha_composite(fit(face, side, 0.72))
+    for name, px in (("icon-512", 512), ("icon-192", 192), ("apple-touch-icon", 180)):
+        full.convert("RGB").resize((px, px), Image.LANCZOS).save(PUBLIC / f"{name}.png", optimize=True)
+
+
+def signs(source):
+    """로고와 메뉴·자원·아이템 그림"""
+    logo = Image.open(source / "logo.png").convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    for width in (640, 960):
+        size = (width, round(width * logo.height / logo.width))
+        save(logo.resize(size, Image.LANCZOS), f"logo-{width}", 82)
+    for path in sorted(source.glob("*.png")):
+        if path.stem != "logo":
+            art = Image.open(path).convert("RGBA")
+            save(fit(art.crop(art.getbbox()), 160, 1), f"icon/{path.stem}", 78)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "icons":
+        signs(Path(sys.argv[2]))
+        sys.exit()
+    renders = Path(sys.argv[1])
+    with ProcessPoolExecutor(max_workers=6) as pool:
+        jobs = [pool.submit(toy, renders, name) for name in ANIMALS]
+        jobs += [pool.submit(panel, renders), pool.submit(grain), pool.submit(icons, renders)]
+        for job in (
+            ("frame-off.png", (1140, 1140), "frame-1140", 80),
+            ("frame-off.png", (1600, 1600), "frame-1600", 80),
+            ("pile-tall.png", (1170, 1500), "pile-tall", 76),
+            ("pile-tall.png", (780, 1000), "pile-tall-780", 78),
+            ("pile-wide.png", (2200, 1375), "pile-wide", 74),
+            ("pile-wide.png", (1440, 900), "pile-wide-1440", 76),
+        ):
+            jobs.append(pool.submit(resized, renders, *job))
+        for job in jobs:
+            job.result()

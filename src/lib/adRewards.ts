@@ -1,9 +1,9 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 import { MAX_HEARTS, persistPlayerProfile, type PlayerProfile } from "./player";
 
-export type AdRewardType = "heart" | "timePlus" | "coins" | "booster";
+type AdRewardType = "heart" | "timePlus" | "coins" | "booster";
 
-export interface AdRewardResult {
+interface AdRewardResult {
   granted: boolean;
   alreadyGranted: boolean;
   profile: PlayerProfile;

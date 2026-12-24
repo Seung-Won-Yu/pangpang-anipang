@@ -1,0 +1,442 @@
+/* 화면 위에 뜨는 창: 랭킹·계정·게임 방법. */
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  align-content: start;
+  gap: 12px;
+  width: min(100%, 520px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter) max(20px, env(safe-area-inset-bottom));
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  background: var(--paper);
+  box-shadow: inset 0 6px 0 var(--red);
+  color: var(--ink);
+  outline: 0;
+}
+.sheet[open] {
+  display: grid;
+  animation: rise 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sheet::backdrop {
+  background: rgb(5 22 31 / 0.66);
+  animation: fade 0.2s;
+}
+.sheet[data-leaving]::backdrop {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* 머리 부분은 스크롤해도 남아 있고, 휴대폰에서는 잡고 끌어내릴 수 있다 */
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 20px 8px 4px var(--gutter);
+  background: var(--paper);
+  touch-action: none;
+}
+.sheet-head::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line);
+  translate: -50%;
+}
+.sheet-head h2 {
+  padding-top: var(--jua);
+  font-size: var(--t-28);
+  line-height: 1.1;
+}
+.sheet-head > span {
+  padding-top: 13px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+}
+.sheet-close,
+.sheet-skip {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 99px;
+  color: var(--ink-soft);
+  transition: transform 0.14s var(--out);
+}
+.sheet-close {
+  margin-right: -7px;
+}
+.sheet-skip {
+  padding: var(--jua) 8px 0;
+  font-size: var(--t-14);
+}
+.sheet-close:active,
+.sheet-skip:active {
+  transform: scale(0.92);
+}
+.sheet button {
+  transition:
+    transform 0.14s var(--out),
+    background-color 0.14s;
+}
+.sheet button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ---- 랭킹 ---- */
+
+.ranking-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border-radius: var(--r-s);
+  background: var(--cream);
+}
+.ranking-tab {
+  min-height: 44px;
+  padding-top: var(--jua);
+  border-radius: 6px;
+  color: var(--ink-soft);
+}
+.ranking-tab.active {
+  background: var(--paper);
+  color: var(--ink);
+}
+.leaderboard-box {
+  min-height: 240px;
+}
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.leaderboard-row + .leaderboard-row {
+  border-top: 1px solid var(--line);
+}
+.leaderboard-row:nth-child(-n + 3) .rank {
+  color: var(--gold);
+}
+.leaderboard-row .rank,
+.leaderboard-row strong {
+  font-size: var(--t-20);
+}
+.leaderboard-row .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leaderboard-row .combo {
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+}
+.leaderboard-empty {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  color: var(--ink-soft);
+}
+
+/* ---- 계정 ---- */
+
+.account-summary,
+.account-notification-head,
+.account-restore-panel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-restore-input {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.account-link-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.account-modal button:not(.sheet-close) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: var(--jua) 12px 0;
+  border-radius: var(--r-s);
+  background: var(--cream);
+  font-size: var(--t-14);
+}
+.account-modal button:disabled {
+  color: #5d7072;
+}
+.account-modal button.account-link-button {
+  flex-direction: column;
+  gap: 0;
+  padding-block: 10px 7px;
+}
+.account-link-button strong {
+  color: var(--red-ink);
+}
+.account-link-button.linked strong {
+  color: var(--green);
+}
+.account-modal button.pref {
+  gap: 8px;
+  padding: var(--jua) 0 0;
+  background: none;
+  font-size: var(--t-16);
+}
+.account-prefs .prefs {
+  justify-content: space-between;
+}
+.account-prefs,
+.account-notification-panel,
+.account-restore-panel {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.account-notification-panel {
+  display: grid;
+  gap: 8px;
+}
+.account-topic-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.account-topic-row button.active {
+  background: var(--ink);
+  color: var(--paper);
+}
+.account-note {
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+}
+.account-modal button.account-danger-button {
+  background: none;
+  color: var(--red-ink);
+}
+.account-modal button.account-danger-button.armed {
+  background: var(--red-ink);
+  color: #fff;
+}
+
+.account-modal input {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--r-s);
+  background: #fff;
+}
+.account-modal input:focus {
+  border-color: var(--ink);
+  outline: 0;
+}
+.account-modal input::placeholder {
+  color: #5d7072;
+}
+.account-message:not(:empty) {
+  padding: 10px 16px;
+  border-radius: var(--r-s);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--t-14);
+}
+
+/* ---- 게임 방법 ---- */
+
+.onboarding-visual {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  border-radius: var(--r-m);
+  background: var(--night);
+}
+.onboarding-board {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 2px;
+}
+.onboarding-board .moving {
+  z-index: 1;
+  animation: teach-up 1.8s var(--out) infinite;
+}
+.onboarding-board .moving:nth-child(5) {
+  animation-name: teach-down;
+}
+@keyframes teach-up {
+  0%,
+  25% {
+    transform: none;
+  }
+  45%,
+  90% {
+    transform: translateY(calc(-100% - 2px));
+  }
+}
+@keyframes teach-down {
+  0%,
+  25% {
+    transform: none;
+  }
+  45%,
+  90% {
+    transform: translateY(calc(100% + 2px));
+  }
+}
+.combo-demo {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 220px;
+}
+.combo-demo strong {
+  color: #fff;
+  font-size: var(--t-44);
+  line-height: 1;
+}
+.combo-demo-meter {
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--night-deep);
+}
+.combo-demo-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bulb);
+  transform-origin: 0 50%;
+  animation: fill 1.8s steps(4, jump-none) infinite;
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0.25);
+  }
+}
+.combo-demo b {
+  color: var(--bulb);
+  font-size: var(--t-20);
+}
+.special-demo {
+  display: flex;
+  gap: 16px;
+}
+.special-demo > div {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.special-demo .shape {
+  width: 60px;
+  height: 36px;
+  fill: var(--bulb);
+}
+.special-demo .tile-body {
+  width: 72px;
+  height: 72px;
+}
+.special-demo strong {
+  color: var(--paper);
+  font-size: var(--t-14);
+}
+.onboarding-copy {
+  display: grid;
+  gap: 4px;
+  min-height: 176px;
+  align-content: start;
+}
+.onboarding-copy h2 {
+  font-size: var(--t-20);
+}
+.onboarding-tips {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+}
+.onboarding-dots {
+  display: flex;
+  justify-content: center;
+}
+.onboarding-dots button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+}
+.onboarding-dots button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--line);
+  transition: width 0.2s var(--out);
+}
+.onboarding-dots .active::before {
+  width: 22px;
+  background: var(--red);
+}
+.onboarding-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    inset: 0;
+    width: 480px;
+    height: fit-content;
+    margin: auto;
+    padding: 0 24px 24px;
+    border-radius: var(--r-l);
+  }
+  .sheet[open] {
+    animation: open 0.22s var(--out);
+  }
+  .sheet-head {
+    margin-inline: -24px;
+    padding: 20px 16px 4px 24px;
+    touch-action: auto;
+  }
+  .sheet-head::before {
+    display: none;
+  }
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

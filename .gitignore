@@ -19,6 +19,15 @@ design/
 .env.*
 !.env.example
 
+# Claude Code worktrees
+.claude/worktrees/
+
 # OS/editor noise
 .DS_Store
 *.log
+
+# Python
+__pycache__/
+
+# TypeScript 빌드 정보
+*.tsbuildinfo

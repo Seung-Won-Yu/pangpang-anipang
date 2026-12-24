@@ -1,0 +1,46 @@
+.drapes {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+  animation: drapes-gone 0s 0.62s forwards;
+}
+.drapes i {
+  position: absolute;
+  inset-block: 0;
+  width: 50.5%;
+  background:
+    linear-gradient(180deg, transparent 40%, rgb(60 4 2 / 0.55)),
+    repeating-linear-gradient(90deg, #a51a12 0 6px, #d92b20 22px 30px, #a51a12 46px 52px);
+}
+.drapes i:first-child {
+  left: 0;
+  border-right: 10px solid var(--bulb);
+  animation: drape-left 0.6s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+.drapes i:last-child {
+  right: 0;
+  border-left: 10px solid var(--bulb);
+  animation: drape-right 0.6s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+@keyframes drape-left {
+  to {
+    transform: translateX(-102%);
+  }
+}
+@keyframes drape-right {
+  to {
+    transform: translateX(102%);
+  }
+}
+@keyframes drapes-gone {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drapes {
+    display: none;
+  }
+}
