@@ -33,6 +33,8 @@ function uiFont(): Plugin {
 }
 
 export default defineConfig({
+  // GitHub Pages처럼 하위 주소에 올려도, 도메인 맨 위에 올려도 열리게 한다
+  base: "./",
   plugins: [react(), tailwindcss(), tsconfigPaths(), uiFont()],
   build: {
     rollupOptions: {

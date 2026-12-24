@@ -3,12 +3,12 @@
   "short_name": "말랑",
   "description": "말랑한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐",
   "lang": "ko",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#123a4d",
   "theme_color": "#174a5d",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

@@ -2,6 +2,8 @@
 
 말랑한 동물 인형을 60초 동안 맞춰 뽑는 React 기반 매치 퍼즐 프로토타입입니다. 60초 러시, 스테이지, 대전 모드와 로비·캐릭터·미션·랭킹 흐름을 구현했으며, Firebase가 없어도 로컬 모드로 플레이할 수 있습니다.
 
+플레이: <https://seung-won-yu.github.io/pangpang-anipang/>
+
 **React 19** · **TypeScript** · **Vite** · **Tailwind CSS** · **Firebase**
 
 ![말랑 로비](docs/images/pangpang-anipang-home.png)
@@ -97,7 +99,8 @@ tools/build_art.py   그린 원본을 게임 크기의 WebP로 줄이기(Pillow 
 functions/src/       Firebase Callable Functions
 docs/images/         README 화면 이미지
 firestore.rules      Firestore 접근 규칙
-DEPLOY.md            Cloudflare Pages·Firebase 배포 절차
+.github/workflows/   main에 올라온 코드를 GitHub Pages로 배포
+DEPLOY.md            GitHub Pages와 선택적 온라인 모드 배포 절차
 ```
 
 ### 게임 진행과 화면의 분리
@@ -118,7 +121,7 @@ DEPLOY.md            Cloudflare Pages·Firebase 배포 절차
 
 ## 배포
 
-정적 프론트엔드는 Cloudflare Pages, 선택적 백엔드는 Firebase로 분리할 수 있습니다. 실제 명령과 환경별 주의사항은 [DEPLOY.md](DEPLOY.md)를 참고하세요. GitHub에 push해도 자동으로 배포되지 않고, 배포 명령을 직접 실행해야 공개 주소가 바뀝니다.
+`main`에 코드가 올라오면 GitHub Actions가 빌드해 GitHub Pages로 배포합니다. 이 주소에서는 서버 없이 돌아가며, 진행 기록과 랭킹은 플레이한 기기의 브라우저에만 저장됩니다. 온라인 계정과 랭킹을 켜는 방법은 [DEPLOY.md](DEPLOY.md)에 있습니다.
 
 ## 상태
 
