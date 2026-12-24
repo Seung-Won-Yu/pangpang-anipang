@@ -1,4 +1,4 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
 import type { PlayerProfile } from "./player";
 
 const LOCAL_NOTIFICATION_PREFIX = "ani-pang-notifications";
@@ -49,7 +49,7 @@ function normalizeTopics(topics: NotificationTopic[]) {
 export async function getNotificationPreferences(
   profile: PlayerProfile,
 ): Promise<NotificationPreferences> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callNotificationFunction<Record<string, never>, NotificationPreferences>(
       "getNotificationPreferences",
       {},
@@ -78,7 +78,7 @@ export async function updateNotificationPreferences(
     pushEnabled: preferences.pushEnabled,
     topics: normalizeTopics(preferences.topics),
   };
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callNotificationFunction<NotificationPreferences, NotificationPreferences>(
       "updateNotificationTopics",
       nextPreferences,

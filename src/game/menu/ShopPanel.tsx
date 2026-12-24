@@ -1,6 +1,8 @@
+import { useState } from "react";
 import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
-import type { ShopItem } from "@/lib/liveOps";
+import type { ShopItem } from "@/lib/liveOps/shop";
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import { MAX_HEARTS, type PlayerProfile } from "@/lib/player";
 import { shopItemKind } from "../items";
 import { Item, Stars, Layout, Group } from "./parts";
@@ -18,6 +20,7 @@ export function ShopPanel({
   player,
   stars,
   hearts,
+  heartWait,
   onPurchaseItem,
   onClaimAdReward,
 }: {
@@ -25,11 +28,14 @@ export function ShopPanel({
   player: PlayerProfile | null;
   stars: number;
   hearts: number;
+  heartWait: string | null;
   onPurchaseItem: (item: ShopItem) => void;
   onClaimAdReward: () => void;
 }) {
   const full = hearts >= MAX_HEARTS;
-  const paid = items.filter((item) => item.currency === "iap");
+  // 하트가 모자라 들어왔으면 하트를 맨 위에 둔다. 사는 동안 자리가 바뀌지 않게 들어올 때 한 번만 정한다
+  const [heartsFirst] = useState(!full);
+  const paid = isFirebaseConfigured ? items.filter((item) => item.currency === "iap") : [];
   const inGame = items.filter((item) => item.currency !== "iap");
   const heartItems = inGame.filter((item) => item.category === "hearts");
   const helpItems = inGame.filter((item) => item.category !== "hearts");
@@ -73,39 +79,14 @@ export function ShopPanel({
     );
   };
 
-  return (
-    <Layout
-      stage={
-        <div className="shop-window">
-          <img
-            src={pileWide1440}
-            srcSet={`${pileWide1440} 1440w, ${pileWide} 2200w`}
-            sizes="(min-width: 640px) 70vw, 100vw"
-            alt=""
-            draggable={false}
-          />
-          <strong className="pose-title">어서 와요</strong>
-        </div>
-      }
+  const heartGroup = (
+    <Group
+      title="하트"
+      note={heartWait ? `${hearts}개, ${heartWait} 뒤 하나 더` : "월드와 대전에 하나씩 써요"}
     >
-      <Group title="가진 도움 아이템" note={`종류마다 한 판에 ${OWNED_PER_RUN}개까지`}>
-        <ul className="shop-owned">
-          {OWNED_ITEMS.map(([key, label]) => (
-            <li key={key} className={player?.inventory[key] ? "" : "none"}>
-              <Item kind={key} count={player?.inventory[key] ?? 0} />
-              <span>{label}</span>
-            </li>
-          ))}
-        </ul>
-      </Group>
-
-      <Group title="도움 아이템">
-        <ul className="rows">{helpItems.map(row)}</ul>
-      </Group>
-
-      <Group title="하트" note={`${hearts} / ${MAX_HEARTS}`}>
-        <ul className="rows">
-          {heartItems.map(row)}
+      <ul className="rows">
+        {heartItems.map(row)}
+        {isFirebaseConfigured && (
           <li className="row ad-reward-row">
             <Item kind="heart" />
             <div className="row-text">
@@ -121,8 +102,44 @@ export function ShopPanel({
               {full ? "가득" : "보기"}
             </button>
           </li>
+        )}
+      </ul>
+    </Group>
+  );
+
+  return (
+    <Layout
+      stage={
+        <div className="shop-window">
+          <img
+            src={pileWide1440}
+            srcSet={`${pileWide1440} 1440w, ${pileWide} 2200w`}
+            sizes="(min-width: 640px) 70vw, 100vw"
+            alt=""
+            draggable={false}
+          />
+          <strong className="pose-title">어서 와요</strong>
+        </div>
+      }
+    >
+      {heartsFirst && heartGroup}
+
+      <Group title="가진 도움 아이템" note={`종류마다 한 판에 ${OWNED_PER_RUN}개까지`}>
+        <ul className="shop-owned">
+          {OWNED_ITEMS.map(([key, label]) => (
+            <li key={key} className={player?.inventory[key] ? "" : "none"}>
+              <Item kind={key} count={player?.inventory[key] ?? 0} />
+              <span>{label}</span>
+            </li>
+          ))}
         </ul>
       </Group>
+
+      <Group title="도움 아이템">
+        <ul className="rows">{helpItems.map(row)}</ul>
+      </Group>
+
+      {!heartsFirst && heartGroup}
 
       {paid.length > 0 && (
         <Group title="스토어 상품">

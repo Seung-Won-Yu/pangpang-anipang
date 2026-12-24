@@ -1,32 +1,39 @@
 @import "tailwindcss" source(none);
 
 /*
- * 화면 전체가 함께 쓰는 기준. 세계는 문방구 앞 인형 뽑기 기계 하나다.
- *   유리 안(--night, 막)  : 인형이 사는 곳
- *   기계 몸통(--mint)      : 누르는 것이 모이는 곳
- *   종이(--paper)          : 읽는 것이 적히는 곳
- *   빨강(--red)            : 지금 누를 것 하나와 테두리
+ * 화면 전체가 함께 쓰는 기준. 세계는 인형도 단추도 판도 모두 꿰매어 만든 뽑기 기계 하나다.
+ *   막(--wall)            : 불 켜진 기계 안쪽. 화면의 바탕
+ *   크림 천(--paper)       : 읽는 것과 조작판
+ *   산호 천(--red)         : 지금 누를 것 하나
+ *   하늘 천(--sky)         : 그다음에 누를 것
+ *   바다 펠트(--night)     : 인형과 숫자가 또렷해야 하는 진열판과 표시창
  *   전구(--bulb)           : 남은 시간과 별
+ * 천으로 된 상자는 모두 .cushion 규칙 하나로 그린다. 그림은 tools/render_sewn.py가 만든다.
  * 글꼴은 Jua 하나, 굵기는 400 하나(가짜 굵은 글씨를 만들지 않는다).
  * 왼쪽·오른쪽 정렬선은 --gutter, 간격은 4의 배수, 글자 크기는 아래 여섯 단계만 쓴다.
  */
 :root {
-  --ink: #0f2d3a;
-  --ink-soft: #3d5a63;
-  --paper: #f8f3e6;
-  --cream: #ebe3cd;
-  --line: #ddd4bc;
-  --night: #123a4d;
-  --night-deep: #0a2532;
-  --mint: #8ad0bc;
-  --mint-light: #a9dfcf;
-  --red: #d92b20;
-  --red-light: #f2685c;
-  --red-deep: #9c1710;
-  --red-ink: #b51f16;
-  --bulb: #ffd34d;
-  --gold: #b57500;
-  --green: #14805a;
+  --ink: #123a4e;
+  --ink-soft: #47636e;
+  --paper: #fff1da;
+  --cream: #fbdfb8;
+  --line: #ecd2a8;
+  --wall: #9adaf0;
+  --sky: #8fd3ec;
+  --night: #1d5674;
+  --night-deep: #123a4e;
+  --red: #d8392a;
+  --red-light: #f4705f;
+  --red-ink: #b32a18;
+  --bulb: #ffd05a;
+  --gold: #9a6200;
+  --green: #0f7350;
+
+  --sewn-cream: url("./assets/sewn/cream.webp");
+  --sewn-sky: url("./assets/sewn/sky.webp");
+  --sewn-coral: url("./assets/sewn/coral.webp");
+  --sewn-sea: url("./assets/sewn/sea.webp");
+  --lift: 0 8px 14px -6px rgb(18 58 78 / 0.5);
 
   --t-12: 0.75rem;
   --t-14: 0.875rem;
@@ -40,7 +47,6 @@
   --jua: 0.18em;
   --r-s: 8px;
   --r-m: 12px;
-  --r-l: 20px;
 
   --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -48,7 +54,7 @@
 
 @layer base {
   html {
-    background: var(--night);
+    background: var(--wall);
     color: var(--ink);
     font-family: Jua, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
     font-synthesis: none;
@@ -100,9 +106,17 @@
   isolation: isolate;
   min-height: 100dvh;
   overflow: hidden;
+  /* 판을 밀거나 단추를 길게 누를 때 글자가 긁히지 않게 한다 */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.screen :is(input, .my-code strong) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-/* ---- 뒷배경: 기계 안쪽의 막, 기계 몸통, 문방구 앞 바닥 ---- */
+/* ---- 뒷배경: 기계 안쪽의 막, 펠트로 만든 놀이 매트 ---- */
 
 .scene {
   position: absolute;
@@ -113,27 +127,34 @@
 }
 .scene.curtain {
   background:
-    linear-gradient(180deg, rgb(120 190 205 / 0.14), transparent 34%, rgb(5 22 31 / 0.55)),
+    linear-gradient(180deg, rgb(255 255 255 / 0.3), transparent 36%, rgb(95 180 211 / 0.28)),
     url("./assets/machine/curtain.webp") 50% 0 / 480px 8px;
 }
-.scene.body {
-  background: linear-gradient(180deg, var(--mint-light), var(--mint) 38%, #79c1ad);
-}
 .scene.yard {
-  background: #46535a;
+  background: var(--night);
 }
 .scene.yard::before {
   content: "";
   position: absolute;
   inset: 0;
   background: url("./assets/machine/grain.webp") 0 0 / 192px;
-  opacity: 0.1;
+  opacity: 0.035;
 }
 .scene.yard::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(10 24 31 / 0.55), transparent 40%);
+  background: radial-gradient(circle at 50% 40%, rgb(143 211 236 / 0.3), transparent 70%);
+}
+
+/* ---- 솜을 넣고 꿰맨 천 상자 ---- */
+
+/* 440px 그림을 아홉 조각으로 나눠 늘인다. 바깥 털이 상자 밖으로 조금 나온다 */
+:where(.cushion, .btn-primary, .btn-secondary, .icon-button, .meta-back) {
+  --cloth: var(--sewn-cream);
+  --hem: 28px;
+  border: 1px solid transparent;
+  border-image: var(--cloth) 120 fill / var(--hem) / calc(var(--hem) * 0.167) round;
 }
 
 /* ---- 켜고 끄기 ---- */
@@ -156,7 +177,7 @@
   width: 44px;
   height: 26px;
   border-radius: 99px;
-  background: #a9a084;
+  background: #8b9a9c;
   transition: background-color 0.16s;
 }
 .pref i::after {
@@ -179,119 +200,99 @@
 
 /* ---- 누르는 것 ---- */
 
-/* 기계에 박힌 큰 단추. 검은 홈에 앉아 있고, 누르면 홈 안으로 들어간다 */
+/* 솜을 가득 넣은 단추. 누르면 납작하게 눌렸다가 부푼다 */
 .btn-primary {
-  --deep: 6px;
-  position: relative;
+  --cloth: var(--sewn-coral);
+  --hem: 28px;
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 52px;
-  padding: 0 20px 4px;
-  border: 3px solid var(--night-deep);
-  border-radius: 16px;
-  background: var(--red);
-  box-shadow:
-    inset 0 2px 0 var(--red-light),
-    inset 0 calc(var(--deep) * -1) 0 var(--red-deep);
+  min-height: 56px;
+  padding: var(--jua) 20px 0;
+  border-radius: 24px;
+  box-shadow: var(--lift);
   color: #fff;
   font-size: var(--t-20);
+}
+.btn-primary,
+.btn-secondary,
+.icon-button,
+.meta-back,
+button.cushion {
   transition:
-    box-shadow 0.08s,
+    transform 0.32s var(--spring),
     filter 0.12s;
 }
-.btn-primary:active:not(:disabled) {
-  padding: 4px 20px 0;
-  box-shadow:
-    inset 0 calc(var(--deep) - 1px) 0 rgb(80 8 4 / 0.55),
-    inset 0 -1px 0 var(--red-deep);
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+button.cushion:active:not(:disabled) {
+  transform: translateY(3%) scale(1.02, 0.92);
+  transition-duration: 0.07s;
+}
+.icon-button:active,
+.meta-back:active {
+  transform: scale(1.04, 0.86);
+  transition-duration: 0.07s;
 }
 .btn-primary:disabled {
-  background: #b7c3bf;
-  box-shadow: inset 0 calc(var(--deep) * -1) 0 #93a39f;
-  color: var(--ink);
+  --cloth: var(--sewn-cream);
+  color: var(--ink-soft);
 }
 .btn-primary.start {
-  --deep: 9px;
+  --hem: 46px;
   align-content: center;
-  min-height: 88px;
-  padding-bottom: 8px;
-  border-width: 4px;
-  border-radius: 26px;
+  gap: 4px;
+  min-height: 96px;
+  border-radius: 40px;
   font-size: var(--t-44);
-  line-height: 1.05;
-}
-.btn-primary.start:active:not(:disabled) {
-  padding: 8px 20px 0;
+  line-height: 1;
 }
 .btn-primary.start:disabled {
   font-size: var(--t-28);
 }
-.btn-primary.start span {
-  -webkit-text-stroke: 0.16em var(--red-deep);
-  paint-order: stroke fill;
-}
-.btn-primary.start:disabled span {
-  -webkit-text-stroke: 0;
+.btn-primary.start:not(:disabled) {
+  text-shadow: 0 2px 0 rgb(130 24 12 / 0.55);
 }
 .btn-primary.start small {
-  color: #ffd9d3;
-  font-size: var(--t-14);
-}
-.btn-primary.start:disabled small {
-  color: var(--ink);
+  font-size: var(--t-16);
 }
 
 .btn-secondary,
 .btn-quiet {
   min-height: 48px;
   padding: var(--jua) 16px 0;
-  border-radius: var(--r-m);
-  background: var(--cream);
   color: var(--ink);
 }
+.btn-secondary {
+  --cloth: var(--sewn-sky);
+  --hem: 24px;
+}
 .btn-quiet {
-  background: none;
   color: var(--ink-soft);
 }
 .btn-secondary:disabled {
-  opacity: 0.45;
+  filter: saturate(0.3) opacity(0.6);
 }
 
-.icon-button {
+.icon-button,
+.meta-back {
+  --hem: 22px;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--r-m);
-  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: var(--lift);
   color: var(--ink);
-  transition: transform 0.14s var(--out);
-}
-.icon-button:active {
-  transform: scale(0.92);
 }
 @media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.07);
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .icon-button:hover,
+  .meta-back:hover,
+  button.cushion:hover:not(:disabled) {
+    filter: brightness(1.05);
   }
-  .icon-button:hover {
-    background: #fff;
-  }
-}
-
-/* 유리와 조작판을 나누는 빨간 턱. 인형이 이 위에 선다 */
-.shelf::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 12px;
-  background: linear-gradient(
-    180deg,
-    var(--red-light) 0 2px,
-    var(--red) 2px 8px,
-    var(--red-deep) 8px
-  );
 }
 
 /* ---- 막대 ---- */
@@ -300,7 +301,7 @@
   height: 10px;
   overflow: hidden;
   border-radius: 99px;
-  background: rgb(15 45 58 / 0.18);
+  background: rgb(18 58 78 / 0.18);
 }
 .bar i {
   display: block;

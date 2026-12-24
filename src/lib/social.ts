@@ -1,4 +1,4 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
 import type { CharacterId, PlayerProfile } from "./player";
 
 const LOCAL_FRIENDS_PREFIX = "ani-pang-friends";
@@ -56,7 +56,7 @@ function writeLocalFriends(profile: PlayerProfile, friends: FriendEntry[]) {
 }
 
 export async function getFriendCode(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<Record<string, never>, { code: string }>(
       "getFriendCode",
       {},
@@ -68,7 +68,7 @@ export async function getFriendCode(profile: PlayerProfile) {
 }
 
 export async function getFriends(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<Record<string, never>, { friends: FriendEntry[] }>(
       "getFriends",
       {},
@@ -81,7 +81,7 @@ export async function getFriends(profile: PlayerProfile) {
 
 export async function inviteFriend(profile: PlayerProfile, code: string) {
   const friendCode = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<{ code: string }, { friend: FriendEntry }>(
       "inviteFriend",
       { code: friendCode },
@@ -106,20 +106,8 @@ export async function inviteFriend(profile: PlayerProfile, code: string) {
   return friend;
 }
 
-export async function acceptFriend(profile: PlayerProfile, friendId: string) {
-  if (profile.authMode === "firebase") {
-    const result = await callSocialFunction<{ friendId: string }, { friend: FriendEntry }>(
-      "acceptFriend",
-      { friendId },
-    );
-    if (result) return result.friend;
-  }
-
-  return readLocalFriends(profile).find((friend) => friend.id === friendId) ?? null;
-}
-
 export async function blockUser(profile: PlayerProfile, userId: string) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<{ userId: string }, { blocked: boolean }>("blockUser", {
       userId,
     });
@@ -137,7 +125,7 @@ export async function reportPlayer(
   userId: string,
   reason: "cheat" | "abuse" | "spam" | "nickname" | "other" = "other",
 ) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<
       { userId: string; reason: string },
       { reported: boolean }
@@ -148,7 +136,7 @@ export async function reportPlayer(
 }
 
 export async function removeFriend(profile: PlayerProfile, friendId: string) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callSocialFunction<{ friendId: string }, { removed: boolean }>(
       "removeFriend",
       { friendId },

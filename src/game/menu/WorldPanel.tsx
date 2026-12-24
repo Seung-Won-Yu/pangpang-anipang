@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type StageProgress, STAGE_STAR_REWARD } from "@/lib/liveOps";
+import { type StageProgress, STAGE_STAR_REWARD } from "@/lib/liveOps/stages";
 import { WorldMap } from "../WorldMap";
 import type { Animal } from "../engine";
 import { STAGE_COUNT, stageGoals, stageOf } from "../goals";
@@ -12,14 +12,20 @@ export function WorldPanel({
   progress,
   mainCharacter,
   hearts,
+  heartWait,
   canStart,
   onPlay,
+  onOpenShop,
+  onNotify,
 }: {
   progress: StageProgress | null;
   mainCharacter: Animal;
   hearts: number;
+  heartWait: string | null;
   canStart: boolean;
   onPlay: (stage: number) => void;
+  onOpenShop: () => void;
+  onNotify: (text: string) => void;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
   const stage = picked ?? Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
@@ -35,6 +41,7 @@ export function WorldPanel({
           animal={mainCharacter}
           selected={stage}
           onSelect={setPicked}
+          onLocked={() => onNotify("앞 스테이지를 먼저 통과하세요.")}
         />
       }
     >
@@ -53,9 +60,11 @@ export function WorldPanel({
           ))}
         </ol>
         <p className="quiet num">
-          {stars < 3
-            ? `별을 새로 딸 때마다 보상으로 별 ${STAGE_STAR_REWARD}개를 받아요.`
-            : "별을 모두 딴 스테이지예요."}
+          {hearts <= 0
+            ? `하트를 다 썼어요. ${heartWait ?? ""} 뒤에 하나가 차요.`
+            : stars < 3
+              ? `별을 새로 딸 때마다 보상으로 별 ${STAGE_STAR_REWARD}개를 받아요.`
+              : "별을 모두 딴 스테이지예요."}
         </p>
       </Group>
       <div className="actions turn">
@@ -71,10 +80,10 @@ export function WorldPanel({
         <button
           type="button"
           className="btn-primary"
-          onClick={() => onPlay(stage)}
-          disabled={!canStart}
+          onClick={() => (hearts > 0 ? onPlay(stage) : onOpenShop())}
+          disabled={hearts > 0 && !canStart}
         >
-          {hearts > 0 ? (stars > 0 ? "다시 도전" : "도전") : "하트 없음"}
+          {hearts <= 0 ? "하트 채우기" : stars > 0 ? "다시 도전" : "도전"}
         </button>
         <button
           type="button"

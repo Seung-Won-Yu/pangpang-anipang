@@ -1,4 +1,4 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
 import type { CharacterId, PlayerProfile } from "./player";
 
 const LOCAL_GUILDS_KEY = "ani-pang-guilds";
@@ -111,7 +111,7 @@ function localMember(profile: PlayerProfile, role: GuildMember["role"]): GuildMe
 }
 
 export async function getGuild(profile: PlayerProfile): Promise<GuildState> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callGuildFunction<Record<string, never>, GuildState>("getGuild", {});
     if (result) return result;
   }
@@ -129,7 +129,7 @@ export async function createGuild(
   const guildName = sanitizeGuildName(name);
   if (guildName.length < 2) throw new Error("길드 이름은 2자 이상이에요.");
 
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callGuildFunction<{ name: string; description: string }, GuildState>(
       "createGuild",
       { name: guildName, description: sanitizeGuildDescription(description) },
@@ -164,7 +164,7 @@ export async function joinGuild(profile: PlayerProfile, guildId: string): Promis
   const cleanGuildId = guildId.trim();
   if (!cleanGuildId) throw new Error("길드 ID를 입력해주세요.");
 
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callGuildFunction<{ guildId: string }, GuildState>("joinGuild", {
       guildId: cleanGuildId,
     });
@@ -186,7 +186,7 @@ export async function joinGuild(profile: PlayerProfile, guildId: string): Promis
 }
 
 export async function leaveGuild(profile: PlayerProfile): Promise<GuildState> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callGuildFunction<Record<string, never>, GuildState>("leaveGuild", {});
     if (result) return result;
   }
@@ -219,7 +219,7 @@ export async function kickGuildMember(
     throw new Error("내보낼 멤버를 선택해주세요.");
   }
 
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callGuildFunction<{ userId: string }, { removed: boolean }>(
       "kickGuildMember",
       { userId: targetId },
@@ -247,7 +247,7 @@ export async function kickGuildMember(
 }
 
 export async function recordGuildContribution(profile: PlayerProfile, score: number) {
-  if (profile.authMode === "firebase") return null;
+  if (isOnline(profile)) return null;
   const guildId = localStorage.getItem(userGuildKey(profile.uid));
   if (!guildId) return null;
   const guilds = readLocalGuilds();

@@ -3,12 +3,12 @@ import { COLS } from "./engine";
 import type { PopCell } from "./rush";
 
 const ANIMAL_COLOR: Record<Animal, [string, string]> = {
-  puppy: ["#2c86ea", "#8cc6ff"],
-  cat: ["#8350e6", "#c9adff"],
-  rabbit: ["#ff6a9d", "#ffc0d6"],
-  bear: ["#b85a2e", "#f3c79a"],
-  panda: ["#f7f4ea", "#ffffff"],
-  chick: ["#ffc814", "#ffec9a"],
+  puppy: ["#6fb0f2", "#c3e0ff"],
+  cat: ["#9a7ae0", "#ddcffb"],
+  rabbit: ["#ff94b2", "#ffd9e4"],
+  bear: ["#cf9560", "#f3d3ac"],
+  panda: ["#f3efe6", "#ffffff"],
+  chick: ["#ffd75a", "#fff0b0"],
 };
 
 interface Bit {
@@ -97,6 +97,11 @@ export class Burst {
     const half = text.length * size * 0.3;
     const left = this.bleed + half;
     const right = this.bleed + this.cell * COLS - half;
+    // 앞에 뜬 글자가 새 글자와 겹쳐 읽히지 않게 서둘러 지운다. 같은 매치의 점수와 콤보는 함께 둔다
+    const now = performance.now();
+    for (const bit of this.bits)
+      if (bit.kind === "text" && now - bit.born > 60)
+        bit.life = Math.min(bit.life, now - bit.born + 120);
     this.bits.push({
       kind: "text",
       x: Math.min(Math.max(x, left), Math.max(left, right)),
@@ -104,7 +109,7 @@ export class Burst {
       vx: 0,
       vy: -this.cell * 0.85,
       size,
-      born: performance.now() + wait,
+      born: now + wait,
       life: 820,
       color,
       art: this.letter(text, size, color),
@@ -126,7 +131,7 @@ export class Burst {
     g.textBaseline = "middle";
     g.lineJoin = "round";
     g.lineWidth = px * 0.22;
-    g.strokeStyle = "#0a2532";
+    g.strokeStyle = "#123a4e";
     g.strokeText(text, art.width / 2, art.height / 2);
     g.fillStyle = color;
     g.fillText(text, art.width / 2, art.height / 2);

@@ -1,13 +1,21 @@
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
+import { isOnline } from "@/lib/firebaseConfig";
+import { addDolls } from "@/lib/dolls";
 import { recordGuildContribution } from "@/lib/guild";
 import { sanitizeNickname, saveScore } from "@/lib/leaderboard";
-import { clearStage, openCharacters, type StageProgress } from "@/lib/liveOps";
+import { openCharacters } from "@/lib/liveOps/characters";
+import { giveStreakGift, recordWeeklyRun } from "@/lib/liveOps/missions";
+import { clearStage, type StageProgress } from "@/lib/liveOps/stages";
 import { finishMatch, type MatchStartResult, type ReplayMove } from "@/lib/matchSession";
-import { recordRunProgress, refundHeart, type PlayerProfile } from "@/lib/player";
+import { recordRunProgress, refundHeart, type CharacterId, type PlayerProfile } from "@/lib/player";
 import { logTelemetryEvent } from "@/lib/telemetry";
-import { finishVersus, type VersusFinishResult, type VersusQueueResult } from "@/lib/versus";
+import {
+  finishVersus,
+  recordRecentScore,
+  type VersusFinishResult,
+  type VersusQueueResult,
+} from "@/lib/versus";
 import { stageStars } from "./goals";
-import type { resolveRunReward } from "./rules";
+import { needsHeart, type resolveRunReward } from "./rules";
 import type { Rush, RushResult } from "./rush";
 
 /** 한 판. 진행은 rush가 맡고, 여기에는 그 판을 저장하는 데 필요한 정보만 둔다. */
@@ -17,6 +25,8 @@ export interface Run {
   versus: VersusQueueResult | null;
   /** 도전 중인 월드 스테이지 */
   stage: number | null;
+  /** 여러 번 놓친 스테이지라 캡슐 하나를 더 넣은 판 */
+  help: boolean;
   replay: ReplayMove[];
 }
 
@@ -25,7 +35,7 @@ export interface Run {
  * 정해지는 것부터 바로 알리고, 결과 화면에 남길 말을 돌려준다.
  */
 export async function saveRun(
-  { match, versus, stage, replay }: Omit<Run, "rush">,
+  { match, versus, stage, replay }: Omit<Run, "rush" | "help">,
   { score, maxCombo, feverCount, stats }: RushResult,
   reward: ReturnType<typeof resolveRunReward>,
   player: PlayerProfile | null,
@@ -35,7 +45,9 @@ export async function saveRun(
     saved: (profile: PlayerProfile) => void;
     versus: (result: VersusFinishResult) => void;
     stages: (progress: StageProgress) => void;
-    opened: (names: string[]) => void;
+    opened: (animals: CharacterId[]) => void;
+    /** 이 판으로 모으기 선물을 받을 수 있게 된 동물 */
+    gathered: (animals: CharacterId[]) => void;
   },
 ): Promise<string> {
   const accepted = await finishMatch({
@@ -58,14 +70,16 @@ export async function saveRun(
   void logTelemetryEvent("match_finish", { mode: match.mode, score, maxCombo, accepted });
 
   if (score <= 0) {
+    if (!needsHeart(match.mode)) return "0점은 저장하지 않아요.";
     if (player) tell.refunded(await refundHeart(player));
     return "0점은 저장하지 않아요. 하트를 돌려드렸어요.";
   }
 
   let trouble = accepted ? "" : "판 검증에 실패해서 보상을 받지 못했어요.";
   if (player && accepted) {
+    let next: PlayerProfile | null = null;
     try {
-      let next = await recordRunProgress(player, reward.profile, {
+      next = await recordRunProgress(player, reward.profile, {
         matchId: match.matchId,
         score,
         matchedCells: stats.matchedCells,
@@ -74,6 +88,22 @@ export async function saveRun(
         feverCount,
         ranked: !stage,
       });
+    } catch {
+      trouble = "보상을 저장하지 못했어요. 연결을 확인해 주세요.";
+    }
+    if (next) {
+      // 여기부터는 하나가 실패해도 이미 저장한 판을 화면에 맞춘다
+      try {
+        const { haul, specialTriggers } = stats;
+        const dolls = Object.values(haul).reduce((sum, count) => sum + count, 0);
+        tell.gathered(addDolls(next, haul));
+        if (!stage) recordRecentScore(next, score);
+        await recordWeeklyRun(next, { score, dolls, maxCombo, specialTriggers, feverCount });
+      } catch {
+        trouble = "모은 인형과 미션을 저장하지 못했어요.";
+      }
+      if (reward.summary.streakGift && !isOnline(next))
+        next = await giveStreakGift(next).catch(() => next!);
       if (versus) {
         try {
           const settled = await finishVersus(next, match.matchId, score);
@@ -100,8 +130,6 @@ export async function saveRun(
         tell.opened(dex.opened);
       }
       tell.saved(next);
-    } catch {
-      trouble = "보상을 저장하지 못했어요. 연결을 확인해 주세요.";
     }
   }
 
@@ -117,7 +145,7 @@ export async function saveRun(
     });
     if (trouble) return trouble;
     if (entry.savedOnline) return "주간 랭킹에 올렸어요";
-    return player?.authMode === "firebase" && isFirebaseConfigured
+    return isOnline(player)
       ? "연결이 불안정해서 이 기기에만 저장했어요"
       : "이 기기의 주간 랭킹에 저장했어요";
   } catch {

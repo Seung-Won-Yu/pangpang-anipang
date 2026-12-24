@@ -1,3 +1,4 @@
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import type { PlayerProfile, PlayerStats } from "@/lib/player";
 import { Item, Pose, Layout, Group, Fact, Meter } from "./parts";
 import { submit } from "./submit";
@@ -40,7 +41,7 @@ export function ProfilePanel({
   const badges = [
     { name: "첫 플레이", kind: "star", value: stats.totalPlays, goal: 1 },
     { name: "콤보 장인", kind: "trophy", value: stats.maxCombo, goal: 8 },
-    { name: "스페셜 마스터", kind: "crown", value: stats.totalSpecials, goal: 20 },
+    { name: "특수 인형 20번", kind: "crown", value: stats.totalSpecials, goal: 20 },
   ] as const;
   const vip = (player?.vipUntil ?? 0) > Date.now();
 
@@ -51,7 +52,7 @@ export function ProfilePanel({
           calm
           animal={stats.mainCharacter}
           title={stats.nickname}
-          note={`${accountProviderLabels[stats.authProvider] ?? "게스트"} · ${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
+          note={`${isFirebaseConfigured ? `${accountProviderLabels[stats.authProvider] ?? "게스트"} · ` : ""}${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
         />
       }
     >
@@ -83,8 +84,8 @@ export function ProfilePanel({
           <Fact label="최고 점수" value={formatNumber(stats.bestScore)} />
           <Fact label="평균 점수" value={formatNumber(stats.averageScore)} />
           <Fact label="최대 콤보" value={formatNumber(stats.maxCombo)} />
-          <Fact label="터진 매치" value={formatNumber(stats.totalMatches)} />
-          <Fact label="특수 발동" value={formatNumber(stats.totalSpecials)} />
+          <Fact label="뽑은 인형" value={formatNumber(stats.totalMatches)} />
+          <Fact label="쓴 특수 인형" value={formatNumber(stats.totalSpecials)} />
           <Fact label="코인" value={formatNumber(stats.coins)} />
         </div>
       </Group>

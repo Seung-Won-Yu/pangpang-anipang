@@ -1,5 +1,5 @@
 /*
- * 게임 화면은 뽑기 기계의 앞면이다. 위에 표시창, 가운데 전구를 두른 진열판, 아래에 누름 단추.
+ * 게임 화면. 위에 표시창, 가운데 전구를 두른 진열판, 아래에 솜을 넣은 누름 단추.
  * --rim은 테두리까지 잰 폭이고, 모든 줄의 좌우 끝이 이 테두리와 맞는다.
  */
 
@@ -10,18 +10,14 @@
   /* 세로로 남는 만큼 동물과 콤보 자리를 키운다 */
   --room: clamp(0px, 100dvh - var(--rim) - 312px, 72px);
   --buddy: calc(60px + var(--room));
-  --push: calc(62px + var(--room) * 0.22);
-  --on: var(--paper);
+  --more: clamp(0px, 100dvh - var(--rim) - 384px, 90px);
+  --push: calc(62px + var(--room) * 0.22 + var(--more) * 0.2);
   display: grid;
-  color: var(--on);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .play-grid {
   display: grid;
   align-content: center;
-  gap: 8px;
+  gap: calc(8px + var(--more) * 0.08);
   width: var(--rim);
   margin: auto;
   padding-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
@@ -45,11 +41,9 @@
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   height: 56px;
-  border: 3px solid var(--night-deep);
-  border-radius: var(--r-m);
-  background: var(--night);
-  box-shadow: inset 0 4px 0 rgb(4 18 26 / 0.45);
-  color: var(--paper);
+  --cloth: var(--sewn-sea);
+  --hem: 26px;
+  color: #fff;
   line-height: 1;
 }
 .play-time {
@@ -57,12 +51,12 @@
   place-items: center;
   align-self: stretch;
   padding-top: var(--jua);
-  border-right: 2px solid var(--night-deep);
+  border-right: 2px dashed rgb(159 208 228 / 0.6);
   color: var(--bulb);
   font-size: var(--t-28);
 }
 .play-time.hurry {
-  color: #ff8a75;
+  color: #ffa596;
 }
 .play-time.hurry span {
   animation: beat 0.45s var(--spring);
@@ -84,7 +78,7 @@
 .play-score small {
   max-width: 100%;
   overflow: hidden;
-  color: #b9cdd0;
+  color: #cfe6ef;
   font-size: var(--t-12);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -114,13 +108,6 @@
   gap: 4px;
   line-height: 1;
 }
-.combo {
-  opacity: 0.5;
-  transition: opacity 0.2s;
-}
-.combo.on {
-  opacity: 1;
-}
 .combo-text {
   justify-self: start;
   font-size: var(--t-14);
@@ -145,7 +132,7 @@
 }
 .combo .bar,
 .fever-meter .bar {
-  border: 2px solid var(--night-deep);
+  border: 3px solid var(--night);
   background: var(--night);
 }
 .combo .bar i,
@@ -156,7 +143,7 @@
 .fever-meter .bar i {
   transform-origin: 100% 50%;
 }
-/* 피버까지 남은 콤보도 전구로 센다 */
+/* 피버까지 남은 칸도 전구로 센다. 셋을 이으면 반쪽, 길게 이으면 두 개가 켜진다 */
 .pips {
   display: flex;
   justify-content: flex-end;
@@ -166,15 +153,17 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #7d7150;
-  box-shadow: 0 0 0 2px var(--night-deep);
+  background: rgb(29 86 116 / 0.35);
   transition: background 0.15s;
+}
+.pips i.half {
+  background-image: linear-gradient(90deg, #ffc94f 50%, transparent 50%);
 }
 .pips i.on {
   background: radial-gradient(circle at 42% 36%, #fffbe2, #ffe07a 50%, #ffb936);
   box-shadow:
-    0 0 0 2px var(--night-deep),
-    0 0 10px 3px #ffcf5c;
+    0 0 0 2px #e39a2c,
+    0 0 10px 3px #fff3c4;
   animation: beat 0.24s var(--spring);
 }
 
@@ -235,7 +224,7 @@
   position: absolute;
   inset: 0;
   border-radius: 7%;
-  box-shadow: 0 10px 0 -2px rgb(15 45 58 / 0.22);
+  box-shadow: 0 16px 24px -8px rgb(18 58 78 / 0.55);
 }
 .board-art,
 .bulbs {
@@ -494,7 +483,7 @@
   stroke-width: 3.2;
 }
 
-/* ---- 보드 위 말 ---- */
+/* ---- 보드 위 말. 로고처럼 흰 글자에 산호색 테두리 ---- */
 
 .announcer {
   position: absolute;
@@ -509,12 +498,12 @@
   font-size: var(--t-44);
   line-height: 1.1;
   text-align: center;
-  -webkit-text-stroke: 0.2em var(--night-deep);
+  -webkit-text-stroke: 0.22em var(--red);
   paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 rgb(18 58 78 / 0.35));
   animation: call 0.34s var(--spring);
 }
 .announcer .count {
-  color: var(--bulb);
   font-size: 5.5rem;
 }
 /* 밀고 있는 블록을 가리지 않게 보드 위쪽 테두리에 걸친다 */
@@ -522,13 +511,11 @@
 .announcer .goal {
   align-self: start;
   margin-top: -34px;
-  color: var(--bulb);
 }
 /* 콤보가 길어지면 비스듬히 튀어나온다 */
 .announcer .praise {
   align-self: start;
   margin-top: -44px;
-  color: #ff9ac0;
   font-size: 3.5rem;
   rotate: -5deg;
 }
@@ -554,10 +541,9 @@
   justify-items: center;
   width: max-content;
   max-width: 88%;
-  padding: 12px 20px 10px;
-  border-radius: var(--r-m);
-  background: var(--paper);
-  color: var(--ink);
+  padding: 16px 28px 14px;
+  border-radius: 24px;
+  box-shadow: var(--lift);
   line-height: 1.3;
   text-align: center;
   opacity: 0;
@@ -582,18 +568,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  padding-top: 4px;
-  color: var(--ink);
+  padding-top: 6px;
 }
 .play-mission,
 .play-claw {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding-inline: 12px;
-  border-radius: var(--r-s);
-  background: var(--paper);
+  --hem: 18px;
+  height: 38px;
+  padding-inline: 14px;
   font-size: var(--t-14);
 }
 .play-mission b {
@@ -620,8 +604,7 @@
 }
 .play-mission.done,
 .play-mission.done b {
-  background: #d5f0dc;
-  color: #0f5c3f;
+  color: var(--green);
 }
 .play-claw {
   grid-area: 1 / 2;
@@ -631,7 +614,7 @@
   height: 8px;
 }
 .play-claw .bar i {
-  background: #7a3df0;
+  background: var(--red);
   transition: transform 0.25s var(--out);
 }
 .play-boosters {
@@ -644,30 +627,32 @@
   position: relative;
   display: grid;
   justify-items: center;
-  color: var(--on);
+  gap: 4px;
   font-size: var(--t-14);
   line-height: 1.2;
 }
-/* tools/render_toys.py가 그린 누름 단추. 누르면 홈 안으로 들어간다 */
+.push .art {
+  width: 60%;
+  height: auto;
+}
+/* tools/render_sewn.py가 꿰맨 누름 단추. 누르면 납작해진다 */
 .push {
   display: grid;
   place-items: center;
   width: var(--push);
   height: var(--push);
-  padding-bottom: 7px;
-  background: 50% / 100% no-repeat;
-  color: #fff;
-  transition: transform 0.1s var(--out);
+  border-radius: 50%;
+  background: 50% / 104% no-repeat;
+  box-shadow: var(--lift);
+  transition: transform 0.3s var(--spring);
 }
-.play-boosters button:active:not(:disabled) .push {
-  transform: translateY(3px) scale(0.95);
-}
+.play-boosters button:active:not(:disabled) .push,
 .play-boosters button[aria-pressed="true"] .push {
-  transform: translateY(3px) scale(0.95);
-  filter: brightness(1.25);
+  transform: translateY(4%) scale(1.04, 0.88);
+  transition-duration: 0.07s;
 }
 .play-boosters button:disabled .push {
-  filter: saturate(0.25) brightness(0.82);
+  filter: saturate(0.45) opacity(0.75);
 }
 .play-boosters em {
   position: absolute;
@@ -677,9 +662,9 @@
   height: 24px;
   padding: 1px 4px 0;
   border-radius: 99px;
-  background: var(--paper);
-  box-shadow: 0 0 0 2px var(--night-deep);
-  color: var(--ink);
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--paper);
+  color: #fff;
   font-size: var(--t-14);
   line-height: 24px;
   text-align: center;
@@ -704,6 +689,7 @@
 
 .pause-sheet {
   position: absolute;
+  --hem: 40px;
   inset: calc(var(--cell) * 0.3);
   z-index: 5;
   display: grid;
@@ -711,13 +697,16 @@
   justify-items: center;
   gap: 12px;
   padding: 24px;
-  border-radius: calc(var(--cell) * 0.16);
-  background: var(--paper);
-  color: var(--ink);
 }
 .pause-sheet strong {
   margin-bottom: 8px;
   font-size: var(--t-28);
+}
+.pause-sheet p {
+  margin-top: -8px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+  text-align: center;
 }
 .pause-sheet .btn-primary {
   max-width: 280px;
@@ -726,24 +715,44 @@
   margin-top: 4px;
 }
 
-/* ---- 피버: 불을 끄고 전구만 남긴다 ---- */
+/* ---- 피버: 기계 안의 불이 노을빛으로 바뀌고 빛줄기가 돈다 ---- */
 
 .fever-sky {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(circle at 50% 46%, #a33c2c, #4a1d45 38%, #171333 78%);
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 46%, #fff3c0, #ffd277 42%, #ffa07c 90%);
   opacity: 0;
   transition: opacity 0.35s;
 }
+.fever-sky::before {
+  content: "";
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  /* 돌아도 화면 구석이 비지 않는 가장 작은 크기: 화면의 대각선 */
+  width: hypot(100vw, 108vh);
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.26) 0 9deg, transparent 9deg 18deg);
+  translate: -50% -50%;
+}
 .is-fever .fever-sky {
   opacity: 1;
+}
+.is-fever .fever-sky::before {
+  animation: rays 40s linear infinite;
+}
+@keyframes rays {
+  to {
+    rotate: 360deg;
+  }
 }
 
 /* ---- 넓은 화면: 왼쪽 표시창, 가운데 진열판, 오른쪽 조작판 ---- */
 
 /* 넓은 화면, 그리고 가로로 돌린 휴대폰 */
-@media (min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px) {
+@media (min-width: 900px) and (min-height: 560px), (min-width: 560px) and (max-height: 559px) {
   .play {
     --side: clamp(212px, 19.4vw, 280px);
     --between: clamp(12px, 2vw, 28px);
@@ -761,26 +770,27 @@
     padding-top: calc(128px + var(--spare));
     padding-bottom: 24px;
   }
-  /* 양옆은 진열판 위아래에 맞춘 조작판이다 */
+  /* 양옆은 솜을 넣은 조작판이다. 왼쪽은 두 칸이 이어져 한 장으로 보인다 */
   .play-top,
   .play-combo,
   .play-foot {
-    --on: var(--ink);
-    padding: 16px;
-    border: 4px solid var(--night-deep);
-    background: linear-gradient(180deg, var(--mint-light), var(--mint) 260px);
-    color: var(--ink);
+    --board: 44px;
+    padding: clamp(16px, 1.7vw, 24px);
+    border: 1px solid transparent;
+    border-image: var(--sewn-cream) 120 fill / var(--board) / 7px round;
   }
   .play-top {
     grid-template-columns: 48px 48px;
     justify-content: space-between;
     gap: 16px 8px;
-    border-bottom: 0;
-    border-radius: 24px 24px 0 0;
+    border-image-width: var(--board) var(--board) 0;
+    border-image-outset: 7px 7px 0;
   }
   .play-top .icon-button {
+    --cloth: var(--sewn-sky);
     width: 48px;
     height: 48px;
+    box-shadow: none;
   }
   .play-top .icon-button:last-child {
     grid-area: 1 / 2;
@@ -788,23 +798,24 @@
   .display {
     grid-area: 2 / 1 / auto / -1;
     grid-template-columns: 1fr;
+    --hem: 36px;
     height: auto;
-    border-width: 4px;
-    border-radius: 16px;
   }
   .play-time {
     padding-block: 16px 8px;
     border-right: 0;
-    border-bottom: 2px solid var(--night-deep);
+    border-bottom: 2px dashed rgb(159 208 228 / 0.6);
     font-size: 5.5rem;
   }
   .play-score {
+    container-type: inline-size;
     gap: 6px;
     min-height: 104px;
     padding: 12px;
   }
+  /* 백만 점을 넘겨도 점수창 안에 든다 */
   .play-score strong {
-    font-size: var(--t-44);
+    font-size: min(var(--t-44), 23cqi);
   }
   .play-score small {
     font-size: var(--t-14);
@@ -813,12 +824,11 @@
     grid-template-columns: 1fr;
     row-gap: 20px;
     height: auto;
-    padding-top: 8px;
-    padding-bottom: 20px;
-    border-top: 0;
-    border-radius: 0 0 24px 24px;
-    background: var(--mint);
-    box-shadow: 0 8px 0 rgb(4 18 26 / 0.5);
+    margin-top: -1px;
+    padding-top: 0;
+    padding-bottom: 28px;
+    border-image-width: 0 var(--board) var(--board);
+    border-image-outset: 0 7px 7px;
   }
   .combo,
   .fever-meter {
@@ -871,21 +881,20 @@
     font-size: var(--t-28);
   }
   .play-foot {
-    grid-area: 1 / 3 / -1;
-    grid-template-columns: 1fr;
-    align-self: start;
-    align-content: start;
+    /* 왼쪽 판과 위아래 끝을 맞춘다 */
+    grid-area: 1 / 3 / 3;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
     gap: 12px;
-    padding-bottom: 20px;
-    border-radius: 24px;
-    box-shadow: 0 8px 0 rgb(4 18 26 / 0.5);
+    border-radius: 40px;
+    box-shadow: var(--lift);
   }
   .play-mission,
   .play-claw {
-    height: 48px;
-    padding-inline: 16px;
-    border-radius: var(--r-m);
-    font-size: var(--t-16);
+    height: 40px;
+    padding-inline: 0;
+    border-image: none;
+    font-size: clamp(var(--t-14), 1.3vw, var(--t-16));
   }
   /* 오른쪽 칸은 240px뿐이라 가장 긴 미션이 들어가도록 그림을 뺀다 */
   .play-mission .art {
@@ -910,13 +919,6 @@
     gap: 12px;
     font-size: clamp(var(--t-16), 1.4vw, var(--t-20));
   }
-  .push {
-    padding-bottom: 10px;
-  }
-  .push .art {
-    width: 62%;
-    height: auto;
-  }
   .play-boosters em {
     position: static;
     min-width: 32px;
@@ -926,24 +928,25 @@
   }
 }
 
-/* 기계 안쪽. 진열판 둘레로 쌓인 인형이 보인다. 낮은 화면은 글자가 바로 얹히므로 막만 둔다 */
+/* 기계 안쪽. 진열판 둘레로 쌓인 인형이 조금 흐리게 보인다. 낮은 화면은 글자가 바로 얹히므로 막만 둔다 */
 @media (min-width: 900px) and (min-height: 560px) {
   .play > .scene.curtain {
-    background:
-      linear-gradient(180deg, rgb(6 26 36 / 0.62), rgb(6 26 36 / 0.3) 60%, rgb(6 26 36 / 0.5)),
-      image-set(
-          url("../assets/machine/pile-wide-1440.webp") 1x,
-          url("../assets/machine/pile-wide.webp") 2x
-        )
-        50% 100% / cover;
+    inset: -12px;
+    background: image-set(
+        url("../assets/machine/pile-wide-1440.webp") 1x,
+        url("../assets/machine/pile-wide.webp") 2x
+      )
+      50% 100% / cover;
+    filter: blur(3px);
   }
-  .play.is-fever .fever-sky {
-    opacity: 0.72;
+  /* 쌓인 인형은 제 색 그대로 두고 그 뒤의 막만 물든다 */
+  .play .fever-sky {
+    mask-image: linear-gradient(#000 34%, transparent 66%);
   }
 }
 
 /* 가로로 돌린 휴대폰: 같은 배치를 낮은 높이에 맞춘다 */
-@media (min-width: 640px) and (max-height: 559px) {
+@media (min-width: 560px) and (max-height: 559px) {
   .play {
     --rim: min(100dvh - 68px, 100vw - 390px);
     --push: 60px;
@@ -951,17 +954,9 @@
   .play-top,
   .play-combo,
   .play-foot {
-    --on: var(--paper);
     padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
+    border-image: none;
     box-shadow: none;
-    color: var(--paper);
-  }
-  .play-mission,
-  .play-claw {
-    color: var(--ink);
   }
   .play-grid {
     grid-template-columns: minmax(0, 200px) var(--rim) minmax(0, 200px);
@@ -975,19 +970,19 @@
     row-gap: 8px;
   }
   .play-top .icon-button {
+    --cloth: var(--sewn-cream);
     width: 44px;
     height: 44px;
   }
   .display {
     grid-template-columns: 64px minmax(0, 1fr);
+    --hem: 26px;
     width: auto;
     height: 60px;
-    border-width: 3px;
-    border-radius: var(--r-m);
   }
   .play-time {
     padding: var(--jua) 0 0;
-    border-right: 2px solid var(--night-deep);
+    border-right: 2px dashed rgb(159 208 228 / 0.6);
     border-bottom: 0;
     font-size: var(--t-28);
   }
@@ -1033,8 +1028,8 @@
   .play-mission,
   .play-claw {
     height: 36px;
-    padding-inline: 12px;
-    border-radius: var(--r-s);
+    padding-inline: 14px;
+    border-image: var(--sewn-cream) 120 fill / 17px / 3px round;
     font-size: var(--t-14);
   }
   .play-boosters {
@@ -1047,9 +1042,6 @@
     justify-items: center;
     gap: 0;
     font-size: var(--t-14);
-  }
-  .push {
-    padding-bottom: 7px;
   }
   .push .art {
     width: 36px;

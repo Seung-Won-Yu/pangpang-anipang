@@ -5,19 +5,19 @@ import ivoryButton from "@/assets/button/ivory.webp";
 import redButton from "@/assets/button/red.webp";
 import yellowButton from "@/assets/button/yellow.webp";
 import { Art, type ArtName } from "./ArtIcon";
-import { bodyImg, joyImg, sadImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
 import { stageGoals, stageOf } from "./goals";
 import { Icon } from "./icons";
 import type { Rush } from "./rush";
-import { type BoosterKey, FEVER_TRIGGER_COMBO, MAX_CLAWS, formatNumber, josa } from "./rules";
+import { type BoosterKey, FEVER_CELLS, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
 import { playMusic } from "./music";
 import { PrefSwitches } from "./PrefSwitches";
 import { usePref } from "./prefs";
 import { sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
+import { doll } from "./wardrobe";
 import "./play.css";
 
 const boosters: { key: BoosterKey; art: ArtName; label: string; push: string }[] = [
@@ -32,6 +32,7 @@ export const PlayScreen = memo(function PlayScreen({
   rush,
   best,
   stage,
+  help,
   rival,
   buddy,
   onQuit,
@@ -41,6 +42,8 @@ export const PlayScreen = memo(function PlayScreen({
   best: number;
   /** 도전 중인 월드 스테이지 */
   stage: number | null;
+  /** 여러 번 놓쳐서 캡슐 하나를 더 넣은 판인지 */
+  help: boolean;
   /** 대전 상대의 이름 */
   rival: string | null;
   onQuit: () => void;
@@ -93,7 +96,7 @@ export const PlayScreen = memo(function PlayScreen({
           >
             <Icon name="pause" />
           </button>
-          <div className="display">
+          <div className="display cushion">
             <Clock rush={rush} />
             <Score rush={rush} best={best} stage={stage} rival={rival} />
           </div>
@@ -103,9 +106,20 @@ export const PlayScreen = memo(function PlayScreen({
         <div className="play-board">
           <Buddy rush={rush} animal={buddy} />
           <Board rush={rush} />
-          {stage && <StageCard rush={rush} stage={stage} />}
+          {stage && <StageCard rush={rush} stage={stage} help={help} />}
           <Announcer rush={rush} rival={rival} />
-          <PauseSheet rush={rush} back={stage ? "월드" : "로비"} onQuit={onQuit} />
+          <PauseSheet
+            rush={rush}
+            back={stage ? "월드" : "로비"}
+            cost={
+              rival
+                ? "나가면 진 것으로 쳐요. 쓴 하트도 돌아오지 않아요"
+                : stage
+                  ? "쓴 하트는 돌아오지 않아요"
+                  : null
+            }
+            onQuit={onQuit}
+          />
         </div>
         <footer className="play-foot">
           <MissionLine rush={rush} />
@@ -281,9 +295,9 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
   return (
     <div className={`buddy ${fever ? "dance" : ""}`} aria-hidden="true">
       <div ref={ref} data-mood={fever ? "joy" : mood}>
-        <img src={bodyImg[animal]} alt="" draggable={false} />
-        <img src={joyImg[animal]} alt="" draggable={false} />
-        <img src={sadImg[animal]} alt="" draggable={false} />
+        <img src={doll("body", animal)} alt="" draggable={false} />
+        <img src={doll("joy", animal)} alt="" draggable={false} />
+        <img src={doll("sad", animal)} alt="" draggable={false} />
       </div>
     </div>
   );
@@ -365,10 +379,11 @@ function ComboRow({ rush }: { rush: Rush }) {
         ) : (
           <div
             className="pips"
-            aria-label={`피버까지 ${Math.ceil((FEVER_TRIGGER_COMBO - charge) / rush.perk.feverCharge)}콤보`}
+            role="img"
+            aria-label={`피버 ${FEVER_CELLS}칸 중 ${Math.floor(charge)}칸`}
           >
-            {Array.from({ length: FEVER_TRIGGER_COMBO }, (_, i) => (
-              <i key={i} className={i < charge ? "on" : ""} />
+            {Array.from({ length: FEVER_CELLS }, (_, i) => (
+              <i key={i} className={i + 1 <= charge ? "on" : i < charge ? "half" : ""} />
             ))}
           </div>
         )}
@@ -380,7 +395,8 @@ function ComboRow({ rush }: { rush: Rush }) {
 function MissionLine({ rush }: { rush: Rush }) {
   const value = useHud(rush, (hud) => Math.min(rush.mission.goal, hud.missionValue));
   const done = useHud(rush, (hud) => hud.missionDone);
-  const { goal, bonus } = rush.mission;
+  const bonus = useHud(rush, (hud) => hud.missionBonus);
+  const { goal } = rush.mission;
   // 점수 미션은 숫자가 길어 좁은 화면에서 제목을 밀어내므로 퍼센트로 보인다
   const progress = done
     ? `+${formatNumber(bonus)}`
@@ -388,7 +404,7 @@ function MissionLine({ rush }: { rush: Rush }) {
       ? `${Math.floor((value / goal) * 100)}%`
       : `${value}/${goal}`;
   return (
-    <div className={`play-mission ${done ? "done" : ""}`}>
+    <div className={`play-mission cushion ${done ? "done" : ""}`}>
       <Art name="target" size={24} />
       <span>{rush.mission.title}</span>
       <b className="num">{progress}</b>
@@ -400,7 +416,7 @@ function ClawGauge({ rush }: { rush: Rush }) {
   const gauge = useHud(rush, (hud) => hud.clawGauge);
   const claws = useHud(rush, (hud) => hud.claws);
   return (
-    <div className="play-claw">
+    <div className="play-claw cushion">
       <span>집게</span>
       <div className="bar claw-gauge" aria-hidden="true">
         <i style={{ transform: `scaleX(${Math.min(1, gauge / 100)})` }} />
@@ -444,12 +460,12 @@ function Boosters({ rush }: { rush: Rush }) {
 }
 
 /** 판이 열리는 동안 이 기계가 어떻게 다른지 알려 준다. */
-function StageCard({ rush, stage }: { rush: Rush; stage: number }) {
+function StageCard({ rush, stage, help }: { rush: Rush; stage: number; help: boolean }) {
   const waiting = useHud(rush, (hud) => hud.phase === "ready");
   return (
-    <p className="stage-card" data-on={waiting}>
+    <p className="stage-card cushion" data-on={waiting}>
       <b className="num">스테이지 {stage}</b>
-      {stageOf(stage).note}
+      {help ? "캡슐 하나를 더 넣어 뒀어요" : stageOf(stage).note}
     </p>
   );
 }
@@ -486,13 +502,13 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
       if (fx.type === "go") say("시작!", "count", 620);
       if (fx.type === "fever" && fx.on) say("피버!", "fever", 900);
       if (fx.type === "pop" && PRAISE[fx.combo]) say(PRAISE[fx.combo], "praise", 900);
-      if (fx.type === "warn" && fx.left === 10) say("10초 남았어요", "note", 1000);
+      if (fx.type === "warn" && fx.left === 10) say("10초! 남긴 특수 인형은 보너스", "note", 1600);
       if (fx.type === "mission") say("미션 완료", "note", 1000);
-      if (fx.type === "shuffle" && fx.auto) say("블록을 섞었어요", "note", 900);
+      if (fx.type === "shuffle" && fx.auto) say("인형을 섞었어요", "note", 900);
       if (fx.type === "time")
         say(fx.lucky ? `행운의 +${fx.added}초` : `+${fx.added}초`, "note", 800);
       if (fx.type === "smash") setNotice(null);
-      if (fx.type === "aim") say("깰 블록을 누르세요", "note", 1300);
+      if (fx.type === "aim") say("뽑을 인형을 누르세요", "note", 1300);
       if (fx.type === "fuse") say("합체!", "fever", 800);
       if (fx.type === "mark") say(fx.text, "goal", 1200);
       if (fx.type === "lead")
@@ -518,7 +534,18 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
 
 const BEHIND = ".board-frame, .play-foot";
 
-function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: () => void }) {
+function PauseSheet({
+  rush,
+  back,
+  cost,
+  onQuit,
+}: {
+  rush: Rush;
+  back: string;
+  /** 나가면 잃는 것 */
+  cost: string | null;
+  onQuit: () => void;
+}) {
   const paused = useHud(rush, (hud) => hud.paused);
   const resuming = useHud(rush, (hud) => hud.resuming);
   const sheet = useRef<HTMLDivElement>(null);
@@ -534,7 +561,7 @@ function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: 
   }, [paused]);
   if (!paused) return null;
   return (
-    <div ref={sheet} className="pause-sheet" role="dialog" aria-label="잠시 멈춤">
+    <div ref={sheet} className="pause-sheet cushion" role="dialog" aria-label="잠시 멈춤">
       {resuming ? (
         <strong className="pause-ready">준비</strong>
       ) : (
@@ -546,6 +573,7 @@ function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: 
           <button type="button" className="btn-quiet" onClick={onQuit}>
             그만하고 {back}로
           </button>
+          {cost && <p>{cost}</p>}
           <PrefSwitches only={["music", "haptic"]} />
         </>
       )}

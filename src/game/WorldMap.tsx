@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
-import type { StageProgress } from "@/lib/liveOps";
-import { bodyImg, joyImg } from "./art";
+import type { StageProgress } from "@/lib/liveOps/stages";
 import type { Animal } from "./engine";
 import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
+import { doll } from "./wardrobe";
 
 /** 사방치기 판의 칸. 앞에서부터 한 칸과 두 칸이 번갈아 나온다. 마지막 줄 너머가 하늘이다. */
 const CELLS = Array.from({ length: STAGE_COUNT }, (_, i) => {
@@ -23,9 +23,10 @@ const down = (depth: number) => NEAR_Y - ((NEAR_Y - FAR_Y) * (1 - near(depth))) 
 const corner = (x: number, depth: number) =>
   `${across(x, depth).toFixed(2)} ${down(depth).toFixed(2)}`;
 
-/** 분필로 그은 칸 하나. */
+/** 매트에 꿰매 붙인 조각 하나. 옆 조각과 바늘땀이 겹치지 않게 조금씩 띄운다. */
+const SEAM = 0.12;
 const outline = ({ row, x }: { row: number; x: number }) =>
-  `M${corner(x - 0.5, row)}L${corner(x + 0.5, row)}L${corner(x + 0.5, row + 1)}L${corner(x - 0.5, row + 1)}Z`;
+  `M${corner(x - 0.5 + SEAM / 2, row + SEAM)}L${corner(x + 0.5 - SEAM / 2, row + SEAM)}L${corner(x + 0.5 - SEAM / 2, row + 1 - SEAM)}L${corner(x - 0.5 + SEAM / 2, row + 1 - SEAM)}Z`;
 
 const SKY = `M${corner(-1, ROWS)}C${across(-1, ROWS)} 1 ${across(1, ROWS)} 1 ${corner(1, ROWS)}Z`;
 
@@ -44,24 +45,27 @@ const friends: { animal: Animal; x: number; depth: number }[] = [
   { animal: "panda", x: 1.42, depth: 6.4 },
 ];
 
-/** 문방구 앞 바닥에 그린 사방치기 판. 열린 칸을 누르면 대표 동물이 그 칸으로 간다. */
+/** 펠트 매트에 수놓은 사방치기 판. 열린 칸을 누르면 대표 동물이 그 칸으로 간다. */
 export function WorldMap({
   progress,
   animal,
   selected,
   onSelect,
+  onLocked,
 }: {
   progress: StageProgress | null;
   animal: Animal;
   selected: number;
   onSelect: (stage: number) => void;
+  /** 아직 닫힌 칸을 눌렀을 때 */
+  onLocked: () => void;
 }) {
   const reached = progress?.currentStage ?? 1;
   const stages = CELLS.map((cell, index) => {
     const stage = index + 1;
     const stars = progress?.stars[String(stage)] ?? 0;
     const open = stage <= reached;
-    const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "";
+    const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "locked";
     return { ...cell, stage, stars, open, state };
   });
   const here = CELLS[selected - 1];
@@ -83,7 +87,7 @@ export function WorldMap({
           <img
             key={item.animal}
             className="world-friend"
-            src={bodyImg[item.animal]}
+            src={doll("body", item.animal)}
             style={place(item.x, item.depth)}
             alt=""
             draggable={false}
@@ -100,12 +104,13 @@ export function WorldMap({
                 width: `${30 * near(row + 0.5)}%`,
                 height: `${down(row) - down(row + 1)}%`,
               }}
-              disabled={!open}
+              aria-disabled={!open}
               aria-current={stage === selected ? "step" : undefined}
               aria-label={`스테이지 ${stage}, ${open ? `별 ${stars}개` : "잠김"}`}
-              onClick={() => onSelect(stage)}
+              onClick={() => (open ? onSelect(stage) : onLocked())}
             >
               <b className="num">{stage}</b>
+              {!open && <Icon name="lock" size={16} />}
               {stars > 0 && (
                 <span aria-hidden="true">
                   {[1, 2, 3].map((n) => (
@@ -120,7 +125,7 @@ export function WorldMap({
         ))}
       </ol>
       <span className="world-me" style={place(here.x, here.row + 0.3)} aria-hidden="true">
-        <img src={joyImg[animal]} alt="" draggable={false} />
+        <img src={doll("joy", animal)} alt="" draggable={false} />
       </span>
     </div>
   );

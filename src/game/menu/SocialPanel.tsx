@@ -1,34 +1,47 @@
 import { useEffect, useState } from "react";
-import { bodyImg, tileImg } from "../art";
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
+import type { Rival, RivalLevel } from "@/lib/versus";
+import { tileImg } from "../art";
 import type { Animal } from "../engine";
 import { Icon } from "../icons";
-import { Item, Layout, Group, Meter } from "./parts";
+import { Item, Layout, Group, Meter, Stars } from "./parts";
 import { submit } from "./submit";
 import { formatNumber } from "../rules";
 import type { Social } from "../useSocial";
+import { doll } from "../wardrobe";
 
 export function SocialPanel({
   social,
+  rivals,
   currentUserId,
   mainCharacter,
   hearts,
+  heartWait,
+  onOpenShop,
   canStart,
   versusStarting,
   onNotify,
   onStartVersus,
 }: {
   social: Social;
+  /** 온라인이 꺼져 있을 때 겨루는 연습 상대 */
+  rivals: Rival[];
   currentUserId: string;
   mainCharacter: Animal;
   hearts: number;
+  heartWait: string | null;
+  onOpenShop: () => void;
   canStart: boolean;
   versusStarting: boolean;
   onNotify: (text: string) => void;
-  onStartVersus: () => void;
+  onStartVersus: (level?: RivalLevel) => void;
 }) {
   const { code, friends, loading } = social;
   const [managing, setManaging] = useState("");
-  const rival = mainCharacter === "cat" ? "puppy" : "cat";
+  // 온라인이 꺼져 있으면 아래 목록에 있는 상대를 보여 준다
+  const rival =
+    rivals.map((item) => item.opponent.animal).find((animal) => animal !== mainCharacter) ??
+    (mainCharacter === "cat" ? "puppy" : "cat");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -42,109 +55,155 @@ export function SocialPanel({
     <Layout
       stage={
         <div className="versus-stage" aria-hidden="true">
-          <img src={bodyImg[mainCharacter]} alt="" draggable={false} />
+          <img src={doll("body", mainCharacter)} alt="" draggable={false} />
           <strong>VS</strong>
-          <img src={bodyImg[rival]} alt="" draggable={false} />
+          <img src={doll("body", rival)} alt="" draggable={false} />
         </div>
       }
     >
-      <div className="group versus-entry-card">
-        <div className="group-head">
-          <h2>라이벌 대전</h2>
-          <span>이기면 RP가 올라요</span>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={onStartVersus}
-          disabled={!canStart || versusStarting}
-        >
-          {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 없음"}
-        </button>
-      </div>
-
-      <Group title="친구" note={loading ? "확인 중" : `${friends.length}명`}>
-        <div className="my-code">
-          <span>내 코드</span>
-          <strong>{code || "······"}</strong>
+      {isFirebaseConfigured ? (
+        <div className="group versus-entry-card">
+          <div className="group-head">
+            <h2>라이벌 대전</h2>
+            <span>이기면 RP가 올라요</span>
+          </div>
           <button
             type="button"
-            className="btn-small soft"
-            onClick={() => void copy()}
-            disabled={!code}
+            className="btn-primary"
+            onClick={() => onStartVersus()}
+            disabled={!canStart || versusStarting}
           >
-            <Icon name="copy" size={18} />
-            복사
+            {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 없음"}
           </button>
         </div>
-        <form className="field-row" onSubmit={submit(social.invite)}>
-          <input
-            value={social.friendInput}
-            maxLength={6}
-            onChange={(event) => social.setFriendInput(event.target.value)}
-            placeholder="친구 코드 6자리"
-            aria-label="친구 코드"
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="done"
-          />
-          <button type="submit" disabled={loading || social.friendInput.length !== 6}>
-            추가
-          </button>
-        </form>
-        {friends.length > 0 && (
+      ) : (
+        <Group
+          title="연습 상대"
+          note={`하트 ${hearts}개${heartWait ? `, ${heartWait} 뒤 하나 더` : ""}`}
+        >
+          <p className="quiet">컴퓨터가 내 최근 점수에 맞춰 겨뤄요. 하트 하나를 써요.</p>
+          {hearts <= 0 && (
+            <button type="button" className="btn-primary" onClick={onOpenShop}>
+              하트 채우기
+            </button>
+          )}
           <ul className="rows">
-            {friends.map((friend) => (
-              <li className="row friend-row" key={friend.id}>
+            {rivals.map(({ level, label, opponent, win }) => (
+              <li className="row rival-row" key={level}>
                 <span className="avatar">
-                  <img {...tileImg[friend.animal]} sizes="48px" alt="" draggable={false} />
-                  {friend.isOnline && <i aria-label="접속 중" />}
+                  <img {...tileImg[opponent.animal]} sizes="64px" alt="" draggable={false} />
                 </span>
                 <div className="row-text">
-                  <strong>{friend.nickname}</strong>
-                  <small className="num">최고 {formatNumber(friend.bestScore)}</small>
+                  <strong>
+                    {opponent.nickname}
+                    <em>{label}</em>
+                  </strong>
+                  <small className="num">{formatNumber(opponent.scoreTarget)}점쯤 내요</small>
+                  <small className="num rival-win">
+                    이기면 <Stars value={win.stars} /> <span>RP {win.rp}</span>
+                  </small>
                 </div>
                 <button
                   type="button"
-                  className="icon-quiet"
-                  aria-label={`${friend.nickname} 관리`}
-                  aria-expanded={managing === friend.id}
-                  onClick={() => setManaging(managing === friend.id ? "" : friend.id)}
+                  className="btn-small"
+                  onClick={() => onStartVersus(level)}
+                  disabled={!canStart || versusStarting}
+                  aria-label={`${opponent.nickname}, ${label} 상대와 대전`}
                 >
-                  <Icon name="more" />
+                  대전
                 </button>
-                {managing === friend.id && (
-                  <div className="friend-actions">
-                    <button
-                      type="button"
-                      onClick={() => void social.report(friend.id)}
-                      disabled={loading}
-                    >
-                      신고
-                    </button>
-                    <AskAgain
-                      label="차단"
-                      again="정말 차단"
-                      disabled={loading}
-                      onConfirm={() => void social.block(friend.id)}
-                    />
-                    <AskAgain
-                      label="삭제"
-                      again="정말 삭제"
-                      disabled={loading}
-                      onConfirm={() => void social.remove(friend.id)}
-                    />
-                  </div>
-                )}
               </li>
             ))}
           </ul>
-        )}
-      </Group>
+        </Group>
+      )}
 
-      <GuildGroup social={social} currentUserId={currentUserId} />
+      {isFirebaseConfigured && (
+        <>
+          <Group title="친구" note={loading ? "확인 중" : `${friends.length}명`}>
+            <div className="my-code">
+              <span>내 코드</span>
+              <strong>{code || "······"}</strong>
+              <button
+                type="button"
+                className="btn-small soft"
+                onClick={() => void copy()}
+                disabled={!code}
+              >
+                <Icon name="copy" size={18} />
+                복사
+              </button>
+            </div>
+            <form className="field-row" onSubmit={submit(social.invite)}>
+              <input
+                value={social.friendInput}
+                maxLength={6}
+                onChange={(event) => social.setFriendInput(event.target.value)}
+                placeholder="친구 코드 6자리"
+                aria-label="친구 코드"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+              <button type="submit" disabled={loading || social.friendInput.length !== 6}>
+                추가
+              </button>
+            </form>
+            {friends.length > 0 && (
+              <ul className="rows">
+                {friends.map((friend) => (
+                  <li className="row friend-row" key={friend.id}>
+                    <span className="avatar">
+                      <img {...tileImg[friend.animal]} sizes="48px" alt="" draggable={false} />
+                      {friend.isOnline && <i aria-label="접속 중" />}
+                    </span>
+                    <div className="row-text">
+                      <strong>{friend.nickname}</strong>
+                      <small className="num">최고 {formatNumber(friend.bestScore)}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-quiet"
+                      aria-label={`${friend.nickname} 관리`}
+                      aria-expanded={managing === friend.id}
+                      onClick={() => setManaging(managing === friend.id ? "" : friend.id)}
+                    >
+                      <Icon name="more" />
+                    </button>
+                    {managing === friend.id && (
+                      <div className="friend-actions">
+                        <button
+                          type="button"
+                          onClick={() => void social.report(friend.id)}
+                          disabled={loading}
+                        >
+                          신고
+                        </button>
+                        <AskAgain
+                          label="차단"
+                          again="정말 차단"
+                          disabled={loading}
+                          onConfirm={() => void social.block(friend.id)}
+                        />
+                        <AskAgain
+                          label="삭제"
+                          again="정말 삭제"
+                          disabled={loading}
+                          onConfirm={() => void social.remove(friend.id)}
+                        />
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Group>
+
+          <GuildGroup social={social} currentUserId={currentUserId} />
+        </>
+      )}
     </Layout>
   );
 }

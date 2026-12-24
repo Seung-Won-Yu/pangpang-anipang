@@ -25,7 +25,9 @@ import {
 } from "./engine";
 import type { Mark } from "./goals";
 import {
-  FEVER_TRIGGER_COMBO,
+  FEVER_CELLS,
+  FEVER_GOOD_STEP,
+  FEVER_STEP,
   FREE_BOOSTERS,
   GAME_SECONDS,
   MAX_CLAWS,
@@ -39,11 +41,12 @@ import {
   type RunBoosters,
   type RunPerk,
   type RunStats,
-  comboMilestone,
+  comboBonus,
   comboPower,
   comboWindowMs,
   emptyRunStats,
   missionProgress,
+  skillScore,
 } from "./rules";
 
 export const SWAP_MS = 130;
@@ -56,8 +59,8 @@ const MAX_RIPPLE_MS = 230;
 export const SWEEP_MS = 22;
 /** 합쳐지기 직전에 숨을 고르는 시간 */
 export const FUSE_MS = 130;
-const HINT_MS = 3200;
-const COMBO_HINT_MS = 1500;
+/** 이만큼 멈춰 있으면 밀 곳을 알려 준다. 그 전에는 스스로 고르게 둔다 */
+const HINT_MS = 5000;
 const QUEUE_MS = 420;
 const MAX_SECONDS = GAME_SECONDS + 10;
 
@@ -96,6 +99,8 @@ export interface Hud {
   claws: number;
   missionValue: number;
   missionDone: boolean;
+  /** 미션을 마쳐 받은 점수 */
+  missionBonus: number;
   boosters: RunBoosters;
   /** 해머를 들고 깰 블록을 고르는 중 */
   aiming: boolean;
@@ -125,7 +130,6 @@ export type RushFx =
       combo: number;
       fever: boolean;
       power: number;
-      milestone: string | null;
       created: Special;
       /** 내려오는 집게의 세로줄과 출발 시각 */
       drops: { c: number; delay: number }[];
@@ -137,7 +141,7 @@ export type RushFx =
   | { type: "aim" }
   | { type: "smash" }
   | { type: "warn"; left: number }
-  | { type: "mission"; bonus: number }
+  | { type: "mission" }
   | { type: "mark"; text: string }
   | { type: "lead"; ahead: boolean }
   | { type: "fuse"; ids: [number, number]; at: Pos }
@@ -175,6 +179,8 @@ interface RushOptions {
   /** 가진 도움 아이템. 공짜로 주는 것을 다 쓴 뒤에 쓰고, 쓸 때마다 onSpend로 알린다. */
   owned?: Partial<RunBoosters>;
   onSpend?: (kind: BoosterKey) => void;
+  /** 멈춘 지 얼마 만에 밀 곳을 알려 줄지 */
+  hintMs?: number;
   onMove: (from: Pos, dir: "up" | "down" | "left" | "right") => void;
   onEnd: (result: RushResult) => void;
   now?: () => number;
@@ -266,6 +272,7 @@ export class Rush {
       claws: 0,
       missionValue: 0,
       missionDone: false,
+      missionBonus: 0,
       boosters: {
         hint: stock("hint"),
         shuffle: stock("shuffle"),
@@ -422,7 +429,14 @@ export class Rush {
   }
 
   pause() {
-    if (this.pausedAt !== null || this.dead) return;
+    if (this.dead) return;
+    // 이어서 하려는 참에 화면을 벗어나면 다시 멈춘 채로 둔다
+    if (this.hud.resuming) {
+      clearTimeout(this.timer);
+      this.set({ resuming: false });
+      this.flush();
+    }
+    if (this.pausedAt !== null) return;
     if (this.hud.phase !== "play" && this.hud.phase !== "ready") return;
     this.pausedAt = this.now();
     clearTimeout(this.timer);
@@ -530,7 +544,11 @@ export class Rush {
       this.perk.wideClaw,
     );
     const cells = cleared.flat().filter(Boolean).length;
-    const bonus = cells * 50 + coinHits * this.perk.coinValue;
+    // 끝까지 남긴 특수 인형은 콤보가 길수록 크게 쳐 준다. 지금 쓸지 남길지 고르게 하려는 것이다
+    const bonus =
+      cells * 50 +
+      coinHits * this.perk.coinValue +
+      Math.round(loaded.length * skillScore(this.hud.combo));
     this.set({ score: this.hud.score + bonus });
     const step = Math.min(110, 700 / loaded.length);
     const { wait, ids } = this.pop(cleared, (r, c) =>
@@ -544,7 +562,7 @@ export class Rush {
     const drops = loaded.flatMap((tile, i) =>
       tile.special === "claw" ? [{ c: tile.c, delay: i * step }] : [],
     );
-    this.emitPop(cleared, [3, 3], bonus, 0, loaded.length + 2, null, "none", drops);
+    this.emitPop(cleared, [3, 3], bonus, 0, loaded.length + 2, "none", drops);
     this.after(wait, () => {
       this.removeCleared(ids, 1, []);
       this.gravity();
@@ -738,7 +756,7 @@ export class Rush {
     if (this.hud.phase !== "play") return;
     if (this.shuffleRequested) this.reshuffle(false);
     else if (!findBestMove(this.view(true)) && !this.tappable()) this.reshuffle(true);
-    else this.armHint(this.hud.combo > 0 ? COMBO_HINT_MS : HINT_MS);
+    else this.armHint(this.options.hintMs ?? HINT_MS);
   }
 
   private clearGroups(groups: { cells: Pos[]; animal: Animal }[], moved: number[]) {
@@ -764,7 +782,6 @@ export class Rush {
         ...this.stats,
         specialCreates: this.stats.specialCreates + created.length,
         smileCreates: this.stats.smileCreates + count("smile"),
-        rainbowCreates: this.stats.rainbowCreates + count("rainbow"),
       };
     }
     this.blast(seed, {
@@ -855,16 +872,17 @@ export class Rush {
     if (!cells) return;
 
     const combo = this.hud.combo + 1 + (this.hud.combo ? 0 : this.perk.startCombo);
-    const milestone = comboMilestone(combo);
     const base = cells * blast.perCell;
-    const skill =
-      blast.created.length * 600 + (blast.groups >= 2 ? 800 : 0) + (blast.depth >= 3 ? 500 : 0);
+    // 길게 잇거나 두 줄을 한꺼번에 이은 매치. 아무 데나 셋씩 잇는 것보다 크게 쳐 준다
+    const good = blast.created.length + (blast.groups >= 2 ? 1 : 0);
+    // 저절로 이어진 연쇄는 운이므로 직접 민 매치에만 준다
+    const skill = blast.depth === 1 ? Math.round(good * skillScore(combo)) : 0;
     const gained =
       (base +
         Math.floor(base * comboPower(combo) * blast.comboRate) +
         coinHits * this.perk.coinValue +
-        (blast.groups ? skill : 0) +
-        (milestone?.bonus ?? 0)) *
+        skill +
+        comboBonus(combo)) *
       (fever ? 2 : 1);
 
     this.stats = {
@@ -872,7 +890,7 @@ export class Rush {
       matchedCells: this.stats.matchedCells + cells,
       specialTriggers: this.stats.specialTriggers + specialsTriggered,
     };
-    this.bumpCombo(combo, gained);
+    this.bumpCombo(combo, gained, good > 0);
 
     const seeds: Pos[] = [];
     seed.forEach((row, r) => row.forEach((on, c) => on && seeds.push([r, c])));
@@ -909,16 +927,7 @@ export class Rush {
     const created = blast.created.some((item) => item.special === "rainbow")
       ? "rainbow"
       : (blast.created[0]?.special ?? "none");
-    this.emitPop(
-      cleared,
-      at,
-      gained,
-      combo,
-      specialsTriggered,
-      milestone?.label ?? null,
-      created,
-      drops,
-    );
+    this.emitPop(cleared, at, gained, combo, specialsTriggered, created, drops);
     if (timeHits && this.hud.phase === "play") this.addTime(3 * timeHits);
     if (blast.groups && blast.depth === 1) this.tryLuck();
     this.checkMission();
@@ -961,7 +970,6 @@ export class Rush {
     gained: number,
     combo: number,
     power: number,
-    milestone: string | null,
     created: Special,
     drops: { c: number; delay: number }[],
   ) {
@@ -976,15 +984,15 @@ export class Rush {
       }
     this.stats = { ...this.stats, haul };
     const fever = this.hud.fever;
-    this.emit({ type: "pop", cells, at, gained, combo, fever, power, milestone, created, drops });
+    this.emit({ type: "pop", cells, at, gained, combo, fever, power, created, drops });
   }
 
-  private bumpCombo(combo: number, gained: number) {
+  private bumpCombo(combo: number, gained: number, good: boolean) {
     const span = comboWindowMs(combo) * this.perk.comboSpan;
     const comboUntil = this.time() + span;
     const again = this.perk.feverLuck > 0 && this.options.random() < this.perk.feverLuck;
-    const steps = (combo - this.hud.combo) * this.perk.feverCharge * (again ? 2 : 1);
-    const charge = this.hud.fever ? 0 : this.hud.feverCharge + steps;
+    const step = (good ? FEVER_GOOD_STEP : FEVER_STEP) * this.perk.feverCharge * (again ? 2 : 1);
+    const charge = this.hud.fever ? 0 : this.hud.feverCharge + step;
     this.set({
       score: this.hud.score + gained,
       combo,
@@ -995,7 +1003,7 @@ export class Rush {
     });
     this.watchCombo(comboUntil);
 
-    if (charge < FEVER_TRIGGER_COMBO) return;
+    if (charge < FEVER_CELLS) return;
     const feverUntil = this.time() + this.perk.feverMs;
     this.set({
       fever: true,
@@ -1026,9 +1034,10 @@ export class Rush {
     const value = missionProgress(this.mission, this.stats, feverCount, maxCombo);
     if (value !== this.hud.missionValue) this.set({ missionValue: value });
     if (missionDone || value < this.mission.goal) return;
-    this.stats = { ...this.stats, missionBonus: this.stats.missionBonus + this.mission.bonus };
-    this.set({ missionDone: true, score: score + this.mission.bonus });
-    this.emit({ type: "mission", bonus: this.mission.bonus });
+    const missionBonus = Math.max(this.mission.bonus, Math.round(score / 1000) * 100);
+    this.stats = { ...this.stats, missionBonus };
+    this.set({ missionDone: true, missionBonus, score: score + missionBonus });
+    this.emit({ type: "mission" });
   }
 
   // ---- 낙하 ----

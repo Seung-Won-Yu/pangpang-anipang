@@ -1,6 +1,6 @@
 /*
- * 로비와 결과. 두 화면은 같은 기계다. 위는 유리창, 빨간 턱 아래는 조작판이라 큰 단추가 늘 같은 자리에 온다.
- * 넓은 화면에서는 유리창이 왼쪽 전체, 조작판이 오른쪽 끝에 붙는다.
+ * 로비와 결과. 인형이 사는 기계 안이 화면을 가득 채우고, 누를 것은 그 위에 놓인 방석이다.
+ * 넓은 화면에서는 누를 것이 오른쪽 끝에 모인다.
  */
 
 .crash {
@@ -9,7 +9,6 @@
   align-content: center;
   gap: 8px;
   padding: var(--gutter);
-  color: var(--paper);
   text-align: center;
 }
 .crash h1 {
@@ -41,8 +40,7 @@
   display: grid;
   gap: 12px;
   width: 100%;
-  padding: 28px var(--gutter) max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, var(--mint-light), var(--mint) 45%);
+  padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
 }
 .dock > * {
   width: 100%;
@@ -51,13 +49,17 @@
 }
 /* 솟은 홈 칸이 들어올 자리를 남긴다 */
 .lobby .dock {
+  grid-area: 2 / 1;
   padding-bottom: 28px;
 }
+.lobby .tabs {
+  grid-area: 3 / 1;
+}
 
-/* ---- 로고. 유리 안쪽 위에 걸려 있다 ---- */
+/* ---- 로고. 인형 더미 위에 걸려 있다 ---- */
 
 .logo {
-  --logo: min(62vw, 32dvh, 300px);
+  --logo: min(74vw, 36dvh, 340px);
   position: absolute;
   top: max(64px, calc(env(safe-area-inset-top) + 56px));
   left: 50%;
@@ -78,13 +80,13 @@
   }
 }
 
-/* ---- 유리창 ---- */
+/* ---- 인형 더미 ---- */
 
 .glass {
   position: relative;
+  grid-area: 1 / 1 / -1 / -1;
   min-height: 0;
   overflow: hidden;
-  background: var(--night);
 }
 .pile {
   position: absolute;
@@ -93,13 +95,6 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 100%;
-}
-.glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(4 20 30 / 0.5), transparent 26%);
-  pointer-events: none;
 }
 .lobby-claw {
   --wide: min(47vw, 31dvh);
@@ -116,7 +111,7 @@
 /* 집게는 로고 뒤에서 내려온다 */
 .lobby-claw span {
   position: absolute;
-  inset: calc(max(64px, env(safe-area-inset-top) + 56px) + min(62vw, 32dvh, 300px) * 0.5) 0 0;
+  inset: calc(max(64px, env(safe-area-inset-top) + 56px) + min(74vw, 36dvh, 340px) * 0.5) 0 0;
 }
 /* 줄은 그림 위로도 이어져, 집게가 내려가도 끊기지 않는다 */
 .lobby-claw span::before {
@@ -159,9 +154,6 @@
   margin-inline: auto;
   padding: max(10px, env(safe-area-inset-top)) var(--gutter) 0;
 }
-.glass {
-  grid-area: 1 / 1;
-}
 .me {
   position: relative;
   display: flex;
@@ -177,10 +169,10 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 3px solid var(--bulb);
-  border-radius: 14px;
-  background: linear-gradient(180deg, #2f7d92, #174a5d);
-  box-shadow: 0 0 0 2px var(--night-deep);
+  border: 4px solid var(--paper);
+  border-radius: 18px;
+  background: var(--sky);
+  box-shadow: var(--lift);
 }
 .me-face img {
   width: 40px;
@@ -188,18 +180,20 @@
 }
 .me-level {
   position: absolute;
-  bottom: -6px;
-  left: 30px;
+  bottom: -8px;
+  left: 24px;
   min-width: 24px;
+  translate: -50%;
   height: 22px;
   padding: 2px 5px 0;
   border-radius: 99px;
-  background: var(--red);
-  box-shadow: 0 0 0 2px var(--night-deep);
-  color: #fff;
-  font-size: var(--t-14);
+  background: var(--night);
+  box-shadow: 0 0 0 2px var(--paper);
+  color: var(--bulb);
+  font-size: var(--t-12);
   line-height: 20px;
   text-align: center;
+  white-space: nowrap;
 }
 /* 좁은 화면에서는 얼굴과 레벨만 남긴다 */
 .me-text {
@@ -214,11 +208,8 @@
   margin-left: 12px;
   padding: 0 10px 0 28px;
   border-radius: 99px;
-  background: var(--night-deep);
-  box-shadow:
-    inset 0 0 0 2px #2b6072,
-    inset 0 5px 0 rgb(0 0 0 / 0.3);
-  color: #fff;
+  background: var(--paper);
+  box-shadow: var(--lift);
   white-space: nowrap;
 }
 .purse .art {
@@ -237,7 +228,7 @@
 .purse small {
   margin-left: auto;
   padding-top: 2px;
-  color: #a9c8cf;
+  color: var(--ink-soft);
   font-size: var(--t-12);
 }
 .purse .plus {
@@ -250,12 +241,11 @@
   background:
     linear-gradient(#fff, #fff) 50% / 12px 4px no-repeat,
     linear-gradient(#fff, #fff) 50% / 4px 12px no-repeat,
-    #1fa36b;
-  box-shadow: inset 0 -3px 0 #0f6b44;
+    var(--green);
 }
 @media (max-width: 340px) {
   .logo {
-    --logo: 52vw;
+    --logo: 58vw;
   }
   .purse .plus {
     display: none;
@@ -276,41 +266,36 @@ button.purse:active,
   transform: scale(0.93);
 }
 
-/* ---- 유리 양옆에 떠 있는 단추 ---- */
+/* ---- 더미 양옆의 작은 방석 ---- */
 
 .rail {
   position: absolute;
-  bottom: 20px;
-  left: 8px;
+  bottom: calc(312px + env(safe-area-inset-bottom));
+  left: 10px;
   z-index: 2;
   display: grid;
-  gap: 18px;
+  gap: 22px;
 }
 .rail.right {
-  right: 8px;
+  right: 10px;
   left: auto;
 }
 .rail button {
+  --hem: 24px;
   position: relative;
   display: grid;
   justify-items: center;
   width: 64px;
-  padding-bottom: 5px;
-  border-radius: 18px;
-  background: rgb(6 27 38 / 0.72);
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.14);
-  transition: transform 0.12s var(--out);
-}
-.rail button:active {
-  transform: scale(0.9);
+  padding-bottom: 9px;
+  border-radius: 20px;
+  box-shadow: var(--lift);
 }
 .rail .art {
   width: 54px;
   height: 54px;
-  margin-top: -8px;
+  margin-top: -12px;
 }
 .rail span {
-  color: #fff;
   font-size: var(--t-14);
   line-height: 1.15;
 }
@@ -325,7 +310,7 @@ button.purse:active,
     radial-gradient(circle at 50% 76%, #fff 0 1.8px, transparent 2.3px),
     linear-gradient(#fff, #fff) 50% 30% / 3.6px 7.5px no-repeat,
     var(--red);
-  box-shadow: 0 0 0 2px var(--night-deep);
+  box-shadow: 0 0 0 2px var(--paper);
   animation: nag 1.8s ease-in-out infinite;
 }
 @keyframes nag {
@@ -342,31 +327,26 @@ button.purse:active,
   }
 }
 
-/* ---- 조작판 ---- */
+/* ---- 누를 것 ---- */
 
-/* 기계에 붙은 종이 안내문 */
 .dock-lines {
+  --hem: 32px;
   display: grid;
-  padding-inline: 12px;
-  border-radius: var(--r-s);
-  background: var(--paper);
+  padding-inline: 16px;
+  border-radius: 26px;
+  box-shadow: var(--lift);
 }
 .quest {
+  --hem: 30px;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  min-height: 60px;
-  padding: 4px 14px 4px 8px;
-  border: 3px solid var(--night-deep);
-  border-radius: 18px;
-  background: var(--paper);
-  box-shadow: inset 0 -5px 0 #d9cfb2;
+  min-height: 64px;
+  padding: 4px 18px 4px 12px;
+  border-radius: 28px;
+  box-shadow: var(--lift);
   text-align: left;
-  transition: transform 0.12s var(--out);
-}
-.quest:active {
-  transform: scale(0.98);
 }
 .quest-text {
   display: grid;
@@ -391,10 +371,7 @@ button.purse:active,
   color: var(--green);
   font-size: var(--t-16);
 }
-.chute {
-  display: none;
-}
-/* 방금 누른 것이 안 될 때 까닭을 유리 위에 띄운다 */
+/* 방금 누른 것이 안 될 때 까닭을 더미 위에 띄운다 */
 .lobby-say {
   position: absolute;
   bottom: calc(100% + 12px);
@@ -443,12 +420,6 @@ button.purse:active,
 
 /* ---- 결과 ---- */
 
-/* 판이 끝나는 순간까지 밀던 손가락이 글자를 긁지 않게 한다 */
-.result {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
 .result-hero {
   position: relative;
   display: flex;
@@ -456,19 +427,18 @@ button.purse:active,
   align-items: center;
   min-height: 0;
   padding: max(20px, env(safe-area-inset-top)) var(--gutter) 0;
-  color: var(--paper);
   text-align: center;
 }
 /* 위에서 인형을 비추는 불빛 */
 .result-hero::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 -60%;
   z-index: -1;
   background: radial-gradient(
-    60% 70% at 50% 88%,
-    rgb(255 214 120 / 0.34),
-    rgb(255 214 120 / 0.08) 60%,
+    50% 45% at 50% 55%,
+    rgb(255 250 235 / 0.85),
+    rgb(255 250 235 / 0.25) 60%,
     transparent
   );
 }
@@ -483,6 +453,7 @@ button.purse:active,
   pointer-events: none;
 }
 .result-face {
+  position: relative;
   container-type: size;
   flex: 1 1 0;
   display: flex;
@@ -501,6 +472,38 @@ button.purse:active,
   transform-origin: 50% 100%;
   animation: arrive 0.6s var(--spring) both;
 }
+.result-face img:last-child {
+  position: relative;
+}
+/* 양옆에 둘씩. 바깥쪽일수록 작고 뒤에 앉는다 */
+.result-face .friend {
+  --far: min(58cqh, 25cqw);
+  position: absolute;
+  bottom: 2cqh;
+  left: calc(50% + var(--side) * var(--far));
+  z-index: 0;
+  height: 62%;
+  translate: -50%;
+  animation-delay: calc(0.12s + var(--i) * 0.07s);
+}
+.result-face .friend[data-far="true"] {
+  --far: min(98cqh, 41cqw);
+  bottom: 4cqh;
+  z-index: -1;
+  height: 52%;
+}
+/* 앉은 자리의 그림자 */
+.result-face::before {
+  content: "";
+  position: absolute;
+  bottom: -5cqh;
+  left: 50%;
+  z-index: -1;
+  width: min(230cqh, 100cqw);
+  height: 14cqh;
+  background: radial-gradient(closest-side, rgb(18 58 78 / 0.4), transparent);
+  translate: -50%;
+}
 /* 설 자리가 없으면 콩알만 하게 줄이지 않고 뺀다 */
 @container (max-height: 55px) {
   .result-face img {
@@ -511,6 +514,9 @@ button.purse:active,
   animation:
     arrive 0.6s var(--spring) both,
     cheer 0.62s 0.6s ease-in-out infinite;
+}
+.result.cheer .result-face .friend {
+  animation-delay: calc(0.12s + var(--i) * 0.07s), calc(0.72s + var(--i) * 0.13s);
 }
 @keyframes arrive {
   from {
@@ -536,10 +542,15 @@ button.purse:active,
   z-index: 1;
   display: flex;
   gap: 4px;
-  margin-top: 4px;
+  margin-block: 4px 8px;
 }
+/* 아직 못 딴 별은 바늘땀으로 자리만 표시한다 */
 .result-stars i:not(.on) {
-  filter: brightness(0) opacity(0.4);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 9l7 14.500 16 2.200-11.600 11.200 2.800 15.800L32 45.200l-14.200 7.500 2.800-15.800L9 25.700l16-2.200z' fill='%23123a4e' fill-opacity='.2' stroke='%23fff1da' stroke-width='3' stroke-dasharray='6 4.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    50% / contain no-repeat;
+}
+.result-stars i:not(.on) .art {
+  visibility: hidden;
 }
 .result-stars .on {
   animation: arrive 0.42s calc(0.3s + var(--n) * 0.16s) var(--spring) both;
@@ -552,17 +563,47 @@ button.purse:active,
   font-size: clamp(3rem, 17vw, 5rem);
   line-height: 1.05;
 }
+/* 로고처럼 흰 글자에 산호색 테두리 */
 .result.record .result-score {
-  color: var(--bulb);
+  color: #fff;
+  -webkit-text-stroke: 0.18em var(--red);
+  paint-order: stroke fill;
 }
 .result-hero p {
   z-index: 1;
-  color: #c3d5d8;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
   font-size: var(--t-14);
+}
+.result-hero p b {
+  color: var(--red-ink);
+}
+/* 새로 만난 동물이나 도착한 선물. 카드에서 가장 먼저 보인다 */
+.guest {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.guest img {
+  width: 40px;
+  height: 40px;
+}
+.guest b {
+  color: var(--red-ink);
+}
+.guest:active {
+  transform: scale(0.97);
 }
 .result .dock-lines {
   gap: 10px;
-  padding-block: 10px 12px;
+  padding-block: 14px 16px;
 }
 .facts {
   display: grid;
@@ -603,6 +644,14 @@ button.purse:active,
   justify-items: center;
   line-height: 1.2;
 }
+.haul em {
+  padding: 1px 6px 0;
+  border-radius: 99px;
+  background: var(--bulb);
+  color: var(--ink);
+  font-size: var(--t-12);
+  font-style: normal;
+}
 .haul img {
   width: 36px;
   height: 36px;
@@ -642,25 +691,15 @@ button.purse:active,
   pointer-events: none;
 }
 
-/* ---- 넓은 화면: 유리창은 왼쪽 전체, 조작판은 오른쪽 끝 ---- */
+/* ---- 넓은 화면: 왼쪽은 로고와 집게, 오른쪽 끝은 누를 것 ---- */
 
 /* 넓은 화면, 그리고 가로로 돌린 휴대폰 */
-@media (min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px) {
-  .screen .shelf::before {
-    inset: 0 auto 0 0;
-    width: 12px;
-    height: auto;
-    background: linear-gradient(
-      90deg,
-      var(--red-light) 0 2px,
-      var(--red) 2px 8px,
-      var(--red-deep) 8px
-    );
-  }
+@media (min-width: 900px) and (min-height: 560px), (min-width: 560px) and (max-height: 559px) {
   .lobby-grid,
   .result-grid {
-    --panel: clamp(400px, 32vw, 480px);
-    grid-template-columns: minmax(0, 1fr) var(--panel);
+    --panel: clamp(392px, 30vw, 460px);
+    --edge: clamp(16px, 2.8vw, 48px);
+    grid-template-columns: minmax(0, 1fr) var(--panel) var(--edge);
   }
   .lobby-grid {
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -668,23 +707,27 @@ button.purse:active,
   .result-grid {
     grid-template-rows: minmax(0, 1fr);
   }
+  /* 로고와 집게는 누를 것이 없는 왼쪽의 한가운데 온다 */
   .glass {
-    grid-area: 1 / 1 / -1;
+    --middle: calc((100% - var(--panel) - var(--edge)) / 2);
+    grid-area: 1 / 1 / -1 / -1;
   }
   .logo {
-    --logo: min(34vw, 58dvh);
-    top: 5dvh;
+    --logo: min(38vw, 62dvh);
+    top: 4dvh;
+    left: var(--middle);
   }
   .lobby-claw {
     --wide: min(23vw, 40dvh);
+    left: calc(var(--middle) + min(38vw, 62dvh) * 0.14);
   }
   .lobby-claw span {
-    top: calc(5dvh + min(34vw, 58dvh) * 0.5);
+    top: calc(4dvh + min(38vw, 62dvh) * 0.5);
   }
   .lobby-top {
     grid-area: 1 / 2;
     grid-template-columns: minmax(0, 1fr) auto auto 44px;
-    padding: 32px 32px 0 44px;
+    padding: 28px 0 0;
   }
   .me-text {
     display: grid;
@@ -706,33 +749,45 @@ button.purse:active,
   .purse {
     gap: 8px;
   }
+  .dock {
+    grid-column: 2;
+    align-content: safe center;
+    gap: 16px;
+    padding: 32px 0;
+  }
   .lobby .dock {
-    grid-area: 1 / 2 / -1;
+    grid-area: 2 / 2;
+    align-content: safe end;
     gap: 20px;
-    padding-bottom: 112px;
+    padding-bottom: 44px;
   }
   .lobby .tabs {
     grid-area: 3 / 2;
-    padding-inline: 32px 20px;
-    border-left: 12px solid var(--red-deep);
+    margin-bottom: 24px;
+    padding: 8px 12px;
+  }
+  .lobby .tabs::before {
+    inset: 0;
+    border-image-width: 32px;
   }
   .rail {
-    bottom: 32px;
-    left: 32px;
-    gap: 28px;
+    bottom: 40px;
+    left: 40px;
+    gap: 36px;
   }
   .rail.right {
-    right: 32px;
+    right: calc(var(--panel) + var(--edge) + 40px);
   }
   .rail button {
+    --hem: 34px;
     width: 92px;
-    padding-bottom: 8px;
-    border-radius: 24px;
+    padding-bottom: 14px;
+    border-radius: 30px;
   }
   .rail .art {
     width: 76px;
     height: 76px;
-    margin-top: -12px;
+    margin-top: -16px;
   }
   .rail span {
     font-size: var(--t-16);
@@ -740,60 +795,38 @@ button.purse:active,
   .dot {
     scale: 1.2;
   }
-  .dock {
-    align-content: safe center;
-    gap: 16px;
-    padding: 96px 32px 32px 44px;
-  }
-  .result .dock {
-    padding-top: 32px;
-  }
   .dock-lines {
-    padding-inline: 16px;
-    border-radius: var(--r-m);
+    --hem: 44px;
+    padding-inline: 24px;
+    border-radius: 36px;
+  }
+  .result .dock-lines {
+    padding-block: 24px;
   }
   .quest {
-    min-height: 80px;
-    padding-inline: 14px 20px;
+    --hem: 42px;
+    min-height: 88px;
+    padding-inline: 20px 28px;
+    border-radius: 38px;
     font-size: var(--t-20);
   }
   .quest-text small {
     font-size: var(--t-14);
   }
-  /* 뽑은 인형이 나오는 출구. 넓은 화면의 조작판에만 있다 */
-  .chute {
-    display: grid;
-    grid-template-rows: 100%;
-    place-items: end center;
-    /* 테두리 두 겹(8px)이 단추 폭을 넘지 않게 */
-    justify-self: center;
-    width: calc(100% - 16px);
-    height: min(24dvh, 220px);
-    margin-top: 12px;
-    overflow: hidden;
-    border: 6px solid var(--night-deep);
-    border-radius: 28px;
-    background: linear-gradient(180deg, #051720, #17485c);
-    box-shadow:
-      0 0 0 4px #f8f3e6,
-      0 0 0 8px var(--night-deep);
-  }
-  .chute img {
-    width: auto;
-    height: 118%;
-    translate: 0 26%;
-  }
   .dock .btn-primary.start small {
     font-size: var(--t-20);
   }
   .dock .btn-primary.start {
-    min-height: 148px;
-    border-radius: 32px;
-    font-size: 4rem;
+    --hem: 64px;
+    min-height: 152px;
+    border-radius: 58px;
+    font-size: 4.5rem;
   }
   .result .dock .btn-primary.start {
+    --hem: 52px;
     min-height: 112px;
-    font-size: 2.75rem;
+    border-radius: 48px;
+    font-size: var(--t-44);
   }
   .hearts {
     font-size: var(--t-16);
@@ -801,21 +834,19 @@ button.purse:active,
   .result-hero {
     padding-top: 6dvh;
   }
+  /* 인형들이 앉은 바닥 */
+  .result > .scene::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 15dvh;
+    background: linear-gradient(180deg, rgb(48 130 165 / 0.45), rgb(95 180 211 / 0.1));
+  }
   /* 신나서 뛰어도 위의 글자를 가리지 않는 만큼 띄운다 */
   .result-face {
-    padding-top: 7dvh;
-  }
-  .result-face {
     max-height: 56dvh;
-  }
-  /* 인형이 서 있는 바닥 */
-  .result-grid .result-hero::after {
-    content: "";
-    align-self: stretch;
-    flex: none;
-    height: 9dvh;
-    margin-inline: calc(var(--gutter) * -1);
-    background: linear-gradient(180deg, #25586d, #143d50);
+    margin-bottom: 9dvh;
+    padding-top: 7dvh;
   }
   .result-score {
     font-size: 8rem;
@@ -831,7 +862,7 @@ button.purse:active,
   }
 }
 
-/* 조작판이 좁으면 이름이 잘리므로 얼굴과 레벨만 둔다 */
+/* 오른쪽 칸이 좁으면 이름이 잘리므로 얼굴과 레벨만 둔다 */
 @media (max-width: 1399px) {
   .me-text {
     display: none;
@@ -845,7 +876,35 @@ button.purse:active,
   }
 }
 /* 짧은 세로 화면: 별과 단추를 줄이고, 그래도 넘치면 점수를 자르지 않고 스크롤한다 */
-@media (max-width: 639px) and (max-height: 700px) {
+@media (max-width: 559px) and (max-height: 700px) {
+  .lobby .dock {
+    gap: 8px;
+    padding-bottom: 22px;
+  }
+  .lobby .dock .btn-primary.start {
+    --hem: 34px;
+    gap: 2px;
+    min-height: 80px;
+    font-size: 2rem;
+  }
+  .lobby .dock .btn-primary.start small {
+    font-size: var(--t-14);
+  }
+  .quest {
+    min-height: 56px;
+  }
+  .rail {
+    bottom: calc(262px + env(safe-area-inset-bottom));
+    left: 6px;
+    gap: 20px;
+  }
+  .rail.right {
+    right: 6px;
+  }
+  .rail button {
+    width: 58px;
+    padding-bottom: 7px;
+  }
   .result-grid {
     grid-template-rows: minmax(min-content, 1fr) auto;
     overflow-y: auto;
@@ -862,42 +921,44 @@ button.purse:active,
   }
   .result .dock {
     gap: 8px;
-    padding-top: 24px;
+    padding-top: 8px;
   }
   .result .dock .btn-primary.start {
-    min-height: 64px;
+    --hem: 32px;
+    min-height: 68px;
     font-size: var(--t-28);
   }
 }
-@media (max-width: 639px) and (max-height: 600px) {
+@media (max-width: 559px) and (max-height: 600px) {
   .result-score {
     font-size: 2.5rem;
   }
 }
 
 /* 가로로 돌린 휴대폰: 같은 배치를 낮은 높이에 맞춘다 */
-@media (min-width: 640px) and (max-height: 559px) {
+@media (min-width: 560px) and (max-height: 559px) {
   .lobby-grid,
   .result-grid {
-    --panel: minmax(0, 360px);
+    --panel: 340px;
+    --edge: max(16px, env(safe-area-inset-right));
   }
   .lobby-top {
-    padding: 10px max(16px, env(safe-area-inset-right)) 0 28px;
+    padding: 10px 0 0;
   }
   .me-text {
     display: none;
   }
   .dock {
     gap: 8px;
-    overflow-y: auto;
-    padding: 64px max(16px, env(safe-area-inset-right)) 8px 28px;
+    padding: 8px 0;
   }
   .lobby .dock {
     gap: 10px;
-    padding-bottom: 68px;
+    padding-bottom: 16px;
   }
   .lobby .tabs {
-    padding-inline: 16px max(4px, env(safe-area-inset-right));
+    margin-bottom: 8px;
+    padding: 4px 8px;
   }
   .rail {
     bottom: 12px;
@@ -905,12 +966,13 @@ button.purse:active,
     gap: 16px;
   }
   .rail.right {
-    right: 12px;
+    right: calc(var(--panel) + var(--edge) + 16px);
   }
   .rail button {
+    --hem: 22px;
     width: 60px;
-    padding-bottom: 4px;
-    border-radius: 16px;
+    padding-bottom: 7px;
+    border-radius: 20px;
   }
   .rail .art {
     width: 44px;
@@ -923,24 +985,29 @@ button.purse:active,
   .dot {
     scale: 1;
   }
-  .chute {
-    display: none;
-  }
   .quest {
-    min-height: 52px;
+    --hem: 26px;
+    min-height: 56px;
+    padding-inline: 12px 18px;
+    border-radius: 24px;
     font-size: var(--t-16);
   }
   .quest-text small {
     font-size: var(--t-12);
   }
   .result .dock {
-    padding-top: 12px;
-  }
-  .result .dock {
     gap: 5px;
+    overflow-y: auto;
+  }
+  .result .dock-lines {
+    --hem: 26px;
+    padding: 12px 16px;
+    border-radius: 24px;
   }
   .result .dock .btn-primary.start {
-    min-height: 52px;
+    --hem: 27px;
+    min-height: 54px;
+    border-radius: 26px;
   }
   .result .growth {
     gap: 3px;
@@ -953,8 +1020,9 @@ button.purse:active,
     font-size: var(--t-14);
   }
   .dock .btn-primary.start {
-    min-height: 72px;
-    border-radius: 20px;
+    --hem: 36px;
+    min-height: 76px;
+    border-radius: 34px;
     font-size: var(--t-28);
   }
   .result .dock .btn-primary.start {
@@ -975,6 +1043,9 @@ button.purse:active,
   }
   .result-hero {
     padding-top: 12px;
+  }
+  .result-face {
+    margin-bottom: 12px;
   }
   .result-score {
     font-size: 3.5rem;

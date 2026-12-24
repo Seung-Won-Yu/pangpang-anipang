@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react";
+import { ownedCloths } from "@/lib/dolls";
 import type { PlayerProfile, PlayerStats } from "@/lib/player";
+import type { Rival, RivalLevel } from "@/lib/versus";
 import { Art } from "./ArtIcon";
 import { RollingNumber } from "./PlayScreen";
 import type { Animal } from "./engine";
 import { Icon } from "./icons";
 import { CollectionPanel } from "./menu/CollectionPanel";
-import { DailyPanel } from "./menu/DailyPanel";
+import { DailyPanel, type Quest } from "./menu/DailyPanel";
 import { PassPanel } from "./menu/PassPanel";
 import { ProfilePanel } from "./menu/ProfilePanel";
 import { ShopPanel } from "./menu/ShopPanel";
@@ -13,6 +15,7 @@ import { SocialPanel } from "./menu/SocialPanel";
 import { WorldPanel } from "./menu/WorldPanel";
 import { type Notice, Toast } from "./menu/parts";
 import { formatNumber, type LobbyRoute } from "./rules";
+import { SOCIAL_LABEL } from "./tabs";
 import type { Rewards } from "./useRewards";
 import type { Social } from "./useSocial";
 import "./panels.css";
@@ -24,7 +27,7 @@ const TITLE: Record<Exclude<LobbyRoute, "home">, string> = {
   pass: "패스",
   shop: "상점",
   collection: "도감",
-  social: "친구",
+  social: SOCIAL_LABEL,
 };
 
 export function LobbyMetaScreen({
@@ -32,12 +35,15 @@ export function LobbyMetaScreen({
   player,
   stars,
   hearts,
+  heartWait,
+  quest,
   mainCharacter,
   nickname,
   rewards,
   profileStats,
   profileStatsLoading,
   social,
+  rivals,
   versusStarting,
   notice,
   canStart,
@@ -53,12 +59,17 @@ export function LobbyMetaScreen({
   player: PlayerProfile | null;
   stars: number;
   hearts: number;
+  /** 다음 하트까지 남은 시간. 가득이면 없다 */
+  heartWait: string | null;
+  /** 오늘의 도전 */
+  quest: Quest;
   mainCharacter: Animal;
   nickname: string;
   rewards: Rewards;
   profileStats: PlayerStats | null;
   profileStatsLoading: boolean;
   social: Social;
+  rivals: Rival[];
   versusStarting: boolean;
   notice: Notice;
   canStart: boolean;
@@ -68,7 +79,7 @@ export function LobbyMetaScreen({
   onNicknameChange: (value: string) => void;
   onSaveNickname: () => void;
   onOpenShop: () => void;
-  onStartVersus: () => void;
+  onStartVersus: (level?: RivalLevel) => void;
 }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -113,13 +124,17 @@ export function LobbyMetaScreen({
               progress={rewards.stages}
               mainCharacter={mainCharacter}
               hearts={hearts}
+              heartWait={heartWait}
               canStart={canStart}
               onPlay={onPlayStage}
+              onOpenShop={onOpenShop}
+              onNotify={onNotify}
             />
           )}
           {route === "daily" && (
             <DailyPanel
               status={rewards.checkin}
+              quest={quest}
               weeklyStatus={rewards.weekly}
               mainCharacter={mainCharacter}
               ready={Boolean(player)}
@@ -142,6 +157,7 @@ export function LobbyMetaScreen({
               player={player}
               stars={stars}
               hearts={hearts}
+              heartWait={heartWait}
               onPurchaseItem={(item) => void rewards.buy(item)}
               onClaimAdReward={() => void rewards.watchAd()}
             />
@@ -149,23 +165,32 @@ export function LobbyMetaScreen({
           {route === "social" && (
             <SocialPanel
               social={social}
+              rivals={rivals}
               currentUserId={player?.uid ?? ""}
               mainCharacter={mainCharacter}
               hearts={hearts}
+              heartWait={heartWait}
+              onOpenShop={onOpenShop}
               canStart={canStart}
               versusStarting={versusStarting}
               onNotify={onNotify}
               onStartVersus={onStartVersus}
             />
           )}
-          {route === "collection" && rewards.dex.length > 0 && (
+          {route === "collection" && player && rewards.dolls && rewards.dex.length > 0 && (
             <CollectionPanel
+              dolls={rewards.dolls}
+              cloths={ownedCloths(rewards.dolls, player)}
               characters={rewards.dex}
               pass={rewards.pass}
               mainCharacter={mainCharacter}
               stars={stars}
               onSetMainCharacter={(animal) => void rewards.chooseMain(animal)}
               onLevelUpCharacter={(character) => void rewards.levelUp(character)}
+              onClaimGathered={(animal) => void rewards.claimGathered(animal)}
+              onPickCloth={rewards.pickCloth}
+              onChangeOutfit={rewards.changeOutfit}
+              onNotify={onNotify}
             />
           )}
         </div>
