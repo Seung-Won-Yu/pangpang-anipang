@@ -94,7 +94,7 @@ export function LobbyHome(props: LobbyHomeProps) {
               type="button"
               className="icon-button"
               onClick={props.onAccount}
-              aria-label="계정"
+              aria-label="계정과 설정"
             >
               <Icon name="person" />
             </button>

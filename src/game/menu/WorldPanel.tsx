@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type StageProgress, STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { WorldMap } from "../WorldMap";
 import type { Animal } from "../engine";
-import { STAGE_COUNT, stageGoals } from "../goals";
+import { STAGE_COUNT, stageGoals, stageOf } from "../goals";
 import { Icon } from "../icons";
 import { Layout, Group } from "./parts";
 import { formatNumber } from "../rules";
@@ -23,6 +23,7 @@ export function WorldPanel({
   const [picked, setPicked] = useState<number | null>(null);
   const stage = picked ?? Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
   const stars = progress?.stars[String(stage)] ?? 0;
+  const reached = Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
   const total = Object.values(progress?.stars ?? {}).reduce((sum, value) => sum + value, 0);
 
   return (
@@ -37,6 +38,7 @@ export function WorldPanel({
       }
     >
       <Group title={`스테이지 ${stage}`} note={`모은 별 ${total} / ${STAGE_COUNT * 3}`}>
+        <p className="stage-note">{stageOf(stage).note}</p>
         <ol className="stage-goals" aria-label="별을 받는 점수">
           {stageGoals(stage).map((goal, i) => (
             <li key={goal} className={i < stars ? "on" : ""}>
@@ -55,7 +57,16 @@ export function WorldPanel({
             : "별을 모두 딴 스테이지예요."}
         </p>
       </Group>
-      <div className="actions one">
+      <div className="actions turn">
+        <button
+          type="button"
+          className="btn-turn"
+          onClick={() => setPicked(stage - 1)}
+          disabled={stage <= 1}
+          aria-label="이전 스테이지"
+        >
+          <Icon name="back" />
+        </button>
         <button
           type="button"
           className="btn-primary"
@@ -63,6 +74,15 @@ export function WorldPanel({
           disabled={!canStart}
         >
           {hearts > 0 ? (stars > 0 ? "다시 도전" : "도전") : "하트 없음"}
+        </button>
+        <button
+          type="button"
+          className="btn-turn next"
+          onClick={() => setPicked(stage + 1)}
+          disabled={stage >= reached}
+          aria-label="다음 스테이지"
+        >
+          <Icon name="back" />
         </button>
       </div>
     </Layout>

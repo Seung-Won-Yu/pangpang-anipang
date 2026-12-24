@@ -26,15 +26,18 @@ const newId = () => nextId++;
 const rand = <T>(arr: readonly T[], random: RandomSource = Math.random): T =>
   arr[Math.floor(random() * arr.length)];
 
-export function makeCell(animal?: Animal, special: Special = "none", random = Math.random): Cell {
-  return { id: newId(), animal: animal ?? rand(ANIMALS, random), special };
+export function makeCell(random: RandomSource, animals: readonly Animal[] = ANIMALS): Cell {
+  return { id: newId(), animal: rand(animals, random), special: "none" };
 }
 
-export function createBoard(random: RandomSource = Math.random): Cell[][] {
+export function createBoard(
+  random: RandomSource = Math.random,
+  animals: readonly Animal[] = ANIMALS,
+): Cell[][] {
   let board: Cell[][];
   do {
     board = Array.from({ length: ROWS }, () =>
-      Array.from({ length: COLS }, () => makeCell(undefined, "none", random)),
+      Array.from({ length: COLS }, () => makeCell(random, animals)),
     );
     // strip starting matches
     for (let r = 0; r < ROWS; r++) {
@@ -47,7 +50,7 @@ export function createBoard(random: RandomSource = Math.random): Cell[][] {
             board[r][c].animal === board[r - 1][c].animal &&
             board[r][c].animal === board[r - 2][c].animal)
         ) {
-          board[r][c] = makeCell(undefined, "none", random);
+          board[r][c] = makeCell(random, animals);
         }
       }
     }
@@ -135,6 +138,10 @@ function hasAnyMove(board: Grid): boolean {
   return findBestMove(board) !== null;
 }
 
+/** 지금 보드에 있는 동물. */
+const present = (board: Grid) =>
+  ANIMALS.filter((animal) => board.some((row) => row.some((cell) => cell?.animal === animal)));
+
 /** Expand cleared cells based on special blocks they touch. */
 export function expandSpecials(
   board: Grid,
@@ -173,7 +180,7 @@ export function expandSpecials(
         }
         if (cell.special === "rainbow") {
           specialsTriggered++;
-          const target = rainbowTargets?.get(cell.id) ?? rand(ANIMALS, random);
+          const target = rainbowTargets?.get(cell.id) ?? rand(present(board), random);
           for (let nr = 0; nr < ROWS; nr++)
             for (let nc = 0; nc < COLS; nc++) {
               if (!cleared[nr][nc] && board[nr][nc]?.animal === target) {
@@ -222,11 +229,21 @@ export function expandSpecials(
   return { cleared, specialsTriggered, coinHits, timeHits };
 }
 
-/** Decide if a match group should produce a special block. */
-export function specialFromMatch(size: number): Special {
-  if (size >= 5) return "rainbow";
-  if (size === 4) return "smile";
-  return "none";
+/** 이은 모양이 무엇을 만드는지 정한다. 한 줄 5개는 캡슐, 꺾인 5개는 집게, 4개는 웃는 인형. */
+export function specialFromMatch(cells: readonly Pos[]): Special {
+  if (cells.length < 4) return "none";
+  if (cells.length === 4) return "smile";
+  const longest = (line: 0 | 1) =>
+    Math.max(
+      ...cells.map((from) => {
+        let n = 1;
+        const step = (k: number) =>
+          cells.some((to) => to[line] === from[line] && to[1 - line] === from[1 - line] + k);
+        while (step(n)) n++;
+        return n;
+      }),
+    );
+  return longest(0) >= 5 || longest(1) >= 5 ? "rainbow" : "claw";
 }
 
 /** Find connected match groups in cleared map. */

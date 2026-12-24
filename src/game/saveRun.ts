@@ -72,6 +72,7 @@ export async function saveRun(
         maxCombo,
         specialTriggers: stats.specialTriggers,
         feverCount,
+        ranked: !stage,
       });
       if (versus) {
         try {
@@ -104,6 +105,7 @@ export async function saveRun(
     }
   }
 
+  if (stage) return trouble || "보상을 저장했어요";
   try {
     const entry = await saveScore({
       runId: match.matchId,

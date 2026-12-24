@@ -207,6 +207,16 @@
 .account-link-button.linked strong {
   color: var(--green);
 }
+.account-modal button.pref {
+  gap: 8px;
+  padding: var(--jua) 0 0;
+  background: none;
+  font-size: var(--t-16);
+}
+.account-prefs .prefs {
+  justify-content: space-between;
+}
+.account-prefs,
 .account-notification-panel,
 .account-restore-panel {
   padding-top: 12px;
@@ -345,6 +355,11 @@
   display: grid;
   justify-items: center;
   gap: 8px;
+}
+.special-demo .shape {
+  width: 60px;
+  height: 36px;
+  fill: var(--bulb);
 }
 .special-demo .tile-body {
   width: 72px;

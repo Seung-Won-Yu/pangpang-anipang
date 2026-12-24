@@ -46,6 +46,8 @@ interface RunProgressPatch {
   maxCombo: number;
   specialTriggers: number;
   feverCount: number;
+  /** 최고 기록으로 남길 판인지. 규칙이 다른 월드 판은 뺀다 */
+  ranked: boolean;
 }
 
 export interface PlayerProfile {
@@ -722,11 +724,11 @@ export async function refundHeart(profile: PlayerProfile) {
 export async function recordRunProgress(
   profile: PlayerProfile,
   progress: PlayerProgressState,
-  run: RunProgressPatch,
+  { ranked, ...run }: RunProgressPatch,
 ) {
   if (profile.authMode === "firebase") {
     const result = await callPlayerFunction<
-      { progress: PlayerProgressState; run: RunProgressPatch },
+      { progress: PlayerProgressState; run: Omit<RunProgressPatch, "ranked"> },
       { profile: PlayerProfile }
     >("recordRunProgress", { progress, run });
     if (result) return result.profile;
@@ -750,7 +752,7 @@ export async function recordRunProgress(
     streak: progress.streak,
     lastDailyKey: progress.lastDailyKey,
     completedDailyKeys: progress.completedDailyKeys,
-    bestScore: Math.max(profile.bestScore, Math.round(run.score)),
+    bestScore: ranked ? Math.max(profile.bestScore, Math.round(run.score)) : profile.bestScore,
     totalScore: profile.totalScore + Math.max(0, Math.round(run.score)),
     totalPlays: profile.totalPlays + 1,
     totalMatches: profile.totalMatches + Math.max(0, Math.round(run.matchedCells)),

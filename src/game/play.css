@@ -403,6 +403,37 @@
   border-color: var(--bulb);
 }
 
+/* ---- 집게가 터지면 세로줄을 타고 내려왔다가 인형을 물고 올라간다 ---- */
+
+.board-claws {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.claw-arm {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  width: calc(var(--cell) * 1.9);
+  height: calc(100% + var(--cell) * 0.3);
+  transform: translate(-50%, -100%);
+}
+/* 그림 위로 이어지는 줄 */
+.claw-arm::before {
+  content: "";
+  position: absolute;
+  inset: 0 47.65% calc(var(--cell) * 2.36);
+  background: linear-gradient(90deg, #8f9b9b, #e6ecec 42%, #97a3a3);
+}
+.claw-arm img {
+  width: 100%;
+  height: auto;
+}
+
 /* ---- 특수 블록: 불이 들어온 자리는 '특별하다', 표시는 '어디가 터지는지' ---- */
 
 .tile-body.lit img {
@@ -506,6 +537,38 @@
     opacity: 0;
     transform: scale(1.7);
   }
+}
+
+/* 판이 열리는 동안 기계의 특징을 적은 쪽지. 숫자 세기 아래에 붙는다 */
+.stage-card {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 88%;
+  padding: 12px 20px 10px;
+  border-radius: var(--r-m);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0;
+  translate: -50% 12px;
+  transition:
+    opacity 0.2s,
+    translate 0.2s var(--out);
+  pointer-events: none;
+}
+.stage-card[data-on="true"] {
+  opacity: 1;
+  translate: -50%;
+}
+.stage-card b {
+  color: var(--red-ink);
+  font-size: var(--t-14);
 }
 
 /* ---- 조작판 ---- */
@@ -643,6 +706,9 @@
 }
 .pause-sheet .btn-primary {
   max-width: 280px;
+}
+.pause-sheet .prefs {
+  margin-top: 4px;
 }
 
 /* ---- 피버: 불을 끄고 전구만 남긴다 ---- */

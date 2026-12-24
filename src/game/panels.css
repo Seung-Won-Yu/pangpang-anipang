@@ -357,6 +357,27 @@ img.item {
 .actions.one {
   grid-template-columns: 1fr;
 }
+.actions.turn {
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+}
+.btn-turn {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border-radius: 16px;
+  background: var(--cream);
+  color: var(--ink);
+  transition: transform 0.12s var(--out);
+}
+.btn-turn.next .icon {
+  transform: scaleX(-1);
+}
+.btn-turn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.btn-turn:disabled {
+  color: #b7ab8a;
+}
 .actions .btn-secondary {
   display: flex;
   align-items: center;
@@ -472,7 +493,7 @@ img.item {
 
 /* 문방구 앞 바닥에 분필로 그린 사방치기 */
 .meta-panel.world {
-  grid-template-rows: minmax(400px, 1fr) auto;
+  grid-template-rows: minmax(min(400px, 56dvh), 1fr) auto;
 }
 .world-map {
   --chalk: #f7f1df;
@@ -553,6 +574,22 @@ img.item {
 }
 .stop.now span {
   display: none;
+}
+.stage-note {
+  font-size: var(--t-20);
+  line-height: 1.3;
+}
+@media (max-height: 700px) {
+  .meta-panel.world .meta-sheet {
+    gap: 16px;
+    padding-top: 20px;
+  }
+  .stage-note {
+    font-size: var(--t-16);
+  }
+  .meta-panel.world .quiet {
+    display: none;
+  }
 }
 .stage-goals {
   display: grid;

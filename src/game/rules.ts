@@ -1,4 +1,5 @@
 import type { CharacterDexEntry } from "@/lib/liveOps";
+import type { Animal } from "./engine";
 import {
   MAX_CHARACTER_LEVEL,
   type AuthProviderId,
@@ -56,6 +57,8 @@ export interface RunStats {
   smileCreates: number;
   rainbowCreates: number;
   missionBonus: number;
+  /** 동물마다 뽑은 수 */
+  haul: Record<Animal, number>;
 }
 type MissionMetric =
   | "matchedCells"
@@ -251,11 +254,12 @@ export const onboardingSteps: OnboardingStep[] = [
   },
   {
     title: "특수 블록을 만드세요",
-    detail: "더 많이 이을수록 강한 블록이 나와요. 특수 블록끼리 맞바꾸면 합쳐져서 더 크게 터져요.",
+    detail:
+      "이은 모양에 따라 다른 블록이 나와요. 캡슐과 집게는 눌러서 쓰고, 특수 블록끼리 맞바꾸면 합쳐져요.",
     tips: [
-      "4개를 이으면 둘레 8칸이 터지는 블록",
-      "5개를 이으면 한 동물을 모두 지우는 블록. 누르거나 지울 동물 쪽으로 미세요",
-      "집게를 누르면 세로줄과 맨 아랫줄이 터져요",
+      "4개를 이으면 웃는 인형. 둘레 8칸이 함께 터져요",
+      "한 줄로 5개를 이으면 캡슐. 한 동물을 모두 뽑아요",
+      "꺾어서 5개를 이으면 집게. 세로줄과 맨 아랫줄을 훑어요",
     ],
   },
 ];
@@ -267,6 +271,7 @@ export const emptyRunStats = (): RunStats => ({
   smileCreates: 0,
   rainbowCreates: 0,
   missionBonus: 0,
+  haul: { puppy: 0, cat: 0, rabbit: 0, bear: 0, panda: 0, chick: 0 },
 });
 
 /** 매 판 공짜로 주는 도움 아이템. 가진 아이템보다 먼저 쓴다. */
@@ -296,6 +301,10 @@ export interface RunPerk {
   feverCharge: number;
   /** 콤보 하나에 피버가 한 번 더 찰 확률 */
   feverLuck: number;
+  /** 코인 블록 하나의 점수 */
+  coinValue: number;
+  /** 코인 블록이 나오는 배수 */
+  coinLuck: number;
 }
 
 export const NO_PERK: RunPerk = {
@@ -309,6 +318,8 @@ export const NO_PERK: RunPerk = {
   feverMs: FEVER_DURATION_MS,
   feverCharge: 1,
   feverLuck: 0,
+  coinValue: 200,
+  coinLuck: 1,
 };
 export const MAX_LUCKY_TIMES = 2;
 

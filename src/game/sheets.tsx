@@ -7,6 +7,7 @@ import type { Animal } from "./engine";
 import { accountProviderLabels, formatNumber, onboardingSteps } from "./rules";
 import { Sheet } from "./Sheet";
 import { Icon } from "./icons";
+import { PrefSwitches } from "./PrefSwitches";
 import "./sheets.css";
 
 const accountLinkOptions: { key: AccountProviderKey; providerId: AuthProviderId; label: string }[] =
@@ -176,13 +177,17 @@ export function AccountModal({
   ];
 
   return (
-    <Sheet title="계정" note={providerSummary} className="account-modal" onClose={onClose}>
+    <Sheet title="계정과 설정" note={providerSummary} className="account-modal" onClose={onClose}>
       <div className="account-summary">
         <span>내 ID</span>
         <button type="button" onClick={onCopyId} disabled={!player} aria-label="내 ID 복사">
           <Icon name="copy" size={18} />
           {player ? player.uid.slice(-10).toUpperCase() : "준비 중"}
         </button>
+      </div>
+
+      <div className="account-prefs">
+        <PrefSwitches />
       </div>
 
       <div className="account-link-list">
@@ -399,12 +404,25 @@ function OnboardingVisual({ step }: { step: number }) {
       <div className="special-demo">
         {(
           [
-            ["cat", "smile", "4개를 이으면"],
-            ["panda", "rainbow", "5개를 이으면"],
-            ["bear", "claw", "레벨 3부터"],
+            ["cat", "smile", "한 줄 4개", "0 1 2 3"],
+            ["panda", "rainbow", "한 줄 5개", "0 1 2 3 4"],
+            ["bear", "claw", "꺾어서 5개", "0 1 2 7 12"],
           ] as const
-        ).map(([animal, special, label]) => (
+        ).map(([animal, special, label, shape]) => (
           <div key={special}>
+            <svg className="shape" viewBox="0 0 50 30" aria-hidden="true">
+              {shape.split(" ").map((spot) => (
+                <circle
+                  key={spot}
+                  cx={
+                    (Number(spot) % 5) * 10 +
+                    (special === "claw" ? 15 : special === "smile" ? 10 : 5)
+                  }
+                  cy={special === "claw" ? Math.floor(Number(spot) / 5) * 10 + 5 : 15}
+                  r="4"
+                />
+              ))}
+            </svg>
             <div className={`tile-body lit ${special}`}>
               <span className={`mark-ring ${special}`} />
               <img {...tileImg[animal]} sizes="72px" alt="" draggable={false} />

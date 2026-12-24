@@ -6,12 +6,15 @@ import yellowButton from "@/assets/button/yellow.webp";
 import { bodyImg, joyImg, sadImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
-import { stageGoals } from "./goals";
+import { stageGoals, stageOf } from "./goals";
 import { Icon, type IconName } from "./icons";
 import type { Rush } from "./rush";
 import { type BoosterKey, FEVER_TRIGGER_COMBO, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
-import { isSoundOn, setSound, sfx, unlockSound } from "./sound";
+import { playMusic } from "./music";
+import { PrefSwitches } from "./PrefSwitches";
+import { usePref } from "./prefs";
+import { sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
 import "./play.css";
 
@@ -25,7 +28,6 @@ const boosters: { key: BoosterKey; icon: IconName; label: string; push: string }
 /** 판이 진행되는 화면. 구간마다 필요한 값만 구독해서 보드와 따로 다시 그린다. */
 export const PlayScreen = memo(function PlayScreen({
   rush,
-  specialsUnlocked,
   best,
   stage,
   rival,
@@ -33,7 +35,6 @@ export const PlayScreen = memo(function PlayScreen({
   onQuit,
 }: {
   rush: Rush;
-  specialsUnlocked: boolean;
   buddy: Animal;
   best: number;
   /** 도전 중인 월드 스테이지 */
@@ -61,12 +62,15 @@ export const PlayScreen = memo(function PlayScreen({
       if (fx.type === "warn") sfx.warn();
       if (fx.type === "timeup") sfx.end();
       if (fx.type === "smash") sfx.smash();
+      if (fx.type === "fuse") sfx.fuse();
       if (fx.type === "mark") sfx.record();
       if (fx.type === "lead" && fx.ahead) sfx.reward();
       if (fx.type === "time" && fx.lucky) sfx.special();
     });
+    const quiet = playMusic(rush);
     rush.start();
     return () => {
+      quiet();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("keydown", key);
       off();
@@ -97,13 +101,14 @@ export const PlayScreen = memo(function PlayScreen({
         <div className="play-board">
           <Buddy rush={rush} animal={buddy} />
           <Board rush={rush} />
+          {stage && <StageCard rush={rush} stage={stage} />}
           <Announcer rush={rush} rival={rival} />
           <PauseSheet rush={rush} back={stage ? "월드" : "로비"} onQuit={onQuit} />
         </div>
         <footer className="play-foot">
           <MissionLine rush={rush} />
           <Boosters rush={rush} />
-          {specialsUnlocked && <ClawGauge rush={rush} />}
+          {rush.bonus && <ClawGauge rush={rush} />}
         </footer>
       </div>
     </main>
@@ -111,7 +116,7 @@ export const PlayScreen = memo(function PlayScreen({
 });
 
 function SoundButton() {
-  const [on, setOn] = useState(isSoundOn);
+  const [on, toggle] = usePref("sound");
   return (
     <button
       type="button"
@@ -119,10 +124,8 @@ function SoundButton() {
       aria-pressed={on}
       aria-label={on ? "소리 끄기" : "소리 켜기"}
       onClick={() => {
-        setSound(!on);
-        setOn(!on);
+        toggle();
         unlockSound();
-        if (!on) sfx.go();
       }}
     >
       <Icon name={on ? "soundOn" : "soundOff"} />
@@ -177,14 +180,14 @@ function Score({
   const goals = stage ? stageGoals(stage) : [];
   const next = goals.findIndex((goal) => score < goal);
   const ready = stage
-    ? `스테이지 ${stage}, 목표 ${formatNumber(goals[0])}점`
+    ? `목표 ${formatNumber(goals[0])}점`
     : rival
       ? `${josa(rival, "과", "와")} 대전`
       : rush.perk.note;
   return (
     <div className="play-score">
       <strong
-        className={`num ${best > 0 && score > best ? "record" : ""}`}
+        className={`num ${!stage && best > 0 && score > best ? "record" : ""}`}
         aria-label={`점수 ${formatNumber(score)}`}
       >
         <RollingNumber value={score} />
@@ -429,6 +432,17 @@ function Boosters({ rush }: { rush: Rush }) {
   );
 }
 
+/** 판이 열리는 동안 이 기계가 어떻게 다른지 알려 준다. */
+function StageCard({ rush, stage }: { rush: Rush; stage: number }) {
+  const waiting = useHud(rush, (hud) => hud.phase === "ready");
+  return (
+    <p className="stage-card" data-on={waiting}>
+      <b className="num">스테이지 {stage}</b>
+      {stageOf(stage).note}
+    </p>
+  );
+}
+
 type Notice = { id: number; text: string; tone: "count" | "fever" | "goal" | "last" | "note" };
 
 /** 보드 한가운데에 잠깐 떴다 사라지는 말. 입력은 가리지 않는다. */
@@ -506,6 +520,7 @@ function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: 
           <button type="button" className="btn-quiet" onClick={onQuit}>
             그만하고 {back}로
           </button>
+          <PrefSwitches only={["music", "haptic"]} />
         </>
       )}
     </div>

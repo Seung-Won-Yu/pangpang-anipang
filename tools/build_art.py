@@ -2,7 +2,7 @@
 
   python3 tools/build_art.py <렌더링 폴더>
 
-폴더 안에는 toy/<동물>-<idle|joy|sad>.png, claw/claw-<동물>.png, parts/*.png,
+폴더 안에는 toy/<동물>-<idle|joy|sad>.png, claw/claw-<동물|empty>.png, parts/*.png,
 frame-off.png, pile-tall.png, pile-wide.png 이 있어야 한다.
 """
 
@@ -73,6 +73,8 @@ def panel(source):
     for name in BUTTONS:
         art = Image.open(source / "parts" / f"button-{name}.png").convert("RGBA")
         save(art.resize((192, 192), Image.LANCZOS), f"button/{name}", 88)
+    art = Image.open(source / "claw" / "claw-empty.png").convert("RGBA")
+    save(art.resize((390, 488), Image.LANCZOS), "claw/empty")
     # 막은 위아래로 똑같으므로 한 줄만 있으면 된다
     curtain = Image.open(source / "parts" / "curtain.png").convert("RGB")
     save(curtain.resize((curtain.width, 1), Image.BOX).resize((curtain.width, 8)), "machine/curtain", 90)

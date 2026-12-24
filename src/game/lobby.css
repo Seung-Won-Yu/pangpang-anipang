@@ -322,6 +322,12 @@
 }
 /* ---- 결과 ---- */
 
+/* 판이 끝나는 순간까지 밀던 손가락이 글자를 긁지 않게 한다 */
+.result {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .result-hero {
   position: relative;
   display: flex;
@@ -356,9 +362,12 @@
   pointer-events: none;
 }
 .result-face {
+  container-type: size;
   flex: 1 1 0;
   display: flex;
+  align-self: stretch;
   align-items: flex-end;
+  justify-content: center;
   max-height: 300px;
   min-height: 12px;
   margin-top: auto;
@@ -370,6 +379,12 @@
   margin-bottom: -4px;
   transform-origin: 50% 100%;
   animation: arrive 0.6s var(--spring) both;
+}
+/* 설 자리가 없으면 콩알만 하게 줄이지 않고 뺀다 */
+@container (max-height: 55px) {
+  .result-face img {
+    display: none;
+  }
 }
 .result.cheer .result-face img {
   animation:
@@ -455,6 +470,30 @@
 }
 .facts strong {
   font-size: var(--t-20);
+}
+/* 이 판에서 뽑은 인형. 하나씩 튀어나온다 */
+.haul {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 8px 0 6px;
+  border-radius: var(--r-m);
+  background: var(--cream);
+}
+.haul li {
+  display: grid;
+  justify-items: center;
+  line-height: 1.2;
+}
+.haul img {
+  width: 36px;
+  height: 36px;
+  animation: haul 0.34s calc(var(--i) * 60ms + 240ms) var(--spring) backwards;
+}
+@keyframes haul {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.8);
+  }
 }
 .growth {
   display: grid;
@@ -578,6 +617,10 @@
   .result-hero {
     padding-top: 6dvh;
   }
+  /* 신나서 뛰어도 위의 글자를 가리지 않는 만큼 띄운다 */
+  .result-face {
+    padding-top: 7dvh;
+  }
   .result-face {
     max-height: 56dvh;
   }
@@ -601,6 +644,13 @@
   }
   .confetti {
     width: 720px;
+  }
+}
+
+/* 낮은 화면에서는 점수와 단추를 먼저 보이고 인형 수는 뺀다 */
+@media (max-height: 700px) {
+  .haul {
+    display: none;
   }
 }
 
@@ -628,6 +678,19 @@
   }
   .result .dock {
     padding-top: 12px;
+  }
+  .result .dock {
+    gap: 5px;
+  }
+  .result .dock .btn-primary.start {
+    min-height: 52px;
+  }
+  .result .growth {
+    gap: 3px;
+    padding-top: 8px;
+  }
+  .result .dock .menu button {
+    padding-block: 2px;
   }
   .lobby-claw {
     --wide: 40dvh;

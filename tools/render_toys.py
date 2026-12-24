@@ -466,34 +466,44 @@ def rod(a, b, radius, material):
     bpy.context.object.data.materials.append(material)
 
 
+def claw_arm(top, wide, reach, tip):
+    """줄, 뭉치, 손가락 세 개. reach는 손가락이 벌어지는 정도, tip은 손끝 높이"""
+    steel = vinyl("steel", "#dfe6e6", 0.18, 0, 0, metal=1)
+    grip = vinyl("grip", ENAMEL, 0.35, 0, 0, 0.4)
+    rod((0, 0, top + 0.62), (0, 0, top + 6), 0.085, vinyl("cable", "#b9c4c6", 0.5, 0, 0))
+    rod((0, 0, top + 0.40), (0, 0, top + 0.92), 0.40, grip)
+    rod((0, 0, top + 0.28), (0, 0, top + 0.42), 0.50, steel)
+    for degrees in (205, 335, 90):
+        x, y = math.cos(math.radians(degrees)), math.sin(math.radians(degrees)) * 0.86
+        curve = bpy.data.curves.new("finger", "CURVE")
+        curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.085, 6
+        curve.use_fill_caps = True
+        line = curve.splines.new("BEZIER")
+        line.bezier_points.add(3)
+        middle = tip + (top - tip) * 0.5
+        path = ((0.36, top + 0.33), (wide * 1.12, top * 0.92), (wide * 1.26, middle), (wide * reach, tip))
+        for point, (out, z) in zip(line.bezier_points, path):
+            point.co = (x * out, y * out, z)
+            point.handle_left_type = point.handle_right_type = "AUTO"
+        link("finger", curve, steel)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.14, location=(x * wide * reach, y * wide * reach, tip))
+        bpy.ops.object.shade_smooth()
+        bpy.context.object.data.materials.append(grip)
+
+
 def render_claw(folder, size, samples, names):
-    """대표 동물을 들어 올린 집게. 화면에서는 줄에 매달려 흔들린다"""
+    """대표 동물을 들어 올린 집게(동물 이름)와 보드로 내려가는 빈 집게(empty)"""
     for name in names:
         reset()
-        toy = figure(name, "joy")
-        toy.location = (0, 0, toy.dimensions.z / 2)
-        toy.rotation_euler = (0.05, 0, -0.10)
-        top, wide = toy.dimensions.z, toy.dimensions.x / 2
-        steel = vinyl("steel", "#dfe6e6", 0.18, 0, 0, metal=1)
-        grip = vinyl("grip", ENAMEL, 0.35, 0, 0, 0.4)
-        rod((0, 0, top + 0.62), (0, 0, top + 6), 0.085, vinyl("cable", "#b9c4c6", 0.5, 0, 0))
-        rod((0, 0, top + 0.40), (0, 0, top + 0.92), 0.40, grip)
-        rod((0, 0, top + 0.28), (0, 0, top + 0.42), 0.50, steel)
-        for degrees in (205, 335, 90):
-            x, y = math.cos(math.radians(degrees)), math.sin(math.radians(degrees)) * 0.86
-            curve = bpy.data.curves.new("finger", "CURVE")
-            curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.085, 6
-            curve.use_fill_caps = True
-            line = curve.splines.new("BEZIER")
-            line.bezier_points.add(3)
-            path = ((0.36, top + 0.33), (wide * 1.12, top * 0.92), (wide * 1.26, top * 0.52), (wide * 0.90, 0.26))
-            for point, (reach, z) in zip(line.bezier_points, path):
-                point.co = (x * reach, y * reach, z)
-                point.handle_left_type = point.handle_right_type = "AUTO"
-            link("finger", curve, steel)
-            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.14, location=(x * wide * 0.90, y * wide * 0.90, 0.26))
-            bpy.ops.object.shade_smooth()
-            bpy.context.object.data.materials.append(grip)
+        if name == "empty":
+            top, wide = 1.55, 1.0
+            claw_arm(top, wide, 0.98, 0.20)
+        else:
+            toy = figure(name, "joy")
+            toy.location = (0, 0, toy.dimensions.z / 2)
+            toy.rotation_euler = (0.05, 0, -0.10)
+            top, wide = toy.dimensions.z, toy.dimensions.x / 2
+            claw_arm(top, wide, 0.90, 0.26)
         studio()
         middle = (top + 1.0) / 2
         camera((0, -9, middle + 0.7), (0, 0, middle), flat=4.45)
@@ -741,7 +751,7 @@ if __name__ == "__main__":
     if kind == "toy":
         render_toy(out, int(rest[0]), int(rest[1]), rest[2], rest[3:] or ANIMALS)
     elif kind == "claw":
-        render_claw(out, int(rest[0]), int(rest[1]), rest[2:] or ANIMALS)
+        render_claw(out, int(rest[0]), int(rest[1]), rest[2:] or [*ANIMALS, "empty"])
     elif kind == "frame":
         render_frame(out, int(rest[0]), int(rest[1]), rest[2])
     elif kind == "pile":

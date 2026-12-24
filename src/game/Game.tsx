@@ -26,10 +26,11 @@ import {
 } from "@/lib/player";
 import { logTelemetryEvent } from "@/lib/telemetry";
 import { queueVersus, type VersusFinishResult, type VersusQueueResult } from "@/lib/versus";
-import { TILE_SIZES, bodyImg, tileImg } from "./art";
+import emptyClaw from "@/assets/claw/empty.webp";
+import { TILE_SIZES, bodyImg, clawImg, tileImg } from "./art";
 import { FRAME_SET, FRAME_SIZES } from "./Board";
 import { ANIMALS, type Animal } from "./engine";
-import { STAGE_COUNT, rivalPace, runMarks, stageStars } from "./goals";
+import { STAGE_COUNT, rivalPace, runMarks, stageSetup, stageStars } from "./goals";
 import { LobbyHome } from "./LobbyHome";
 import { PlayScreen } from "./PlayScreen";
 import { ResultScreen, type StageResult } from "./ResultScreen";
@@ -62,7 +63,7 @@ import {
 import { Rush, type RushResult } from "./rush";
 import { saveRun, type Run } from "./saveRun";
 import { Scene } from "./Scene";
-import { unlockSound } from "./sound";
+import { sfx, unlockSound } from "./sound";
 import { useAccount } from "./useAccount";
 import { useBack } from "./useBack";
 import { useRanking } from "./useRanking";
@@ -96,7 +97,9 @@ function warmUp(buddy: Animal) {
   const frame = new Image();
   frame.sizes = FRAME_SIZES;
   frame.srcset = FRAME_SET;
+  new Image().src = emptyClaw;
   for (const animal of ANIMALS) {
+    new Image().src = clawImg[animal];
     const image = new Image();
     image.sizes = TILE_SIZES;
     image.srcset = tileImg[animal].srcSet;
@@ -162,6 +165,17 @@ export default function Game() {
     };
     // Session telemetry should capture mount/unmount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 단추를 누르는 소리는 한곳에서 낸다
+  useEffect(() => {
+    const press = (event: MouseEvent) => {
+      if (!(event.target as Element).closest("button")) return;
+      unlockSound();
+      sfx.press();
+    };
+    document.addEventListener("click", press);
+    return () => document.removeEventListener("click", press);
   }, []);
 
   const mainCharacter = (player?.mainCharacter ?? "puppy") as Animal;
@@ -412,16 +426,21 @@ export default function Game() {
     const rush = new Rush({
       random: createSeededRandom(match.seed),
       mission: pickMission(progress),
-      specialsUnlocked: progress.level >= 3,
+      // 세 번째 스테이지부터는 집게를 쓰는 기계가 나온다
+      specialsUnlocked: progress.level >= 3 || (stage ?? 0) >= 3,
       // 바로 다시 할 때는 기다리는 시간을 줄인다
       counts: phase === "ended" ? 1 : 3,
-      pace: target ? rivalPace(target, createSeededRandom(`${match.seed}:rival`)) : loadPace(best),
+      pace: target
+        ? rivalPace(target, createSeededRandom(`${match.seed}:rival`))
+        : stage
+          ? null
+          : loadPace(best),
       duel: Boolean(target),
       marks: runMarks(best, stage, target),
       onMove: ([r, c], dir) =>
         replay.push({ r, c, dir, t: Math.max(0, Date.now() - match.startedAtMs) }),
       onEnd: (result) => liveRef.current.finish(result),
-      perk: runPerk(mainAnimal, paid.profile.characterLevels[mainAnimal]),
+      ...stageSetup(stage, runPerk(mainAnimal, paid.profile.characterLevels[mainAnimal])),
       owned: paid.profile.inventory,
       onSpend: (kind) => liveRef.current.spend(kind),
     });
@@ -481,7 +500,8 @@ export default function Game() {
           }
         : null,
     });
-    if (score > best) {
+    // 월드 기계는 규칙이 달라 점수가 더 나오므로 최고 기록과 랭킹에는 넣지 않는다
+    if (!stage && score > best) {
       setBest(score);
       localStorage.setItem(BEST_KEY, String(score));
       savePace(score, result.trail);
@@ -576,7 +596,6 @@ export default function Game() {
       <PlayScreen
         key={run.match.matchId}
         rush={run.rush}
-        specialsUnlocked={progress.level >= 3}
         buddy={mainCharacter}
         best={best}
         stage={run.stage}

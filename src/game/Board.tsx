@@ -10,12 +10,23 @@ import {
 } from "react";
 import frame1140 from "@/assets/machine/frame-1140.webp";
 import frame1600 from "@/assets/machine/frame-1600.webp";
-import { TILE_SIZES, tileImg } from "./art";
+import emptyClaw from "@/assets/claw/empty.webp";
+import { TILE_SIZES, clawImg, tileImg } from "./art";
 import { Bulbs } from "./Bulbs";
 import { Burst } from "./burst";
-import { COLS, ROWS, type Special } from "./engine";
-import { type Rush, type RushFx, type Tile, CLEAR_MS, FALL_MS, SWAP_MS } from "./rush";
+import { type Animal, COLS, ROWS, type Special } from "./engine";
+import {
+  type Rush,
+  type RushFx,
+  type Tile,
+  CLEAR_MS,
+  FALL_MS,
+  FUSE_MS,
+  SWAP_MS,
+  SWEEP_MS,
+} from "./rush";
 import { formatNumber } from "./rules";
+import { vibrate } from "./prefs";
 import { sfx } from "./sound";
 import { useHud } from "./useHud";
 
@@ -47,10 +58,6 @@ interface Drag {
   dy: number;
 }
 
-function vibrate(pattern: number | number[]) {
-  navigator.vibrate?.(pattern);
-}
-
 export function Board({ rush }: { rush: Rush }) {
   const tiles = useSyncExternalStore(rush.subscribeBoard, rush.getTiles);
   const hint = useHud(rush, (hud) => hud.hint);
@@ -60,6 +67,7 @@ export function Board({ rush }: { rush: Rush }) {
 
   const boardRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const clawsRef = useRef<HTMLDivElement>(null);
   const drags = useRef(new Map<number, Drag>());
 
   useEffect(() => {
@@ -69,13 +77,42 @@ export function Board({ rush }: { rush: Rush }) {
     resize.observe(board);
 
     const shake = (size: number, ms: number) => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (calm) return;
       board.animate(
         [0, 1, -0.8, 0.55, -0.3, 0].map((k, i) => ({
           transform: `translate(${k * size}px, ${(i % 2 ? -k : k) * size * 0.6}px)`,
         })),
         { duration: ms, easing: "ease-out" },
       );
+    };
+
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    /** 가운데를 0으로 본 세로줄의 좌우 위치. 소리가 나는 쪽을 정한다 */
+    const side = (c: number) => (c / (COLS - 1)) * 1.2 - 0.6;
+
+    /** 집게가 세로줄을 타고 바닥까지 내려왔다가 인형을 물고 올라간다. */
+    const dropClaw = (c: number, delay: number, catches: Animal) => {
+      sfx.claw(side(c), delay / 1000);
+      if (calm) return;
+      const arm = document.createElement("div");
+      arm.className = "claw-arm";
+      arm.style.left = `${((c + 0.5) / COLS) * 100}%`;
+      const image = new Image();
+      image.src = emptyClaw;
+      image.alt = "";
+      arm.append(image);
+      clawsRef.current!.append(arm);
+      const down = arm.animate(
+        [{ transform: "translate(-50%, -100%)" }, { transform: "translate(-50%, 0)" }],
+        { duration: SWEEP_MS * ROWS, delay, easing: "linear", fill: "both" },
+      );
+      down.onfinish = () => {
+        image.src = clawImg[catches];
+        arm.animate(
+          [{ transform: "translate(-50%, 0)" }, { transform: "translate(-50%, -104%)" }],
+          { duration: 520, delay: 70, easing: "cubic-bezier(0.5, 0, 0.7, 0.6)", fill: "both" },
+        ).onfinish = () => arm.remove();
+      };
     };
 
     const play = (fx: RushFx) => {
@@ -90,7 +127,11 @@ export function Board({ rush }: { rush: Rush }) {
         case "pop": {
           const power = fx.power + (fx.cells.length >= 8 ? 1 : 0);
           burst.pop(fx.cells, power > 0 || fx.fever);
-          sfx.pop(Math.max(1, fx.combo), power);
+          sfx.pop(Math.max(1, fx.combo), power, fx.cells[0].animal, side(fx.at[1]));
+          for (const drop of fx.drops) {
+            const floor = fx.cells.find((cell) => cell.c === drop.c && cell.r === ROWS - 1);
+            dropClaw(drop.c, drop.delay, (floor ?? fx.cells[0]).animal);
+          }
           if (fx.created !== "none") sfx.special();
           if (power > 0) shake(power >= 3 ? 7 : 4, 260);
           vibrate(power > 0 ? [14, 24, 32] : 10);
@@ -108,6 +149,21 @@ export function Board({ rush }: { rush: Rush }) {
             burst.text(Math.max(r, 0.5) - 0.78, c, `${fx.combo}콤보`, "#ffffff", big * 0.72, 40);
           break;
         }
+        case "fuse":
+          // 하나로 뭉쳤다가 터진다
+          for (const id of fx.ids)
+            nodeOf(id)
+              ?.querySelector(".tile-body")
+              ?.animate(
+                [
+                  { transform: "none" },
+                  { transform: "scale(0.7)", offset: 0.6 },
+                  { transform: "scale(1.3)" },
+                ],
+                { duration: FUSE_MS, easing: "ease-in-out" },
+              );
+          vibrate([10, 90, 40]);
+          break;
         case "land":
           window.setTimeout(sfx.land, FALL_MS * Math.sqrt(fx.rows));
           break;
@@ -286,6 +342,7 @@ export function Board({ rush }: { rush: Rush }) {
             />
           )}
         </div>
+        <div ref={clawsRef} className="board-claws" aria-hidden="true" />
         <canvas ref={canvasRef} className="board-fx" aria-hidden="true" />
       </div>
     </div>
@@ -390,7 +447,9 @@ export function SpecialMark({ special }: { special: Special }) {
           <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7" />
         )}
         {special === "rainbow" && <circle cx="12" cy="12" r="6" />}
-        {special === "claw" && <path d="M12 3v17M3.5 20h17M8.5 6.5 12 3l3.5 3.5" />}
+        {special === "claw" && (
+          <path d="M12 2.5v6M12 8.5C6 8.5 4 13 6.5 19M12 8.5c6 0 8 4.5 5.5 10.5M12 8.5V18" />
+        )}
         {special === "coin" && <path d="M12 6v12M6 12h12" />}
         {special === "time" && <path d="M12 6v6.5l4 2.5" />}
       </svg>

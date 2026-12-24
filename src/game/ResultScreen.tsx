@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
-import { bodyImg, joyImg, sadImg } from "./art";
+import { bodyImg, joyImg, sadImg, tileImg } from "./art";
 import { Burst } from "./burst";
 import { ANIMALS, type Animal } from "./engine";
 import { stageGoals } from "./goals";
@@ -70,7 +70,7 @@ export function ResultScreen({
   onShare: () => void;
 }) {
   const { score, maxCombo, feverCount, stats } = result;
-  const record = score > previousBest;
+  const record = !stage && score > previousBest;
   const newStars = stage ? Math.max(0, stage.stars - stage.before) : 0;
   const cheer = score > 0 && (record || newStars > 0 || versusResult?.result === "win");
   // 마지막까지 밀던 손가락이 버튼을 누르지 않게 잠깐 기다린다
@@ -121,6 +121,7 @@ export function ResultScreen({
         : record
           ? "최고 기록이에요!"
           : "60초 끝!";
+  const caught = ANIMALS.reduce((sum, animal) => sum + stats.haul[animal], 0);
   const gap = previousBest - score;
   const nextGoal = stage && stageGoals(stage.stage)[stage.stars];
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
@@ -130,7 +131,7 @@ export function ResultScreen({
       `대전 보상 RP ${signed(versusResult.rpDelta)}, 별 ${signed(versusResult.rewards.stars)}`,
     result.missionDone && `미션 보너스 ${formatNumber(stats.missionBonus)}점을 받았어요`,
     reward?.dailyCompleted && `오늘 도전 완료, ${reward.streak}일째예요`,
-    reward?.unlockedClaw && "이제 집게와 보너스 블록이 나와요",
+    reward?.unlockedClaw && "이제 모든 판에 집게와 보너스 블록이 나와요",
     opened.length > 0 &&
       `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
   ].filter(Boolean) as string[];
@@ -179,13 +180,15 @@ export function ResultScreen({
           <p className="num">
             {nextGoal
               ? `${stage.stars ? `별 ${stage.stars + 1}개` : "통과"}까지 ${formatNumber(nextGoal - score)}`
-              : record
-                ? previousBest > 0
-                  ? `지난 최고 ${formatNumber(previousBest)}`
-                  : "첫 기록을 남겼어요"
-                : gap > 0
-                  ? `최고 기록까지 ${formatNumber(gap)}`
-                  : "최고 기록과 같아요"}
+              : stage
+                ? "별을 모두 딴 점수예요"
+                : record
+                  ? previousBest > 0
+                    ? `지난 최고 ${formatNumber(previousBest)}`
+                    : "첫 기록을 남겼어요"
+                  : gap > 0
+                    ? `최고 기록까지 ${formatNumber(gap)}`
+                    : "최고 기록과 같아요"}
           </p>
           <div className="result-face">
             <img src={face[mainCharacter]} alt="" draggable={false} />
@@ -206,8 +209,16 @@ export function ResultScreen({
             <div className="facts">
               <Fact label="최대 콤보" value={String(maxCombo)} />
               <Fact label="피버" value={`${feverCount}번`} />
-              <Fact label="터뜨린 블록" value={formatNumber(stats.matchedCells)} />
+              <Fact label="뽑은 인형" value={formatNumber(caught)} />
             </div>
+            <ul className="haul" aria-label="동물마다 뽑은 수">
+              {ANIMALS.map((animal, i) => (
+                <li key={animal} style={{ "--i": i } as CSSProperties}>
+                  <img {...tileImg[animal]} sizes="40px" alt="" draggable={false} />
+                  <b className="num">{stats.haul[animal]}</b>
+                </li>
+              ))}
+            </ul>
             {reward && (
               <div className="growth">
                 <div className="growth-line">

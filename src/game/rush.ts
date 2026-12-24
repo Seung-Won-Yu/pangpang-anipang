@@ -52,6 +52,10 @@ export const CLEAR_MS = 190;
 export const FALL_MS = 112;
 const RIPPLE_MS = 32;
 const MAX_RIPPLE_MS = 230;
+/** 집게가 한 칸을 훑는 시간 */
+export const SWEEP_MS = 22;
+/** 합쳐지기 직전에 숨을 고르는 시간 */
+export const FUSE_MS = 130;
 const HINT_MS = 3200;
 const COMBO_HINT_MS = 1500;
 const QUEUE_MS = 420;
@@ -123,6 +127,8 @@ export type RushFx =
       power: number;
       milestone: string | null;
       created: Special;
+      /** 내려오는 집게의 세로줄과 출발 시각 */
+      drops: { c: number; delay: number }[];
     }
   | { type: "land"; rows: number }
   | { type: "spawn"; at: Pos; special: Special }
@@ -134,7 +140,7 @@ export type RushFx =
   | { type: "mission"; bonus: number }
   | { type: "mark"; text: string }
   | { type: "lead"; ahead: boolean }
-  | { type: "fuse" }
+  | { type: "fuse"; ids: [number, number]; at: Pos }
   | { type: "shuffle"; auto: boolean }
   | { type: "timeup" }
   | { type: "lastpull"; bonus: number };
@@ -160,8 +166,12 @@ interface RushOptions {
   duel?: boolean;
   /** 점수가 넘으면 한 번씩 알리는 자리. 낮은 점수부터 적는다. */
   marks?: readonly Mark[];
-  /** 대표 동물의 도움 */
+  /** 대표 동물과 스테이지 기계가 주는 도움 */
   perk?: RunPerk;
+  /** 이 판에 나오는 동물 */
+  animals?: readonly Animal[];
+  /** 처음부터 놓여 있는 특수 블록 */
+  gifts?: readonly Special[];
   /** 가진 도움 아이템. 공짜로 주는 것을 다 쓴 뒤에 쓰고, 쓸 때마다 onSpend로 알린다. */
   owned?: Partial<RunBoosters>;
   onSpend?: (kind: BoosterKey) => void;
@@ -184,6 +194,8 @@ interface Blast {
   targets?: Map<number, Animal>;
   /** 물결이 퍼지기 시작하는 칸. 없으면 처음 터진 칸들 */
   origins?: Pos[];
+  /** 터지기 전에 기다리는 시간 */
+  hold?: number;
 }
 
 const POWERS = new Set<Special>(["smile", "rainbow", "claw"]);
@@ -194,6 +206,8 @@ export class Rush {
   hud: Hud;
   readonly mission: Mission;
   readonly perk: RunPerk;
+  /** 집게 게이지와 보너스 블록이 나오는 판인지 */
+  readonly bonus: boolean;
   stats: RunStats = emptyRunStats();
   tiles: readonly Tile[] = [];
 
@@ -229,6 +243,7 @@ export class Rush {
     this.originAt = this.now();
     this.mission = options.mission;
     this.perk = options.perk ?? NO_PERK;
+    this.bonus = options.specialsUnlocked;
     const stock = (kind: BoosterKey) =>
       FREE_BOOSTERS[kind] + Math.min(OWNED_PER_RUN, options.owned?.[kind] ?? 0);
     this.hud = {
@@ -261,7 +276,7 @@ export class Rush {
       hint: null,
       paceGap: null,
     };
-    this.grid = createBoard(options.random).map((row, r) =>
+    this.grid = createBoard(options.random, options.animals).map((row, r) =>
       row.map((cell, c) => ({
         ...cell,
         r,
@@ -275,7 +290,13 @@ export class Rush {
         chain: 0,
       })),
     );
+    const spots = this.grid.flat() as Tile[];
+    for (const special of options.gifts ?? []) {
+      const [tile] = spots.splice(Math.floor(options.random() * spots.length), 1);
+      tile.special = special;
+    }
     this.snapshot();
+    this.countClaws();
   }
 
   // ---- 구독 ----
@@ -509,7 +530,7 @@ export class Rush {
       this.perk.wideClaw,
     );
     const cells = cleared.flat().filter(Boolean).length;
-    const bonus = cells * 50 + coinHits * 200;
+    const bonus = cells * 50 + coinHits * this.perk.coinValue;
     this.set({ score: this.hud.score + bonus });
     const step = Math.min(110, 700 / loaded.length);
     const { wait, ids } = this.pop(cleared, (r, c) =>
@@ -520,7 +541,10 @@ export class Rush {
       ),
     );
     this.emit({ type: "lastpull", bonus });
-    this.emitPop(cleared, [3, 3], bonus, 0, loaded.length + 2, null, "none");
+    const drops = loaded.flatMap((tile, i) =>
+      tile.special === "claw" ? [{ c: tile.c, delay: i * step }] : [],
+    );
+    this.emitPop(cleared, [3, 3], bonus, 0, loaded.length + 2, null, "none", drops);
     this.after(wait, () => {
       this.removeCleared(ids, 1, []);
       this.gravity();
@@ -727,7 +751,7 @@ export class Rush {
       cells.forEach(([r, c]) => (seed[r][c] = true));
       baseCells += cells.length;
       depth = Math.max(depth, ...tiles.map((tile) => tile.chain));
-      const special = this.upgrade(specialFromMatch(cells.length));
+      const special = this.upgrade(specialFromMatch(cells));
       if (special === "none") continue;
       // 방금 민 자리에 특수 블록이 생겨야 어디서 나왔는지 바로 보인다
       const plain = tiles.filter((tile) => tile.special === "none");
@@ -799,7 +823,7 @@ export class Rush {
       if (smiles) mark((tile) => Math.max(Math.abs(tile.r - a.r), Math.abs(tile.c - a.c)) <= 2);
       if (smiles < 2) mark((tile) => tile.r === a.r || tile.c === a.c);
     }
-    this.emit({ type: "fuse" });
+    this.emit({ type: "fuse", ids: [a.id, b.id], at: [a.r, a.c] });
     this.blast(seed, {
       depth: 2,
       groups: 0,
@@ -809,6 +833,7 @@ export class Rush {
       created: [],
       targets,
       origins: [[a.r, a.c]],
+      hold: FUSE_MS,
     });
   }
 
@@ -837,7 +862,7 @@ export class Rush {
     const gained =
       (base +
         Math.floor(base * comboPower(combo) * blast.comboRate) +
-        coinHits * 200 +
+        coinHits * this.perk.coinValue +
         (blast.groups ? skill : 0) +
         (milestone?.bonus ?? 0)) *
       (fever ? 2 : 1);
@@ -857,11 +882,26 @@ export class Rush {
         .reduce<Pos>((sum, [r, c]) => [sum[0] + r, sum[1] + c], [0, 0])
         .map((sum) => sum / seeds.length) as Pos);
     for (const spot of blast.created) cleared[spot.r][spot.c] = false;
-    const { wait, ids } = this.pop(cleared, (r, c) => {
+    const ripple = (r: number, c: number) => {
       const far = Math.min(
         ...(blast.origins ?? seeds).map(([sr, sc]) => Math.max(Math.abs(sr - r), Math.abs(sc - c))),
       );
-      return Math.min(far * RIPPLE_MS, MAX_RIPPLE_MS);
+      return (blast.hold ?? 0) + Math.min(far * RIPPLE_MS, MAX_RIPPLE_MS);
+    };
+    const drops = this.grid
+      .flat()
+      .flatMap((tile) =>
+        tile?.special === "claw" && cleared[tile.r][tile.c]
+          ? [{ c: tile.c, delay: ripple(tile.r, tile.c) }]
+          : [],
+      );
+    const { wait, ids } = this.pop(cleared, (r, c) => {
+      const floor = r === ROWS - 1;
+      // 집게는 위에서 내려와 세로줄을 훑고, 바닥에 닿으면 양옆으로 쓸어 간다
+      const swept = drops
+        .filter((drop) => drop.c === c || floor)
+        .map((drop) => drop.delay + (r + (floor ? Math.abs(c - drop.c) : 0)) * SWEEP_MS);
+      return seed[r][c] || !swept.length ? ripple(r, c) : Math.min(...swept);
     });
     for (const spot of blast.created)
       this.put({ ...this.grid[spot.r][spot.c]!, ...spot, state: "morph", popDelay: 0 });
@@ -869,14 +909,23 @@ export class Rush {
     const created = blast.created.some((item) => item.special === "rainbow")
       ? "rainbow"
       : (blast.created[0]?.special ?? "none");
-    this.emitPop(cleared, at, gained, combo, specialsTriggered, milestone?.label ?? null, created);
+    this.emitPop(
+      cleared,
+      at,
+      gained,
+      combo,
+      specialsTriggered,
+      milestone?.label ?? null,
+      created,
+      drops,
+    );
     if (timeHits && this.hud.phase === "play") this.addTime(3 * timeHits);
     if (blast.groups && blast.depth === 1) this.tryLuck();
     this.checkMission();
 
     this.after(wait, () => {
       this.removeCleared(ids, blast.depth, blast.created);
-      if (blast.depth === 1 && blast.groups && this.options.specialsUnlocked) {
+      if (blast.depth === 1 && blast.groups && this.bonus) {
         this.chargeClaw(blast.baseCells, blast.created.length);
         this.dropBonus(combo, blast.created.length);
       }
@@ -914,16 +963,20 @@ export class Rush {
     power: number,
     milestone: string | null,
     created: Special,
+    drops: { c: number; delay: number }[],
   ) {
     const cells: PopCell[] = [];
+    const haul = { ...this.stats.haul };
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++) {
         const tile = this.grid[r][c];
         if (!cleared[r][c] || !tile) continue;
         cells.push({ r, c, animal: tile.animal, special: tile.special, delay: tile.popDelay });
+        haul[tile.animal]++;
       }
+    this.stats = { ...this.stats, haul };
     const fever = this.hud.fever;
-    this.emit({ type: "pop", cells, at, gained, combo, fever, power, milestone, created });
+    this.emit({ type: "pop", cells, at, gained, combo, fever, power, milestone, created, drops });
   }
 
   private bumpCombo(combo: number, gained: number) {
@@ -1027,7 +1080,7 @@ export class Rush {
         hole--;
       }
       for (let r = hole; r >= 0; r--) {
-        const cell = makeCell(undefined, "none", this.options.random);
+        const cell = makeCell(this.options.random, this.options.animals);
         const above = top - 1 - (hole - r);
         this.drop(
           {
@@ -1132,6 +1185,7 @@ export class Rush {
 
   private dropBonus(combo: number, createdSpecials: number) {
     const { random } = this.options;
+    const luck = this.perk.coinLuck;
     const have = (special: Special) =>
       this.grid.flat().filter((tile) => tile?.special === special).length;
     if (this.timeDrops < 2 && combo >= 4 && have("time") === 0 && random() < 0.22) {
@@ -1140,7 +1194,7 @@ export class Rush {
     }
     if (
       have("coin") < 3 &&
-      ((createdSpecials > 0 && random() < 0.34) || (combo >= 3 && random() < 0.16))
+      ((createdSpecials > 0 && random() < 0.34 * luck) || (combo >= 3 && random() < 0.16 * luck))
     )
       this.plant("coin");
   }
@@ -1164,7 +1218,7 @@ export class Rush {
       if (playable()) break;
     }
     if (!playable()) {
-      const fresh = createBoard(random).flat();
+      const fresh = createBoard(random, this.options.animals).flat();
       tiles = tiles.map((tile, i) => ({ ...tile, animal: fresh[i].animal }));
     }
     tiles.forEach((tile, i) =>
