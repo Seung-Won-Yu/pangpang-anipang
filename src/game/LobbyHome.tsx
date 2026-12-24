@@ -61,7 +61,7 @@ export function LobbyHome(props: LobbyHomeProps) {
     <main ref={stage} className="screen lobby">
       <div className="lobby-grid">
         <h1 className="sign">
-          <span>ANI PANG PARTY</span>
+          <span>말랑뽑기</span>
         </h1>
         <header className="lobby-top">
           <button
@@ -221,7 +221,12 @@ function Claw({ first }: { first: Animal }) {
   };
 
   return (
-    <button type="button" className="claw" onClick={() => void grab()} aria-label="인형 집어 보기">
+    <button
+      type="button"
+      className="lobby-claw"
+      onClick={() => void grab()}
+      aria-label="인형 집어 보기"
+    >
       <span ref={arm}>
         <img src={clawImg[animal]} alt="" width={520} height={650} draggable={false} />
       </span>

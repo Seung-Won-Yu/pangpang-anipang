@@ -418,7 +418,7 @@
     inset 0 0 0 max(2px, 0.16em) #fff6d8,
     0 0 0.7em var(--light);
 }
-.mark-ring.bomb {
+.mark-ring.claw {
   --light: #7a3df0;
 }
 .mark-ring.time {
@@ -444,7 +444,7 @@
   background: #e25a00;
   color: #fff;
 }
-.mark.bomb {
+.mark.claw {
   background: #5a22c8;
 }
 .mark.rainbow {
@@ -518,7 +518,7 @@
   color: var(--ink);
 }
 .play-mission,
-.play-pang {
+.play-claw {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -531,7 +531,7 @@
 .play-mission {
   justify-content: space-between;
 }
-.play-mission:not(:has(~ .play-pang)) {
+.play-mission:not(:has(~ .play-claw)) {
   grid-column: 1 / -1;
 }
 .play-mission span {
@@ -547,14 +547,14 @@
   background: #d5f0dc;
   color: #0f5c3f;
 }
-.play-pang {
+.play-claw {
   grid-area: 1 / 2;
 }
-.play-pang .bar {
+.play-claw .bar {
   width: 44px;
   height: 8px;
 }
-.play-pang .bar i {
+.play-claw .bar i {
   background: #7a3df0;
   transition: transform 0.25s var(--out);
 }
@@ -612,9 +612,9 @@
   text-align: center;
 }
 
-/* 아주 좁은 화면에서는 팡이 막대를 빼고 숫자를 남긴다 */
+/* 아주 좁은 화면에서는 집게 막대를 빼고 숫자를 남긴다 */
 @media (max-width: 340px) {
-  .play-pang .bar {
+  .play-claw .bar {
     display: none;
   }
   .play-score strong {
@@ -775,17 +775,17 @@
     padding-top: 0;
   }
   .play-mission,
-  .play-pang {
+  .play-claw {
     height: 48px;
     padding-inline: 16px;
     border-radius: var(--r-m);
     font-size: var(--t-16);
   }
-  .play-pang {
+  .play-claw {
     grid-area: auto;
     justify-content: space-between;
   }
-  .play-pang .bar {
+  .play-claw .bar {
     flex: 1;
   }
   .play-boosters {
@@ -890,7 +890,7 @@
     gap: 8px;
   }
   .play-mission,
-  .play-pang {
+  .play-claw {
     height: 36px;
     padding-inline: 12px;
     border-radius: var(--r-s);

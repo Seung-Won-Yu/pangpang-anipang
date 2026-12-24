@@ -20,7 +20,7 @@ export interface ReplayMove {
   t: number;
 }
 
-export interface MatchFinishInput {
+interface MatchFinishInput {
   matchId: string;
   playerUid?: string;
   mode: MatchMode;
@@ -38,7 +38,7 @@ export interface MatchFinishInput {
   replay?: ReplayMove[];
 }
 
-export interface MatchFinishResult {
+interface MatchFinishResult {
   accepted: boolean;
   savedOnline: boolean;
 }

@@ -10,7 +10,7 @@ export const MAX_HEARTS = 5;
  * 8분이면 다 쓴 직후 하나가 돌아와 한 번에 6판쯤 하고, 40분 뒤에는 다시 가득 찬다.
  * functions/src/index.ts에도 같은 이름의 값이 있다. 서버 함수를 켤 때는 둘을 맞춘다.
  */
-export const HEART_REGEN_MS = 8 * 60 * 1000;
+const HEART_REGEN_MS = 8 * 60 * 1000;
 /** 저장하는 시각(ms)의 상한. 2100년. */
 const MAX_TIME_MS = 4102444800000;
 /** 레벨 효과가 커지는 마지막 레벨. 예전에 더 올려 둔 레벨은 숫자를 그대로 두고 이 레벨의 효과를 준다. */
@@ -23,14 +23,14 @@ export type PlayerTier = "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" | "DIAMOND";
 export type AuthProviderId = "anonymous" | "google.com" | "apple.com" | "oidc.kakao";
 export type AccountProviderKey = "google" | "apple" | "kakao";
 
-export interface PlayerInventory {
+interface PlayerInventory {
   hint: number;
   hammer: number;
   shuffle: number;
   timePlus: number;
 }
 
-export interface PlayerProgressState {
+interface PlayerProgressState {
   level: number;
   xp: number;
   stars: number;
@@ -39,7 +39,7 @@ export interface PlayerProgressState {
   completedDailyKeys: string[];
 }
 
-export interface RunProgressPatch {
+interface RunProgressPatch {
   matchId?: string;
   score: number;
   matchedCells: number;
@@ -107,7 +107,7 @@ export interface PlayerStats {
   vipUntil: number;
 }
 
-export type PlayerDataExport = Record<string, unknown>;
+type PlayerDataExport = Record<string, unknown>;
 
 const defaultInventory = (): PlayerInventory => ({
   hint: 2,
@@ -715,15 +715,6 @@ export async function refundHeart(profile: PlayerProfile) {
     hearts,
     lastHeartAt: hearts >= MAX_HEARTS ? Date.now() : readyProfile.lastHeartAt,
   };
-  await persistPlayerProfile(nextProfile);
-  return nextProfile;
-}
-
-export async function updateBestScore(profile: PlayerProfile, score: number) {
-  const nextBest = Math.max(profile.bestScore, Math.round(score));
-  if (nextBest === profile.bestScore) return profile;
-
-  const nextProfile = { ...profile, bestScore: nextBest };
   await persistPlayerProfile(nextProfile);
   return nextProfile;
 }

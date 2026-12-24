@@ -2,7 +2,7 @@ export const ROWS = 7;
 export const COLS = 7;
 export const ANIMALS = ["puppy", "cat", "rabbit", "bear", "panda", "chick"] as const;
 export type Animal = (typeof ANIMALS)[number];
-export type Special = "none" | "smile" | "rainbow" | "bomb" | "coin" | "time";
+export type Special = "none" | "smile" | "rainbow" | "claw" | "coin" | "time";
 export type RandomSource = () => number;
 
 export interface Cell {
@@ -142,7 +142,7 @@ export function expandSpecials(
   fever: boolean,
   random: RandomSource = Math.random,
   rainbowTargets?: ReadonlyMap<number, Animal>,
-  wideBomb = false,
+  wideClaw = false,
 ): { cleared: boolean[][]; specialsTriggered: number; coinHits: number; timeHits: number } {
   const cleared = baseCleared.map((row) => row.slice());
   let specialsTriggered = 0;
@@ -159,7 +159,7 @@ export function expandSpecials(
         const cell = board[r][c];
         if (!cell || processed.has(cell.id)) continue;
         processed.add(cell.id);
-        if (cell.special === "smile" || (wideBomb && cell.special === "bomb")) {
+        if (cell.special === "smile" || (wideClaw && cell.special === "claw")) {
           if (cell.special === "smile") specialsTriggered++;
           for (let dr = -1; dr <= 1; dr++)
             for (let dc = -1; dc <= 1; dc++) {
@@ -181,7 +181,7 @@ export function expandSpecials(
                 changed = true;
               }
             }
-        } else if (cell.special === "bomb") {
+        } else if (cell.special === "claw") {
           specialsTriggered++;
           for (let nr = 0; nr < ROWS; nr++)
             if (!cleared[nr][c]) {

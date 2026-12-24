@@ -139,7 +139,7 @@ export function useAccount({
       );
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `pangpang-player-${me.uid.slice(-8)}.json`;
+      anchor.download = `mallang-player-${me.uid.slice(-8)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();

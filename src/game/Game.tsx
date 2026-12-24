@@ -1,73 +1,31 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { claimAdReward } from "@/lib/adRewards";
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import { recordGuildContribution } from "@/lib/guild";
-import {
-  fetchLeaderboard,
-  sanitizeNickname,
-  saveScore,
-  type LeaderboardAudience,
-  type LeaderboardEntry,
-  type LeaderboardScope,
-} from "@/lib/leaderboard";
-import {
-  claimDailyCheckin,
-  claimWeeklyMission,
-  claimSeasonPassReward,
-  clearStage,
-  getCharacterDex,
-  getDailyCheckinStatus,
-  getDailyMissionStatus,
-  getSeasonPassStatus,
-  getShopItems,
-  getStageProgress,
-  getWeeklyMissionStatus,
-  levelUpCharacter,
-  openCharacters,
-  purchaseShopItem,
-  setMainCharacter as saveMainCharacter,
-  type CharacterDexEntry,
-  type DailyCheckinStatus,
-  type DailyMissionStatus,
-  type SeasonPassStatus,
-  type SeasonPassTrack,
-  type ShopItem,
-  type StageProgress,
-  type WeeklyMissionStatus,
-} from "@/lib/liveOps";
+import { sanitizeNickname } from "@/lib/leaderboard";
+import { openCharacters } from "@/lib/liveOps";
 import {
   createSeededRandom,
-  finishMatch,
   startMatch,
   type MatchMode,
-  type MatchStartResult,
   type ReplayMove,
+  type MatchStartResult,
 } from "@/lib/matchSession";
-import {
-  finishVersus,
-  queueVersus,
-  type VersusFinishResult,
-  type VersusQueueResult,
-} from "@/lib/versus";
-import { logTelemetryEvent } from "@/lib/telemetry";
 import {
   buildPlayerStats,
   claimHeartTimer,
-  getNextHeartAt,
   ensurePlayer,
+  getNextHeartAt,
   getPlayerStats,
   MAX_HEARTS,
   persistPlayerProfile,
-  recordRunProgress,
   recoverHearts,
   refundHeart,
   savePlayerNickname,
   spendHeart,
   takeInventoryItem,
-  type CharacterId,
   type PlayerProfile,
   type PlayerStats,
 } from "@/lib/player";
+import { logTelemetryEvent } from "@/lib/telemetry";
+import { queueVersus, type VersusFinishResult, type VersusQueueResult } from "@/lib/versus";
 import { TILE_SIZES, bodyImg, tileImg } from "./art";
 import { FRAME_SET, FRAME_SIZES } from "./Board";
 import { ANIMALS, type Animal } from "./engine";
@@ -100,13 +58,15 @@ import {
   savePace,
   saveProgress,
   todayKey,
-  josa,
 } from "./rules";
 import { Rush, type RushResult } from "./rush";
+import { saveRun, type Run } from "./saveRun";
 import { Scene } from "./Scene";
-import { sfx, unlockSound } from "./sound";
+import { unlockSound } from "./sound";
 import { useAccount } from "./useAccount";
 import { useBack } from "./useBack";
+import { useRanking } from "./useRanking";
+import { useRewards } from "./useRewards";
 import { useSocial } from "./useSocial";
 
 const loadPanels = () => import("./panels");
@@ -117,16 +77,6 @@ const AccountModal = lazy(() => loadSheets().then((m) => ({ default: m.AccountMo
 const OnboardingModal = lazy(() => loadSheets().then((m) => ({ default: m.OnboardingModal })));
 
 type Phase = "start" | "playing" | "ended";
-
-/** 한 판. 진행은 rush가 맡고, 여기에는 그 판을 저장하는 데 필요한 정보만 둔다. */
-interface Run {
-  rush: Rush;
-  match: MatchStartResult;
-  versus: VersusQueueResult | null;
-  /** 도전 중인 월드 스테이지 */
-  stage: number | null;
-  replay: ReplayMove[];
-}
 
 /** 끝난 판의 결과 화면 정보. */
 interface Finished {
@@ -166,27 +116,12 @@ export default function Game() {
   const [playerLoading, setPlayerLoading] = useState(true);
   const [heartMessage, setHeartMessage] = useState("");
   const [heartTick, setHeartTick] = useState(Date.now());
-  const [leaderboards, setLeaderboards] = useState<Record<LeaderboardScope, LeaderboardEntry[]>>({
-    today: [],
-    weekly: [],
-    all: [],
-  });
-  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [rankingMessage, setRankingMessage] = useState("");
-  const [rankingOpen, setRankingOpen] = useState(false);
-  const [rankingScope, setRankingScope] = useState<LeaderboardScope>("weekly");
-  const [rankingAudience, setRankingAudience] = useState<LeaderboardAudience>("global");
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [lobbyRoute, setLobbyRoute] = useState<LobbyRoute>("home");
   /** 로비로 돌아왔을 때 초점을 둘 단추. 처음 열 때는 없다. */
   const lobbyFocus = useRef<LobbyRoute | null>(null);
-  const [shopItems, setShopItems] = useState<ShopItem[]>([]);
-  const [dailyStatus, setDailyStatus] = useState<DailyCheckinStatus | null>(null);
-  const [dailyMissionStatus, setDailyMissionStatus] = useState<DailyMissionStatus | null>(null);
-  const [weeklyMissionStatus, setWeeklyMissionStatus] = useState<WeeklyMissionStatus | null>(null);
-  const [seasonPassStatus, setSeasonPassStatus] = useState<SeasonPassStatus | null>(null);
-  const [stageProgress, setStageProgress] = useState<StageProgress | null>(null);
   const [profileStats, setProfileStats] = useState<PlayerStats | null>(null);
   const [profileStatsLoading, setProfileStatsLoading] = useState(false);
   const [versusResult, setVersusResult] = useState<VersusFinishResult | null>(null);
@@ -195,16 +130,30 @@ export default function Game() {
     (text: string) => setNotice((last) => ({ id: last.id + 1, text })),
     [],
   );
-  const [characterDex, setCharacterDex] = useState<CharacterDexEntry[]>([]);
 
   const playerInitRef = useRef(false);
   const heartClaimingRef = useRef(false);
   const startingRef = useRef(false);
 
+  const syncProgressStars = (profile: PlayerProfile) => {
+    const nextProgress = normalizeProgress({ ...progress, stars: profile.stars });
+    setProgress(nextProgress);
+    saveProgress(nextProgress);
+  };
+  const ranking = useRanking();
+  const { refresh: refreshRanking } = ranking;
+  const rewards = useRewards({
+    player,
+    onProfile: (profile) => {
+      setPlayer(profile);
+      syncProgressStars(profile);
+    },
+    notify,
+  });
+
   const currentDayKey = todayKey(heartTick);
-  const dailyQuest = dailyMissionStatus?.mission ?? pickDailyQuest(currentDayKey);
-  const dailyDone =
-    dailyMissionStatus?.claimed ?? progress.completedDailyKeys.includes(currentDayKey);
+  const dailyQuest = rewards.daily?.mission ?? pickDailyQuest(currentDayKey);
+  const dailyDone = rewards.daily?.claimed ?? progress.completedDailyKeys.includes(currentDayKey);
 
   useEffect(() => {
     void logTelemetryEvent("session_start", { route: "lobby" });
@@ -221,20 +170,6 @@ export default function Game() {
     const timer = window.setTimeout(warmUp, 900, mainCharacter);
     return () => window.clearTimeout(timer);
   }, [playerLoading, mainCharacter]);
-
-  const refreshLeaderboards = useCallback(async () => {
-    setLeaderboardLoading(true);
-    try {
-      const [today, weekly, all] = await Promise.all([
-        fetchLeaderboard("today", rankingAudience),
-        fetchLeaderboard("weekly", rankingAudience),
-        fetchLeaderboard("all", rankingAudience),
-      ]);
-      setLeaderboards({ today, weekly, all });
-    } finally {
-      setLeaderboardLoading(false);
-    }
-  }, [rankingAudience]);
 
   useEffect(() => {
     if (playerInitRef.current) return;
@@ -258,60 +193,11 @@ export default function Game() {
         setProgress(nextProgress);
       })
       .finally(() => setPlayerLoading(false));
-    void refreshLeaderboards();
-  }, [refreshLeaderboards]);
+    void refreshRanking();
+  }, [refreshRanking]);
 
   useEffect(() => {
-    if (!rankingOpen) return;
-    void refreshLeaderboards();
-  }, [rankingOpen, rankingAudience, refreshLeaderboards]);
-
-  useEffect(() => {
-    void getShopItems().then(setShopItems);
-  }, []);
-
-  useEffect(() => {
-    if (!player) {
-      setDailyStatus(null);
-      setDailyMissionStatus(null);
-      setWeeklyMissionStatus(null);
-      setSeasonPassStatus(null);
-      setStageProgress(null);
-      setProfileStats(null);
-      setCharacterDex([]);
-      return;
-    }
-
-    let cancelled = false;
-    void Promise.all([
-      getDailyCheckinStatus(player),
-      getDailyMissionStatus(player),
-      getWeeklyMissionStatus(player),
-      getSeasonPassStatus(player),
-      getStageProgress(player),
-      getCharacterDex(player),
-    ]).then(
-      ([
-        nextDailyStatus,
-        nextDailyMissionStatus,
-        nextWeeklyMissionStatus,
-        nextSeasonPassStatus,
-        nextStageProgress,
-        nextCharacterDex,
-      ]) => {
-        if (cancelled) return;
-        setDailyStatus(nextDailyStatus);
-        setDailyMissionStatus(nextDailyMissionStatus);
-        setWeeklyMissionStatus(nextWeeklyMissionStatus);
-        setSeasonPassStatus(nextSeasonPassStatus);
-        setStageProgress(nextStageProgress);
-        setCharacterDex(nextCharacterDex);
-      },
-    );
-
-    return () => {
-      cancelled = true;
-    };
+    if (!player) setProfileStats(null);
   }, [player]);
 
   useEffect(() => {
@@ -451,177 +337,6 @@ export default function Game() {
     });
   };
 
-  const syncProgressStars = (profile: PlayerProfile) => {
-    const nextProgress = normalizeProgress({ ...progress, stars: profile.stars });
-    setProgress(nextProgress);
-    saveProgress(nextProgress);
-  };
-
-  const handleClaimDaily = async () => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const result = await claimDailyCheckin(player);
-      setPlayer(result.profile);
-      setDailyStatus(result.status);
-      syncProgressStars(result.profile);
-      if (result.rewards.stars > 0) sfx.reward();
-      notify(
-        result.rewards.stars > 0
-          ? `별 ${result.rewards.stars}개를 받았어요.`
-          : "오늘 출석 보상은 이미 받았어요.",
-      );
-      void logTelemetryEvent("daily_claim", {
-        granted: result.rewards.stars > 0,
-        stars: result.rewards.stars,
-      });
-    } catch {
-      notify("출석 저장에 실패했어요.");
-    }
-  };
-
-  const handleClaimWeeklyMission = async (missionId: string) => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const result = await claimWeeklyMission(player, missionId);
-      setPlayer(result.profile);
-      setWeeklyMissionStatus(result.status);
-      syncProgressStars(result.profile);
-      if (result.granted) sfx.reward();
-      notify(result.granted ? `별 ${result.rewards.stars}개를 받았어요.` : result.message);
-      void logTelemetryEvent("mission_claim", {
-        missionId,
-        period: "weekly",
-        granted: result.granted,
-        stars: result.rewards.stars,
-      });
-    } catch {
-      notify("주간 미션 저장에 실패했어요.");
-    }
-  };
-
-  const handlePurchaseItem = async (item: ShopItem) => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const result = await purchaseShopItem(player, item);
-      setPlayer(result.profile);
-      syncProgressStars(result.profile);
-      if (result.purchased) sfx.reward();
-      notify(result.purchased ? `${josa(item.name, "을", "를")} 샀어요.` : result.message);
-      void logTelemetryEvent("purchase", {
-        productId: item.productId ?? item.id,
-        price: item.price,
-        currency: item.currency,
-        purchased: result.purchased,
-      });
-    } catch {
-      notify("상점 저장에 실패했어요.");
-    }
-  };
-
-  const handleClaimAdReward = async () => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    void logTelemetryEvent("ad_request", { rewardType: "heart" });
-    try {
-      void logTelemetryEvent("ad_view", { rewardType: "heart", completed: true });
-      const result = await claimAdReward(player, "heart");
-      setPlayer(result.profile);
-      syncProgressStars(result.profile);
-      notify(
-        result.rewards.hearts && result.rewards.hearts > 0
-          ? "하트 1개를 받았어요."
-          : "하트가 이미 가득 차 있어요.",
-      );
-      void logTelemetryEvent("ad_reward", {
-        rewardType: "heart",
-        granted: result.granted,
-        alreadyGranted: result.alreadyGranted,
-      });
-    } catch {
-      notify("광고 보상 지급에 실패했어요.");
-    }
-  };
-
-  const handleClaimSeasonPassReward = async (level: number, track: SeasonPassTrack) => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const result = await claimSeasonPassReward(player, { level, track });
-      setPlayer(result.profile);
-      setSeasonPassStatus(result.status);
-      syncProgressStars(result.profile);
-      if (result.granted) sfx.reward();
-      notify(
-        result.granted && result.rewards
-          ? `${josa(result.rewards.label, "을", "를")} 받았어요.`
-          : result.message,
-      );
-      void logTelemetryEvent("pass_claim", {
-        level,
-        track,
-        granted: result.granted,
-      });
-    } catch {
-      notify("패스 보상 저장에 실패했어요.");
-    }
-  };
-
-  const handleSetMainCharacter = async (animal: CharacterId) => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const nextPlayer = await saveMainCharacter(player, animal);
-      setPlayer(nextPlayer);
-      sfx.special();
-      const name = characterDex.find((item) => item.animal === animal)?.name ?? "이 동물";
-      notify(`이제 ${josa(name, "과", "와")} 함께해요.`);
-    } catch {
-      notify("대표 동물을 바꾸지 못했어요.");
-    }
-  };
-
-  const handleLevelUpCharacter = async (character: CharacterDexEntry) => {
-    if (!player) {
-      notify("계정 정보를 준비 중이에요.");
-      return;
-    }
-
-    try {
-      const result = await levelUpCharacter(player, character.animal);
-      setPlayer(result.profile);
-      syncProgressStars(result.profile);
-      if (result.leveled) sfx.reward();
-      notify(
-        result.leveled
-          ? `${josa(character.name, "이", "가")} 레벨 ${josa(String(character.level + 1), "이", "가")} 됐어요.`
-          : `별 ${result.cost}개가 필요해요.`,
-      );
-    } catch {
-      notify("레벨을 올리지 못했어요.");
-    }
-  };
-
   const startGame = async (mode: MatchMode = "rush", stage: number | null = null) => {
     if (startingRef.current) return;
     if (playerLoading) {
@@ -732,7 +447,7 @@ export default function Game() {
     lobbyFocus.current = "home";
     setRankingMessage("");
     setVersusResult(null);
-    void refreshLeaderboards();
+    void refreshRanking();
   };
 
   const finishRun = async (result: RushResult) => {
@@ -761,7 +476,7 @@ export default function Game() {
         ? {
             stage,
             stars,
-            before: stageProgress?.stars[String(stage)] ?? 0,
+            before: rewards.stages?.stars[String(stage)] ?? 0,
             next: stars > 0 ? Math.min(STAGE_COUNT, stage + 1) : stage,
           }
         : null,
@@ -775,112 +490,31 @@ export default function Game() {
     setSaving(true);
     setRankingMessage(score > 0 ? "기록을 저장하고 있어요." : "");
 
-    // 결과 화면은 바로 보여 주고, 저장은 하트·별이 섞이지 않게 차례로 한다
+    // 결과 화면은 바로 보여 주고 저장은 뒤에서 한다
     try {
-      await saveRun(result, reward, { match, versus, stage, replay });
+      const message = await saveRun(
+        { match, versus, stage, replay },
+        result,
+        reward,
+        player,
+        nickname,
+        {
+          refunded: setPlayer,
+          saved: (profile) => {
+            setPlayer(profile);
+            const nextProgress = progressFromPlayer(profile);
+            setProgress(nextProgress);
+            saveProgress(nextProgress);
+          },
+          versus: setVersusResult,
+          stages: rewards.setStages,
+          opened: (opened) => setFinished((last) => last && { ...last, opened }),
+        },
+      );
+      setRankingMessage(message);
     } finally {
       setSaving(false);
-      void refreshLeaderboards();
-    }
-  };
-
-  const saveRun = async (
-    { score, maxCombo, feverCount, stats }: RushResult,
-    reward: ReturnType<typeof resolveRunReward>,
-    { match, versus, stage, replay }: Omit<Run, "rush">,
-  ) => {
-    let accepted = false;
-    try {
-      const checked = await finishMatch({
-        matchId: match.matchId,
-        playerUid: player?.uid,
-        mode: match.mode,
-        seed: match.seed,
-        startedAtMs: match.startedAtMs,
-        score,
-        maxCombo,
-        matchedCells: stats.matchedCells,
-        specialTriggers: stats.specialTriggers,
-        feverCount,
-        rewards: { xp: reward.summary.xp, stars: reward.summary.stars },
-        replay,
-      });
-      accepted = checked.accepted;
-    } catch {
-      accepted = false;
-    }
-    void logTelemetryEvent("match_finish", { mode: match.mode, score, maxCombo, accepted });
-
-    if (score <= 0) {
-      if (player) setPlayer(await refundHeart(player));
-      setRankingMessage("0점은 저장하지 않아요. 하트를 돌려드렸어요.");
-      return;
-    }
-
-    let trouble = accepted ? "" : "판 검증에 실패해서 보상을 받지 못했어요.";
-    if (player && accepted) {
-      try {
-        let nextPlayer = await recordRunProgress(player, reward.profile, {
-          matchId: match.matchId,
-          score,
-          matchedCells: stats.matchedCells,
-          maxCombo,
-          specialTriggers: stats.specialTriggers,
-          feverCount,
-        });
-        if (versus) {
-          try {
-            const settled = await finishVersus(nextPlayer, match.matchId, score);
-            nextPlayer = settled.profile;
-            setVersusResult(settled);
-          } catch {
-            trouble = "대전 결과를 확정하지 못했어요. 잠시 뒤 다시 확인해 주세요.";
-          }
-        }
-        const stars = stage ? stageStars(stage, score) : 0;
-        if (stage && stars > 0) {
-          try {
-            const cleared = await clearStage(nextPlayer, { stageId: stage, stars, score });
-            nextPlayer = cleared.profile;
-            setStageProgress(cleared.progress);
-          } catch {
-            trouble = "스테이지 별을 저장하지 못했어요. 연결을 확인해 주세요.";
-          }
-        }
-        await recordGuildContribution(nextPlayer, score).catch(() => null);
-        const dex = await openCharacters(nextPlayer).catch(() => null);
-        if (dex?.opened.length) {
-          nextPlayer = dex.profile;
-          setFinished((last) => last && { ...last, opened: dex.opened });
-        }
-        setPlayer(nextPlayer);
-        const nextProgress = progressFromPlayer(nextPlayer);
-        setProgress(nextProgress);
-        saveProgress(nextProgress);
-      } catch {
-        trouble = "보상을 저장하지 못했어요. 연결을 확인해 주세요.";
-      }
-    }
-
-    try {
-      const entry = await saveScore({
-        runId: match.matchId,
-        playerUid: player?.uid,
-        nickname: sanitizeNickname(nickname),
-        score,
-        maxCombo,
-        feverCount,
-      });
-      setRankingMessage(
-        trouble ||
-          (entry.savedOnline
-            ? "주간 랭킹에 올렸어요"
-            : player?.authMode === "firebase" && isFirebaseConfigured
-              ? "연결이 불안정해서 이 기기에만 저장했어요"
-              : "이 기기의 주간 랭킹에 저장했어요"),
-      );
-    } catch {
-      setRankingMessage(trouble || "랭킹에 올리지 못했어요. 연결을 확인해 주세요.");
+      void refreshRanking();
     }
   };
 
@@ -893,9 +527,9 @@ export default function Game() {
   const share = async () => {
     if (!finished) return;
     const { score, maxCombo } = finished.result;
-    const text = `ANI PANG PARTY에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요!`;
+    const text = `말랑뽑기에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요!`;
     if (navigator.share) {
-      await navigator.share({ title: "ANI PANG PARTY", text }).catch(() => {});
+      await navigator.share({ title: "말랑뽑기", text }).catch(() => {});
       return;
     }
     try {
@@ -912,18 +546,9 @@ export default function Game() {
   const hearts = activePlayer?.hearts ?? 0;
   const canStart = !playerLoading && !starting && !saving && hearts > 0;
 
-  const ranking = rankingOpen && (
+  const rankingSheet = ranking.open && (
     <Suspense>
-      <RankingModal
-        leaderboards={leaderboards}
-        scope={rankingScope}
-        onScopeChange={setRankingScope}
-        audience={rankingAudience}
-        onAudienceChange={setRankingAudience}
-        loading={leaderboardLoading}
-        online={activePlayer?.authMode === "firebase"}
-        onClose={() => setRankingOpen(false)}
-      />
+      <RankingModal {...ranking.modal} online={activePlayer?.authMode === "firebase"} />
     </Suspense>
   );
 
@@ -932,9 +557,9 @@ export default function Game() {
     setLobbyRoute("home");
   }, [lobbyRoute]);
   useBack(
-    phase !== "start" || lobbyRoute !== "home" || rankingOpen || account.open || onboardingOpen,
+    phase !== "start" || lobbyRoute !== "home" || ranking.open || account.open || onboardingOpen,
     () => {
-      if (rankingOpen) setRankingOpen(false);
+      if (ranking.open) ranking.close();
       else if (account.open) account.close();
       else if (onboardingOpen) closeOnboarding();
       else if (phase === "playing" && run) {
@@ -981,10 +606,10 @@ export default function Game() {
           rankingMessage={heartMessage || rankingMessage}
           onReplay={() => void startGame(run?.match.mode, finished.stage?.next)}
           onLobby={showStart}
-          onRanking={() => setRankingOpen(true)}
+          onRanking={ranking.show}
           onShare={() => void share()}
         />
-        {ranking}
+        {rankingSheet}
       </>
     );
   }
@@ -1000,7 +625,7 @@ export default function Game() {
           hearts={hearts}
           heartWait={heartWait}
           best={best}
-          leader={leaderboards.weekly[0] ?? null}
+          leader={ranking.leader}
           daily={{
             title: dailyQuest.title,
             done: dailyDone,
@@ -1009,12 +634,12 @@ export default function Game() {
           }}
           alerts={{
             daily:
-              dailyStatus?.claimedToday === false ||
-              weeklyMissionStatus?.missions.some((item) => item.completed && !item.claimed),
-            pass: seasonPassStatus?.tiers.some(
+              rewards.checkin?.claimedToday === false ||
+              rewards.weekly?.missions.some((item) => item.completed && !item.claimed),
+            pass: rewards.pass?.tiers.some(
               (tier) =>
                 tier.unlocked &&
-                (!tier.claimed.free || (seasonPassStatus.premium && !tier.claimed.premium)),
+                (!tier.claimed.free || (rewards.pass?.premium && !tier.claimed.premium)),
             ),
           }}
           message={heartMessage}
@@ -1027,7 +652,7 @@ export default function Game() {
             setHeartMessage("");
             setLobbyRoute(route);
           }}
-          onRanking={() => setRankingOpen(true)}
+          onRanking={ranking.show}
           onHelp={showOnboarding}
           onAccount={account.show}
         />
@@ -1043,39 +668,27 @@ export default function Game() {
               mainCharacter={mainCharacter}
               notice={notice}
               onNotify={notify}
-              shopItems={shopItems}
-              dailyStatus={dailyStatus}
-              weeklyMissionStatus={weeklyMissionStatus}
-              seasonPassStatus={seasonPassStatus}
-              stageProgress={stageProgress}
+              rewards={rewards}
               profileStats={profileStats ?? (activePlayer && buildPlayerStats(activePlayer))}
               profileStatsLoading={profileStatsLoading}
               social={social}
               versusStarting={starting}
-              characterDex={characterDex}
               canStart={canStart}
               onBack={closeMeta}
               onPlayStage={(stage) => void startGame("stage", stage)}
               nickname={nickname}
               onNicknameChange={setNickname}
               onSaveNickname={handleSaveNickname}
-              onClaimDaily={() => void handleClaimDaily()}
-              onClaimWeeklyMission={(missionId) => void handleClaimWeeklyMission(missionId)}
-              onClaimPassReward={(level, track) => void handleClaimSeasonPassReward(level, track)}
               onOpenShop={() => {
                 notify("");
                 setLobbyRoute("shop");
               }}
-              onPurchaseItem={(item) => void handlePurchaseItem(item)}
-              onClaimAdReward={() => void handleClaimAdReward()}
-              onSetMainCharacter={(animal) => void handleSetMainCharacter(animal)}
-              onLevelUpCharacter={(character) => void handleLevelUpCharacter(character)}
               onStartVersus={() => void startGame("versus")}
             />
           </Suspense>
         </main>
       )}
-      {ranking}
+      {rankingSheet}
       {account.open && (
         <Suspense>
           <AccountModal player={activePlayer} {...account.modal} />

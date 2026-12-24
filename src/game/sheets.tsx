@@ -401,7 +401,7 @@ function OnboardingVisual({ step }: { step: number }) {
           [
             ["cat", "smile", "4개를 이으면"],
             ["panda", "rainbow", "5개를 이으면"],
-            ["bear", "bomb", "레벨 3부터"],
+            ["bear", "claw", "레벨 3부터"],
           ] as const
         ).map(([animal, special, label]) => (
           <div key={special}>

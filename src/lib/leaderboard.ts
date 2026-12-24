@@ -22,7 +22,7 @@ export interface LeaderboardEntry {
   playedAtWeek: string;
 }
 
-export interface ScorePayload {
+interface ScorePayload {
   runId: string;
   playerUid?: string;
   nickname: string;
@@ -31,7 +31,7 @@ export interface ScorePayload {
   feverCount: number;
 }
 
-export interface SavedScoreResult extends LeaderboardEntry {
+interface SavedScoreResult extends LeaderboardEntry {
   savedOnline: boolean;
 }
 

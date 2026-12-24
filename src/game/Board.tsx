@@ -123,7 +123,7 @@ export function Board({ rush }: { rush: Rush }) {
           vibrate([20, 35, 50]);
           shake(6, 420);
           break;
-        case "lastpang":
+        case "lastpull":
           shake(8, 620);
           break;
       }
@@ -390,7 +390,7 @@ export function SpecialMark({ special }: { special: Special }) {
           <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7" />
         )}
         {special === "rainbow" && <circle cx="12" cy="12" r="6" />}
-        {special === "bomb" && <path d="M12 3v17M3.5 20h17M8.5 6.5 12 3l3.5 3.5" />}
+        {special === "claw" && <path d="M12 3v17M3.5 20h17M8.5 6.5 12 3l3.5 3.5" />}
         {special === "coin" && <path d="M12 6v12M6 12h12" />}
         {special === "time" && <path d="M12 6v6.5l4 2.5" />}
       </svg>

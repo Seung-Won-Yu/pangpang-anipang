@@ -1,7 +1,7 @@
 {
-  "name": "ANI PANG PARTY",
-  "short_name": "ANI PANG",
-  "description": "60초 캐주얼 매치 퍼즐",
+  "name": "말랑뽑기",
+  "short_name": "말랑뽑기",
+  "description": "말랑한 동물 인형을 60초 동안 맞춰 뽑는 퍼즐",
   "lang": "ko",
   "start_url": "/",
   "display": "standalone",

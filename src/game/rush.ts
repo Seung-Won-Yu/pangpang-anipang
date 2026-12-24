@@ -28,12 +28,12 @@ import {
   FEVER_TRIGGER_COMBO,
   FREE_BOOSTERS,
   GAME_SECONDS,
-  MAX_ACTIVE_PANG_BOMBS,
+  MAX_CLAWS,
   MAX_LUCKY_TIMES,
   NO_PERK,
   OWNED_PER_RUN,
-  PANG_GAUGE_PER_MATCH_CELL,
-  PANG_GAUGE_SPECIAL_BONUS,
+  CLAW_GAUGE_PER_CELL,
+  CLAW_GAUGE_SPECIAL_BONUS,
   type BoosterKey,
   type Mission,
   type RunBoosters,
@@ -57,7 +57,7 @@ const COMBO_HINT_MS = 1500;
 const QUEUE_MS = 420;
 const MAX_SECONDS = GAME_SECONDS + 10;
 
-export type TileState = "idle" | "swap" | "fall" | "clear" | "morph";
+type TileState = "idle" | "swap" | "fall" | "clear" | "morph";
 
 export interface Tile extends Cell {
   r: number;
@@ -88,8 +88,8 @@ export interface Hud {
   feverUntil: number;
   feverCharge: number;
   feverCount: number;
-  pangGauge: number;
-  bombs: number;
+  clawGauge: number;
+  claws: number;
   missionValue: number;
   missionDone: boolean;
   boosters: RunBoosters;
@@ -137,7 +137,7 @@ export type RushFx =
   | { type: "fuse" }
   | { type: "shuffle"; auto: boolean }
   | { type: "timeup" }
-  | { type: "lastpang"; bonus: number };
+  | { type: "lastpull"; bonus: number };
 
 export interface RushResult {
   score: number;
@@ -149,7 +149,7 @@ export interface RushResult {
   trail: number[];
 }
 
-export interface RushOptions {
+interface RushOptions {
   random: RandomSource;
   mission: Mission;
   specialsUnlocked: boolean;
@@ -186,7 +186,7 @@ interface Blast {
   origins?: Pos[];
 }
 
-const POWERS = new Set<Special>(["smile", "rainbow", "bomb"]);
+const POWERS = new Set<Special>(["smile", "rainbow", "claw"]);
 
 const mask = () => Array.from({ length: ROWS }, () => Array<boolean>(COLS).fill(false));
 
@@ -247,8 +247,8 @@ export class Rush {
       feverUntil: 0,
       feverCharge: 0,
       feverCount: 0,
-      pangGauge: 0,
-      bombs: 0,
+      clawGauge: 0,
+      claws: 0,
       missionValue: 0,
       missionDone: false,
       boosters: {
@@ -506,11 +506,10 @@ export class Rush {
       false,
       this.options.random,
       undefined,
-      this.perk.wideBomb,
+      this.perk.wideClaw,
     );
     const cells = cleared.flat().filter(Boolean).length;
     const bonus = cells * 50 + coinHits * 200;
-    this.stats = { ...this.stats, lastPangBonus: this.stats.lastPangBonus + bonus };
     this.set({ score: this.hud.score + bonus });
     const step = Math.min(110, 700 / loaded.length);
     const { wait, ids } = this.pop(cleared, (r, c) =>
@@ -520,7 +519,7 @@ export class Rush {
         ),
       ),
     );
-    this.emit({ type: "lastpang", bonus });
+    this.emit({ type: "lastpull", bonus });
     this.emitPop(cleared, [3, 3], bonus, 0, loaded.length + 2, null, "none");
     this.after(wait, () => {
       this.removeCleared(ids, 1, []);
@@ -556,7 +555,7 @@ export class Rush {
     return true;
   }
 
-  /** 팡이·랜덤팡은 눌러서 바로 터뜨린다. 해머를 들었으면 어떤 블록이든 깬다. */
+  /** 집게·캡슐은 눌러서 바로 터뜨린다. 해머를 들었으면 어떤 블록이든 깬다. */
   tap(id: number): boolean {
     if (this.hud.phase !== "play" || this.pausedAt !== null) return false;
     const tile = this.find(id);
@@ -565,7 +564,7 @@ export class Rush {
       this.set({ aiming: false });
       this.spend("hammer");
       this.emit({ type: "smash" });
-    } else if (tile.special !== "bomb" && tile.special !== "rainbow") return false;
+    } else if (tile.special !== "claw" && tile.special !== "rainbow") return false;
     this.detonate([tile]);
     this.settle();
     this.flush();
@@ -650,7 +649,6 @@ export class Rush {
     const works =
       matched[a.r][a.c] || matched[b.r][b.c] || this.hasHoleBelow(a) || this.hasHoleBelow(b);
     if (!works) {
-      this.stats = { ...this.stats, missCount: this.stats.missCount + 1 };
       this.emit({ type: "miss", ids: [idA, idB], dr, dc });
       this.cross(a, b);
       this.after(SWAP_MS, () => {
@@ -757,7 +755,7 @@ export class Rush {
 
   private upgrade(special: Special): Special {
     if (special !== "smile" || !this.perk.rainbowChance) return special;
-    // 웃는 블록을 만드는 미션을 방해하지 않는다
+    // 웃는 인형을 만드는 미션을 방해하지 않는다
     if (this.mission.metric === "smileCreates" && !this.hud.missionDone) return special;
     return this.options.random() < this.perk.rainbowChance ? "rainbow" : special;
   }
@@ -823,7 +821,7 @@ export class Rush {
       fever,
       this.options.random,
       blast.targets,
-      this.perk.wideBomb,
+      this.perk.wideClaw,
     );
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++)
@@ -848,7 +846,6 @@ export class Rush {
       ...this.stats,
       matchedCells: this.stats.matchedCells + cells,
       specialTriggers: this.stats.specialTriggers + specialsTriggered,
-      feverClears: this.stats.feverClears + (fever ? cells : 0),
     };
     this.bumpCombo(combo, gained);
 
@@ -880,7 +877,7 @@ export class Rush {
     this.after(wait, () => {
       this.removeCleared(ids, blast.depth, blast.created);
       if (blast.depth === 1 && blast.groups && this.options.specialsUnlocked) {
-        this.chargePang(blast.baseCells, blast.created.length);
+        this.chargeClaw(blast.baseCells, blast.created.length);
         this.dropBonus(combo, blast.created.length);
       }
       this.settle();
@@ -994,7 +991,7 @@ export class Rush {
       const tile = this.grid[spot.r][spot.c];
       if (tile?.state === "morph") tile.state = "idle";
     }
-    this.countBombs();
+    this.countClaws();
   }
 
   /** 지금 화면에 보이는 줄 위치(소수). */
@@ -1093,9 +1090,9 @@ export class Rush {
 
   // ---- 특수 블록·보조 ----
 
-  private countBombs() {
-    const bombs = this.grid.flat().filter((tile) => tile?.special === "bomb").length;
-    if (bombs !== this.hud.bombs) this.set({ bombs });
+  private countClaws() {
+    const claws = this.grid.flat().filter((tile) => tile?.special === "claw").length;
+    if (claws !== this.hud.claws) this.set({ claws });
   }
 
   private plant(special: Special) {
@@ -1106,32 +1103,31 @@ export class Rush {
     const pick = picks[Math.floor(this.options.random() * picks.length)];
     this.put({ ...pick, special });
     this.emit({ type: "spawn", at: [pick.r, pick.c], special });
-    this.countBombs();
+    this.countClaws();
     return true;
   }
 
-  private chargePang(cells: number, createdSpecials: number) {
-    const bonus = createdSpecials > 0 ? PANG_GAUGE_SPECIAL_BONUS : 0;
-    const gain = (cells * PANG_GAUGE_PER_MATCH_CELL + bonus) * this.perk.pangCharge;
-    const gauge = this.hud.pangGauge + Math.round(gain);
-    if (this.hud.bombs >= MAX_ACTIVE_PANG_BOMBS) {
-      this.set({ pangGauge: Math.min(gauge, 86) });
+  private chargeClaw(cells: number, createdSpecials: number) {
+    const bonus = createdSpecials > 0 ? CLAW_GAUGE_SPECIAL_BONUS : 0;
+    const gain = (cells * CLAW_GAUGE_PER_CELL + bonus) * this.perk.clawCharge;
+    const gauge = this.hud.clawGauge + Math.round(gain);
+    if (this.hud.claws >= MAX_CLAWS) {
+      this.set({ clawGauge: Math.min(gauge, 86) });
       return;
     }
     if (gauge < 100) {
-      this.set({ pangGauge: gauge });
+      this.set({ clawGauge: gauge });
       return;
     }
-    if (!this.plant("bomb")) {
-      this.set({ pangGauge: 86 });
+    if (!this.plant("claw")) {
+      this.set({ clawGauge: 86 });
       return;
     }
     this.stats = {
       ...this.stats,
       specialCreates: this.stats.specialCreates + 1,
-      pangCreates: this.stats.pangCreates + 1,
     };
-    this.set({ pangGauge: Math.min(35, gauge - 100) });
+    this.set({ clawGauge: Math.min(35, gauge - 100) });
   }
 
   private dropBonus(combo: number, createdSpecials: number) {
@@ -1235,6 +1231,6 @@ export class Rush {
   private tappable() {
     return this.grid
       .flat()
-      .find((tile) => tile?.state === "idle" && /bomb|rainbow/.test(tile.special));
+      .find((tile) => tile?.state === "idle" && /claw|rainbow/.test(tile.special));
   }
 }

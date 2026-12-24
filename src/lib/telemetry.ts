@@ -1,6 +1,6 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 
-export type TelemetryEventName =
+type TelemetryEventName =
   | "session_start"
   | "session_end"
   | "match_start"

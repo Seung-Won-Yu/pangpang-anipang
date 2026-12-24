@@ -12,7 +12,7 @@ export function useBack(open: boolean, onBack: () => void) {
   useEffect(() => {
     if (!open) return;
     const hold = () => {
-      if (!history.state?.pangLayer) history.pushState({ pangLayer: true }, "");
+      if (!history.state?.screenLayer) history.pushState({ screenLayer: true }, "");
     };
     const pop = () => {
       hold();
@@ -22,7 +22,7 @@ export function useBack(open: boolean, onBack: () => void) {
     window.addEventListener("popstate", pop);
     return () => {
       window.removeEventListener("popstate", pop);
-      if (history.state?.pangLayer) history.back();
+      if (history.state?.screenLayer) history.back();
     };
   }, [open]);
 }

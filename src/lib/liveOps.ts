@@ -19,7 +19,7 @@ const PASS_XP_PER_LEVEL = 500;
 let firebaseUnavailable = false;
 let liveOpsConfigPromise: Promise<LiveOpsConfig | null> | null = null;
 
-export interface SeasonCurrent {
+interface SeasonCurrent {
   id: string;
   title: string;
   theme: string;
@@ -27,7 +27,7 @@ export interface SeasonCurrent {
   endsAt: string;
 }
 
-export type ShopCategory = "hearts" | "boosters" | "skins" | "pack";
+type ShopCategory = "hearts" | "boosters" | "skins" | "pack";
 
 export interface ShopItem {
   id: string;
@@ -40,7 +40,7 @@ export interface ShopItem {
   productId?: string;
 }
 
-export interface LiveOpsConfig {
+interface LiveOpsConfig {
   season: SeasonCurrent;
   shopItems: ShopItem[];
   eventBanners: unknown[];
@@ -56,10 +56,10 @@ export interface DailyCheckinStatus {
   rewards: { day: number; stars: number; label: string }[];
 }
 
-export type DailyMissionMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
-export type MissionAggregate = "max" | "sum";
+type DailyMissionMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
+type MissionAggregate = "max" | "sum";
 
-export interface DailyMission {
+interface DailyMission {
   id: string;
   label: string;
   title: string;
@@ -78,11 +78,11 @@ export interface DailyMissionStatus {
   resetAt: string;
 }
 
-export interface WeeklyMission extends DailyMission {
+interface WeeklyMission extends DailyMission {
   aggregate: MissionAggregate;
 }
 
-export interface WeeklyMissionItemStatus {
+interface WeeklyMissionItemStatus {
   mission: WeeklyMission;
   progress: number;
   claimed: boolean;
@@ -96,7 +96,7 @@ export interface WeeklyMissionStatus {
   resetAt: string;
 }
 
-export interface DailyMissionClaimResult {
+interface DailyMissionClaimResult {
   profile: PlayerProfile;
   status: DailyMissionStatus;
   granted: boolean;
@@ -104,7 +104,7 @@ export interface DailyMissionClaimResult {
   message: string;
 }
 
-export interface WeeklyMissionClaimResult {
+interface WeeklyMissionClaimResult {
   profile: PlayerProfile;
   status: WeeklyMissionStatus;
   granted: boolean;
@@ -148,7 +148,7 @@ export interface SeasonPassStatus {
   tiers: SeasonPassTier[];
 }
 
-export interface SeasonPassClaimResult {
+interface SeasonPassClaimResult {
   profile: PlayerProfile;
   status: SeasonPassStatus;
   granted: boolean;
@@ -171,20 +171,20 @@ export interface CharacterDexEntry {
   unlock?: { label: string; goal: number; value: number };
 }
 
-export interface ShopPurchaseResult {
+interface ShopPurchaseResult {
   profile: PlayerProfile;
   purchased: boolean;
   message: string;
 }
 
-export interface IapVerifyInput {
+interface IapVerifyInput {
   platform: "ios" | "android";
   productId: string;
   transactionId?: string;
   purchaseToken?: string;
 }
 
-export interface IapVerifyResult {
+interface IapVerifyResult {
   profile: PlayerProfile;
   granted: boolean;
   alreadyGranted: boolean;
@@ -411,9 +411,9 @@ const characterDex = [
   {
     animal: "rabbit",
     name: "토리",
-    role: "랜덤팡",
+    role: "캡슐",
     rarity: "RARE",
-    skill: "랜덤팡 생성 확률이 올라가요.",
+    skill: "캡슐 생성 확률이 올라가요.",
     skillId: "rabbit.rainbow_plus_1",
   },
   {
@@ -421,7 +421,7 @@ const characterDex = [
     name: "브라운",
     role: "폭발 범위",
     rarity: "RARE",
-    skill: "팡이 폭발 범위가 넓어져요.",
+    skill: "집게가 둘레 8칸까지 집어요.",
     skillId: "bear.bomb_radius_plus_1",
   },
   {
@@ -721,7 +721,7 @@ function applyPassReward(profile: PlayerProfile, reward: SeasonPassReward): Play
   };
 }
 
-export async function getSeasonCurrent(): Promise<SeasonCurrent> {
+async function getSeasonCurrent(): Promise<SeasonCurrent> {
   try {
     const config = await getLiveOpsConfigCached();
     if (config?.season) return { ...fallbackSeason, ...config.season };

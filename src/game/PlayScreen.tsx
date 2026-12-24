@@ -9,13 +9,7 @@ import type { Animal } from "./engine";
 import { stageGoals } from "./goals";
 import { Icon, type IconName } from "./icons";
 import type { Rush } from "./rush";
-import {
-  type BoosterKey,
-  FEVER_TRIGGER_COMBO,
-  MAX_ACTIVE_PANG_BOMBS,
-  formatNumber,
-  josa,
-} from "./rules";
+import { type BoosterKey, FEVER_TRIGGER_COMBO, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
 import { isSoundOn, setSound, sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
@@ -109,7 +103,7 @@ export const PlayScreen = memo(function PlayScreen({
         <footer className="play-foot">
           <MissionLine rush={rush} />
           <Boosters rush={rush} />
-          {specialsUnlocked && <PangGauge rush={rush} />}
+          {specialsUnlocked && <ClawGauge rush={rush} />}
         </footer>
       </div>
     </main>
@@ -250,7 +244,7 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
       }
       if (fx.type === "miss") feel("sad", 700);
       if (fx.type === "timeup") feel("sad", 900);
-      if (fx.type === "lastpang" || fx.type === "mark") feel("joy", 1600);
+      if (fx.type === "lastpull" || fx.type === "mark") feel("joy", 1600);
       if ((fx.type === "time" && fx.lucky) || fx.type === "mark")
         act(
           [
@@ -391,17 +385,17 @@ function MissionLine({ rush }: { rush: Rush }) {
   );
 }
 
-function PangGauge({ rush }: { rush: Rush }) {
-  const gauge = useHud(rush, (hud) => hud.pangGauge);
-  const bombs = useHud(rush, (hud) => hud.bombs);
+function ClawGauge({ rush }: { rush: Rush }) {
+  const gauge = useHud(rush, (hud) => hud.clawGauge);
+  const claws = useHud(rush, (hud) => hud.claws);
   return (
-    <div className="play-pang">
-      <span>팡이</span>
-      <div className="bar pang" aria-hidden="true">
+    <div className="play-claw">
+      <span>집게</span>
+      <div className="bar claw-gauge" aria-hidden="true">
         <i style={{ transform: `scaleX(${Math.min(1, gauge / 100)})` }} />
       </div>
       <b className="num">
-        {bombs}/{MAX_ACTIVE_PANG_BOMBS}
+        {claws}/{MAX_CLAWS}
       </b>
     </div>
   );
@@ -459,12 +453,12 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
         say(fx.lucky ? `행운의 +${fx.added}초` : `+${fx.added}초`, "note", 800);
       if (fx.type === "smash") setNotice(null);
       if (fx.type === "aim") say("깰 블록을 누르세요", "note", 1300);
-      if (fx.type === "fuse") say("합체 팡!", "fever", 800);
+      if (fx.type === "fuse") say("합체!", "fever", 800);
       if (fx.type === "mark") say(fx.text, "goal", 1200);
       if (fx.type === "lead")
         say(fx.ahead ? "역전!" : `${rival}에게 따라잡혔어요`, fx.ahead ? "goal" : "note", 1000);
       if (fx.type === "timeup") say("시간 끝!", "count", 1200);
-      if (fx.type === "lastpang") say(`마지막 팡 +${formatNumber(fx.bonus)}`, "last", 1500);
+      if (fx.type === "lastpull") say(`마지막 뽑기 +${formatNumber(fx.bonus)}`, "last", 1500);
     });
     return () => {
       off();

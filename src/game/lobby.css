@@ -130,7 +130,7 @@
   background: linear-gradient(180deg, rgb(4 20 30 / 0.5), transparent 26%);
   pointer-events: none;
 }
-.claw {
+.lobby-claw {
   --wide: min(46vw, 33dvh);
   position: absolute;
   top: 0;
@@ -141,12 +141,12 @@
   translate: -50%;
   outline-offset: -6px;
 }
-.claw span {
+.lobby-claw span {
   position: absolute;
   inset: 0;
 }
 /* 줄은 그림 위로도 이어져, 집게가 내려가도 끊기지 않는다 */
-.claw span::before {
+.lobby-claw span::before {
   content: "";
   position: absolute;
   bottom: calc(100% - 2px);
@@ -156,7 +156,7 @@
   background: linear-gradient(90deg, #8b999d, #d5dedf 45%, #8b999d);
   translate: -50%;
 }
-.claw img {
+.lobby-claw img {
   width: 100%;
   height: auto;
   transform-origin: 50% -30%;
@@ -532,7 +532,7 @@
   .result .dock {
     padding-top: 32px;
   }
-  .claw {
+  .lobby-claw {
     --wide: min(24vw, 40dvh);
     left: 50%;
   }
@@ -629,7 +629,7 @@
   .result .dock {
     padding-top: 12px;
   }
-  .claw {
+  .lobby-claw {
     --wide: 40dvh;
   }
   .line {

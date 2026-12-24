@@ -130,7 +130,7 @@ export function ResultScreen({
       `대전 보상 RP ${signed(versusResult.rpDelta)}, 별 ${signed(versusResult.rewards.stars)}`,
     result.missionDone && `미션 보너스 ${formatNumber(stats.missionBonus)}점을 받았어요`,
     reward?.dailyCompleted && `오늘 도전 완료, ${reward.streak}일째예요`,
-    reward?.unlockedPang && "이제 팡이와 보너스 블록이 나와요",
+    reward?.unlockedClaw && "이제 집게와 보너스 블록이 나와요",
     opened.length > 0 &&
       `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
   ].filter(Boolean) as string[];

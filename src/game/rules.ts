@@ -7,20 +7,20 @@ import {
 } from "@/lib/player";
 
 export const GAME_SECONDS = 60;
-export const FEVER_DURATION_MS = 5000;
+const FEVER_DURATION_MS = 5000;
 export const FEVER_TRIGGER_COMBO = 4;
-export const PANG_GAUGE_PER_MATCH_CELL = 5;
-export const PANG_GAUGE_SPECIAL_BONUS = 10;
-export const MAX_ACTIVE_PANG_BOMBS = 3;
+export const CLAW_GAUGE_PER_CELL = 5;
+export const CLAW_GAUGE_SPECIAL_BONUS = 10;
+export const MAX_CLAWS = 3;
 export const NICKNAME_KEY = "anipang-player-name";
 export const ONBOARDING_KEY = "anipang-onboarding-seen";
-export const PROGRESS_KEY = "anipang-progress-v1";
+const PROGRESS_KEY = "anipang-progress-v1";
 export const BEST_KEY = "anipang-best";
 /** 최고 기록을 세운 판의 초별 점수. 예전 기록에는 없으며, 없으면 비교 표시만 생략된다. */
-export const PACE_KEY = "anipang-best-pace-v1";
+const PACE_KEY = "anipang-best-pace-v1";
 export const XP_PER_LEVEL = 1200;
 
-export const numberFormatter = new Intl.NumberFormat("en-US");
+const numberFormatter = new Intl.NumberFormat("en-US");
 
 export function formatNumber(value: number) {
   return numberFormatter.format(Math.round(value));
@@ -55,13 +55,9 @@ export interface RunStats {
   specialCreates: number;
   smileCreates: number;
   rainbowCreates: number;
-  pangCreates: number;
-  feverClears: number;
   missionBonus: number;
-  lastPangBonus: number;
-  missCount: number;
 }
-export type MissionMetric =
+type MissionMetric =
   | "matchedCells"
   | "smileCreates"
   | "rainbowCreates"
@@ -77,8 +73,8 @@ export interface Mission {
   goal: number;
   bonus: number;
 }
-export type DailyQuestMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
-export interface DailyQuest {
+type DailyQuestMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
+interface DailyQuest {
   id: string;
   label: string;
   title: string;
@@ -100,7 +96,7 @@ export interface RewardSummary {
   dailyCompleted: boolean;
   streak: number;
   leveledUp: boolean;
-  unlockedPang: boolean;
+  unlockedClaw: boolean;
 }
 
 export type LobbyRoute =
@@ -123,13 +119,13 @@ export const accountProviderLabels: Record<AuthProviderId, string> = {
 export type BoosterKey = "hint" | "shuffle" | "timePlus" | "hammer";
 export type RunBoosters = Record<BoosterKey, number>;
 
-export interface OnboardingStep {
+interface OnboardingStep {
   title: string;
   detail: string;
   tips: string[];
 }
 
-export const beginnerMissionPool: Mission[] = [
+const beginnerMissionPool: Mission[] = [
   {
     id: "clear-20",
     label: "START",
@@ -151,7 +147,7 @@ export const beginnerMissionPool: Mission[] = [
   {
     id: "smile-1",
     label: "4 MATCH",
-    title: "웃는 블록 1개 만들기",
+    title: "웃는 인형 1개 만들기",
     detail: "같은 동물 4마리를 이어 특수 블록을 만들어보세요.",
     metric: "smileCreates",
     goal: 1,
@@ -159,11 +155,11 @@ export const beginnerMissionPool: Mission[] = [
   },
 ];
 
-export const missionPool: Mission[] = [
+const missionPool: Mission[] = [
   {
     id: "smile-2",
     label: "4 MATCH",
-    title: "웃는 블록 2개 만들기",
+    title: "웃는 인형 2개 만들기",
     detail: "4마리 매치를 노려 주변 8칸 폭발을 준비하세요.",
     metric: "smileCreates",
     goal: 2,
@@ -172,7 +168,7 @@ export const missionPool: Mission[] = [
   {
     id: "rainbow-1",
     label: "5 MATCH",
-    title: "랜덤팡 1개 만들기",
+    title: "캡슐 1개 만들기",
     detail: "5마리 한 줄을 만들어 판 전체를 열어보세요.",
     metric: "rainbowCreates",
     goal: 1,
@@ -200,14 +196,14 @@ export const missionPool: Mission[] = [
     id: "special-3",
     label: "CHAIN",
     title: "특수 효과 3회 발동",
-    detail: "웃는 블록, 랜덤팡, 팡이를 연쇄로 터뜨려보세요.",
+    detail: "웃는 인형, 캡슐, 집게를 연쇄로 터뜨려보세요.",
     metric: "specialTriggers",
     goal: 3,
     bonus: 3500,
   },
 ];
 
-export const dailyQuestPool: DailyQuest[] = [
+const dailyQuestPool: DailyQuest[] = [
   {
     id: "score-12000",
     label: "TODAY",
@@ -259,7 +255,7 @@ export const onboardingSteps: OnboardingStep[] = [
     tips: [
       "4개를 이으면 둘레 8칸이 터지는 블록",
       "5개를 이으면 한 동물을 모두 지우는 블록. 누르거나 지울 동물 쪽으로 미세요",
-      "팡이를 누르면 세로줄과 맨 아랫줄이 터져요",
+      "집게를 누르면 세로줄과 맨 아랫줄이 터져요",
     ],
   },
 ];
@@ -270,11 +266,7 @@ export const emptyRunStats = (): RunStats => ({
   specialCreates: 0,
   smileCreates: 0,
   rainbowCreates: 0,
-  pangCreates: 0,
-  feverClears: 0,
   missionBonus: 0,
-  lastPangBonus: 0,
-  missCount: 0,
 });
 
 /** 매 판 공짜로 주는 도움 아이템. 가진 아이템보다 먼저 쓴다. */
@@ -293,12 +285,12 @@ export interface RunPerk {
   comboSpan: number;
   /** 매치할 때마다 3초를 더 얻을 확률 */
   luckyTime: number;
-  /** 4개를 이었을 때 랜덤팡이 대신 나올 확률 */
+  /** 4개를 이었을 때 캡슐이 대신 나올 확률 */
   rainbowChance: number;
-  /** 팡이가 둘레 8칸도 함께 터뜨린다 */
-  wideBomb: boolean;
-  /** 팡이 게이지가 차는 배수 */
-  pangCharge: number;
+  /** 집게가 둘레 8칸도 함께 터뜨린다 */
+  wideClaw: boolean;
+  /** 집게 게이지가 차는 배수 */
+  clawCharge: number;
   feverMs: number;
   /** 콤보 하나에 차는 피버 */
   feverCharge: number;
@@ -312,8 +304,8 @@ export const NO_PERK: RunPerk = {
   comboSpan: 1,
   luckyTime: 0,
   rainbowChance: 0,
-  wideBomb: false,
-  pangCharge: 1,
+  wideClaw: false,
+  clawCharge: 1,
   feverMs: FEVER_DURATION_MS,
   feverCharge: 1,
   feverLuck: 0,
@@ -343,14 +335,14 @@ const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
     perk: (step) => ({ note: "콤보가 2부터 시작해요", startCombo: 1, comboSpan: 1 + 0.01 * step }),
   },
   rabbit: {
-    label: "4개를 이으면 랜덤팡",
+    label: "4개를 이으면 캡슐",
     value: (step) => percent(0.3 + 0.1 * step),
-    perk: (step) => ({ note: "랜덤팡이 더 자주 나와요", rainbowChance: 0.3 + 0.1 * step }),
+    perk: (step) => ({ note: "캡슐이 더 자주 나와요", rainbowChance: 0.3 + 0.1 * step }),
   },
   bear: {
-    label: "팡이가 차는 속도",
+    label: "집게가 차는 속도",
     value: (step) => percent(1 + 0.2 * step),
-    perk: (step) => ({ note: "팡이가 더 넓게 터져요", wideBomb: true, pangCharge: 1 + 0.2 * step }),
+    perk: (step) => ({ note: "집게가 더 넓게 집어요", wideClaw: true, clawCharge: 1 + 0.2 * step }),
   },
   panda: {
     label: "피버 시간",
@@ -389,7 +381,7 @@ export function perkGrowth(animal: CharacterId, level = 1) {
   };
 }
 
-export function dayKeyFromDate(date: Date) {
+function dayKeyFromDate(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -408,11 +400,11 @@ export function previousDayKey(dayKey: string) {
   return dayKeyFromDate(date);
 }
 
-export function progressLevelFromXp(xp: number) {
+function progressLevelFromXp(xp: number) {
   return Math.floor(Math.max(0, xp) / XP_PER_LEVEL) + 1;
 }
 
-export function emptyProgress(): ProgressProfile {
+function emptyProgress(): ProgressProfile {
   return {
     level: 1,
     xp: 0,
@@ -501,7 +493,7 @@ export function pickDailyQuest(dayKey: string) {
   return dailyQuestPool[seed % dailyQuestPool.length];
 }
 
-export function dailyQuestValue(
+function dailyQuestValue(
   quest: DailyQuest,
   finalScore: number,
   finalMaxCombo: number,
@@ -533,7 +525,7 @@ export function resolveRunReward(
         dailyCompleted: false,
         streak: progress.streak,
         leveledUp: false,
-        unlockedPang: false,
+        unlockedClaw: false,
       },
     };
   }
@@ -579,7 +571,7 @@ export function resolveRunReward(
       dailyCompleted,
       streak: profile.streak,
       leveledUp: nextLevel > progress.level,
-      unlockedPang: progress.level < 3 && nextLevel >= 3,
+      unlockedClaw: progress.level < 3 && nextLevel >= 3,
     },
   };
 }
