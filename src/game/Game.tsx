@@ -29,10 +29,12 @@ import { queueVersus, type VersusFinishResult, type VersusQueueResult } from "@/
 import emptyClaw from "@/assets/claw/empty.webp";
 import { TILE_SIZES, bodyImg, clawImg, tileImg } from "./art";
 import { FRAME_SET, FRAME_SIZES } from "./Board";
+import { Drapes } from "./Drapes";
 import { ANIMALS, type Animal } from "./engine";
 import { STAGE_COUNT, rivalPace, runMarks, stageSetup, stageStars } from "./goals";
 import { LobbyHome } from "./LobbyHome";
 import { PlayScreen } from "./PlayScreen";
+import { PrizePop, type Prize } from "./Prize";
 import { ResultScreen, type StageResult } from "./ResultScreen";
 import {
   BEST_KEY,
@@ -64,6 +66,8 @@ import { Rush, type RushResult } from "./rush";
 import { saveRun, type Run } from "./saveRun";
 import { Scene } from "./Scene";
 import { sfx, unlockSound } from "./sound";
+import { TabBar } from "./TabBar";
+import { tabSide } from "./tabs";
 import { useAccount } from "./useAccount";
 import { useBack } from "./useBack";
 import { useRanking } from "./useRanking";
@@ -108,6 +112,12 @@ function warmUp(buddy: Animal) {
 
 export default function Game() {
   const [phase, setPhase] = useState<Phase>("start");
+  /** 로비·게임·결과가 바뀐 횟수. 바뀔 때마다 막이 열린다. */
+  const [scenes, setScenes] = useState(0);
+  const enter = (next: Phase) => {
+    setPhase(next);
+    setScenes((count) => count + 1);
+  };
   const [run, setRun] = useState<Run | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [saving, setSaving] = useState(false);
@@ -123,6 +133,8 @@ export default function Game() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [lobbyRoute, setLobbyRoute] = useState<LobbyRoute>("home");
+  /** 메뉴 화면이 들어오는 쪽 */
+  const [side, setSide] = useState<1 | -1>(1);
   /** 로비로 돌아왔을 때 초점을 둘 단추. 처음 열 때는 없다. */
   const lobbyFocus = useRef<LobbyRoute | null>(null);
   const [profileStats, setProfileStats] = useState<PlayerStats | null>(null);
@@ -138,6 +150,13 @@ export default function Game() {
   const heartClaimingRef = useRef(false);
   const startingRef = useRef(false);
 
+  const [prize, setPrize] = useState<(Prize & { id: number }) | null>(null);
+  const showPrize = useCallback(
+    (next: Prize) => setPrize((last) => ({ ...next, id: (last?.id ?? 0) + 1 })),
+    [],
+  );
+  const hidePrize = useCallback(() => setPrize(null), []);
+
   const syncProgressStars = (profile: PlayerProfile) => {
     const nextProgress = normalizeProgress({ ...progress, stars: profile.stars });
     setProgress(nextProgress);
@@ -152,6 +171,7 @@ export default function Game() {
       syncProgressStars(profile);
     },
     notify,
+    onPrize: showPrize,
   });
 
   const currentDayKey = todayKey(heartTick);
@@ -368,7 +388,7 @@ export default function Game() {
       setFinished(null);
       setVersusResult(null);
       setRankingMessage("");
-      setPhase("playing");
+      enter("playing");
     } finally {
       startingRef.current = false;
       setStarting(false);
@@ -459,7 +479,7 @@ export default function Game() {
     run?.rush.destroy();
     setRun(null);
     setFinished(null);
-    setPhase("start");
+    enter("start");
     // 월드에서 시작한 판은 월드로 돌아간다
     setLobbyRoute(run?.stage ? "world" : "home");
     notify("");
@@ -506,7 +526,7 @@ export default function Game() {
       localStorage.setItem(BEST_KEY, String(score));
       savePace(score, result.trail);
     }
-    setPhase("ended");
+    enter("ended");
     setSaving(true);
     setRankingMessage(score > 0 ? "기록을 저장하고 있어요." : "");
 
@@ -547,9 +567,9 @@ export default function Game() {
   const share = async () => {
     if (!finished) return;
     const { score, maxCombo } = finished.result;
-    const text = `말랑뽑기에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요!`;
+    const text = `말랑에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요!`;
     if (navigator.share) {
-      await navigator.share({ title: "말랑뽑기", text }).catch(() => {});
+      await navigator.share({ title: "말랑", text }).catch(() => {});
       return;
     }
     try {
@@ -576,6 +596,14 @@ export default function Game() {
     lobbyFocus.current = lobbyRoute;
     setLobbyRoute("home");
   }, [lobbyRoute]);
+  const openRoute = (route: LobbyRoute) => {
+    notify("");
+    setHeartMessage("");
+    setPrize(null);
+    setSide(tabSide(lobbyRoute, route));
+    if (route === "home") closeMeta();
+    else setLobbyRoute(route);
+  };
   useBack(
     phase !== "start" || lobbyRoute !== "home" || ranking.open || account.open || onboardingOpen,
     () => {
@@ -591,17 +619,22 @@ export default function Game() {
     },
   );
 
+  const drapes = scenes > 0 && <Drapes key={scenes} />;
+
   if (phase === "playing" && run) {
     return (
-      <PlayScreen
-        key={run.match.matchId}
-        rush={run.rush}
-        buddy={mainCharacter}
-        best={best}
-        stage={run.stage}
-        rival={run.versus?.opponent.nickname ?? null}
-        onQuit={showStart}
-      />
+      <>
+        <PlayScreen
+          key={run.match.matchId}
+          rush={run.rush}
+          buddy={mainCharacter}
+          best={best}
+          stage={run.stage}
+          rival={run.versus?.opponent.nickname ?? null}
+          onQuit={showStart}
+        />
+        {drapes}
+      </>
     );
   }
 
@@ -628,6 +661,7 @@ export default function Game() {
           onRanking={ranking.show}
           onShare={() => void share()}
         />
+        {drapes}
         {rankingSheet}
       </>
     );
@@ -643,8 +677,8 @@ export default function Game() {
           levelPercent={levelProgressPercent(progress)}
           hearts={hearts}
           heartWait={heartWait}
+          stars={activePlayer?.stars ?? progress.stars}
           best={best}
-          leader={ranking.leader}
           daily={{
             title: dailyQuest.title,
             done: dailyDone,
@@ -666,17 +700,18 @@ export default function Game() {
           loading={playerLoading}
           canStart={canStart}
           onStart={() => void startGame()}
-          onOpen={(route) => {
-            notify("");
-            setHeartMessage("");
-            setLobbyRoute(route);
-          }}
+          onOpen={openRoute}
           onRanking={ranking.show}
           onHelp={showOnboarding}
           onAccount={account.show}
         />
       ) : (
-        <main className="screen meta" data-route={lobbyRoute} onPointerDown={unlockSound}>
+        <main
+          className="screen meta"
+          data-route={lobbyRoute}
+          data-side={side}
+          onPointerDown={unlockSound}
+        >
           <Scene kind={lobbyRoute === "world" ? "yard" : "curtain"} />
           <Suspense>
             <LobbyMetaScreen
@@ -698,15 +733,15 @@ export default function Game() {
               nickname={nickname}
               onNicknameChange={setNickname}
               onSaveNickname={handleSaveNickname}
-              onOpenShop={() => {
-                notify("");
-                setLobbyRoute("shop");
-              }}
+              onOpenShop={() => openRoute("shop")}
               onStartVersus={() => void startGame("versus")}
             />
           </Suspense>
+          <TabBar current={lobbyRoute} onOpen={openRoute} />
         </main>
       )}
+      {prize && <PrizePop key={prize.id} prize={prize} onDone={hidePrize} />}
+      {drapes}
       {rankingSheet}
       {account.open && (
         <Suspense>

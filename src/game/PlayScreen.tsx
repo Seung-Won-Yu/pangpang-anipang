@@ -1,13 +1,15 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import blueButton from "@/assets/button/blue.webp";
 import greenButton from "@/assets/button/green.webp";
+import ivoryButton from "@/assets/button/ivory.webp";
 import redButton from "@/assets/button/red.webp";
 import yellowButton from "@/assets/button/yellow.webp";
+import { Art, type ArtName } from "./ArtIcon";
 import { bodyImg, joyImg, sadImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
 import { stageGoals, stageOf } from "./goals";
-import { Icon, type IconName } from "./icons";
+import { Icon } from "./icons";
 import type { Rush } from "./rush";
 import { type BoosterKey, FEVER_TRIGGER_COMBO, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
@@ -18,11 +20,11 @@ import { sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
 import "./play.css";
 
-const boosters: { key: BoosterKey; icon: IconName; label: string; push: string }[] = [
-  { key: "hint", icon: "bulb", label: "힌트", push: yellowButton },
-  { key: "shuffle", icon: "shuffle", label: "섞기", push: blueButton },
-  { key: "timePlus", icon: "clock", label: "3초 더", push: greenButton },
-  { key: "hammer", icon: "hammer", label: "해머", push: redButton },
+const boosters: { key: BoosterKey; art: ArtName; label: string; push: string }[] = [
+  { key: "hint", art: "bulb", label: "힌트", push: blueButton },
+  { key: "shuffle", art: "shuffle", label: "섞기", push: ivoryButton },
+  { key: "timePlus", art: "clock", label: "3초 더", push: yellowButton },
+  { key: "hammer", art: "hammer", label: "해머", push: greenButton },
 ];
 
 /** 판이 진행되는 화면. 구간마다 필요한 값만 구독해서 보드와 따로 다시 그린다. */
@@ -378,12 +380,18 @@ function ComboRow({ rush }: { rush: Rush }) {
 function MissionLine({ rush }: { rush: Rush }) {
   const value = useHud(rush, (hud) => Math.min(rush.mission.goal, hud.missionValue));
   const done = useHud(rush, (hud) => hud.missionDone);
+  const { goal, bonus } = rush.mission;
+  // 점수 미션은 숫자가 길어 좁은 화면에서 제목을 밀어내므로 퍼센트로 보인다
+  const progress = done
+    ? `+${formatNumber(bonus)}`
+    : goal >= 1000
+      ? `${Math.floor((value / goal) * 100)}%`
+      : `${value}/${goal}`;
   return (
     <div className={`play-mission ${done ? "done" : ""}`}>
+      <Art name="target" size={24} />
       <span>{rush.mission.title}</span>
-      <b className="num">
-        {done ? `+${formatNumber(rush.mission.bonus)}` : `${value}/${rush.mission.goal}`}
-      </b>
+      <b className="num">{progress}</b>
     </div>
   );
 }
@@ -412,7 +420,7 @@ function Boosters({ rush }: { rush: Rush }) {
   const [shown] = useState(() => boosters.filter(({ key }) => rush.hud.boosters[key] > 0));
   return (
     <div className={`play-boosters ${shown.length > 3 ? "four" : ""}`}>
-      {shown.map(({ key, icon, label, push }) => (
+      {shown.map(({ key, art, label, push }) => (
         <button
           type="button"
           key={key}
@@ -421,8 +429,11 @@ function Boosters({ rush }: { rush: Rush }) {
           aria-label={`${label}, ${left[key]}개 남음`}
           aria-pressed={key === "hammer" ? aiming : undefined}
         >
-          <span className={`push ${key}`} style={{ backgroundImage: `url(${push})` }}>
-            <Icon name={icon} size={26} />
+          <span
+            className={`push ${key}`}
+            style={{ backgroundImage: `url(${key === "hammer" && aiming ? redButton : push})` }}
+          >
+            <Art name={art} size={40} />
           </span>
           <span>{label}</span>
           <em className="num">{left[key]}</em>
@@ -443,7 +454,21 @@ function StageCard({ rush, stage }: { rush: Rush; stage: number }) {
   );
 }
 
-type Notice = { id: number; text: string; tone: "count" | "fever" | "goal" | "last" | "note" };
+/** 콤보가 이만큼 이어지면 보드 위에서 크게 외친다 */
+const PRAISE: Record<number, string> = {
+  7: "좋아!",
+  10: "멋져!",
+  15: "대박!",
+  20: "굉장해!",
+  30: "천재야!",
+  40: "전설이야!",
+};
+
+type Notice = {
+  id: number;
+  text: string;
+  tone: "praise" | "count" | "fever" | "goal" | "last" | "note";
+};
 
 /** 보드 한가운데에 잠깐 떴다 사라지는 말. 입력은 가리지 않는다. */
 function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
@@ -460,6 +485,7 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
       if (fx.type === "count") say(fx.count > 1 ? String(fx.count) : "준비", "count", 900);
       if (fx.type === "go") say("시작!", "count", 620);
       if (fx.type === "fever" && fx.on) say("피버!", "fever", 900);
+      if (fx.type === "pop" && PRAISE[fx.combo]) say(PRAISE[fx.combo], "praise", 900);
       if (fx.type === "warn" && fx.left === 10) say("10초 남았어요", "note", 1000);
       if (fx.type === "mission") say("미션 완료", "note", 1000);
       if (fx.type === "shuffle" && fx.auto) say("블록을 섞었어요", "note", 900);

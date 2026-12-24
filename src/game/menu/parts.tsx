@@ -1,40 +1,15 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Art } from "../ArtIcon";
 import { bodyImg, capsuleImg, joyImg } from "../art";
 import type { Animal } from "../engine";
-import { Icon, type IconName } from "../icons";
+import { ITEM_ART, type ItemKind } from "../items";
 import { formatNumber } from "../rules";
 
-export type ItemKind =
-  | "star"
-  | "coin"
-  | "heart"
-  | "hint"
-  | "shuffle"
-  | "timePlus"
-  | "hammer"
-  | "ticket"
-  | "crown"
-  | "gift"
-  | "trophy";
-const ITEM_ICON: Record<ItemKind, IconName> = {
-  star: "star",
-  coin: "coin",
-  heart: "heart",
-  hint: "bulb",
-  shuffle: "shuffle",
-  timePlus: "clock",
-  hammer: "hammer",
-  ticket: "ticket",
-  crown: "crown",
-  gift: "gift",
-  trophy: "trophy",
-};
-
-/** 게임 조작판과 같은 누름 단추 모양의 아이템 그림. */
+/** 아이템 그림. 가진 수가 있으면 귀퉁이에 붙는다. */
 export function Item({ kind, count }: { kind: ItemKind; count?: number }) {
   return (
-    <span className={`item ${kind}`} aria-hidden={count === undefined}>
-      <Icon name={ITEM_ICON[kind]} />
+    <span className="item" aria-hidden={count === undefined}>
+      <Art name={ITEM_ART[kind]} size={48} />
       {count !== undefined && <em className="num">{count}</em>}
     </span>
   );
@@ -43,7 +18,7 @@ export function Item({ kind, count }: { kind: ItemKind; count?: number }) {
 export function Stars({ value }: { value: number }) {
   return (
     <span className="price num" aria-label={`별 ${formatNumber(value)}개`}>
-      <Icon name="star" size={18} />
+      <Art name="star" size={22} />
       {formatNumber(value)}
     </span>
   );

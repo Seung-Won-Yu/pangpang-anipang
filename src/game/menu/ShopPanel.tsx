@@ -2,7 +2,8 @@ import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
 import type { ShopItem } from "@/lib/liveOps";
 import { MAX_HEARTS, type PlayerProfile } from "@/lib/player";
-import { type ItemKind, Item, Stars, Layout, Group } from "./parts";
+import { shopItemKind } from "../items";
+import { Item, Stars, Layout, Group } from "./parts";
 import { OWNED_PER_RUN, formatNumber, vipStatusLabel } from "../rules";
 
 const OWNED_ITEMS = [
@@ -11,17 +12,6 @@ const OWNED_ITEMS = [
   ["timePlus", "3초 더"],
   ["hammer", "해머"],
 ] as const;
-
-function shopItemKind(item: ShopItem): ItemKind {
-  if (item.category === "hearts") return "heart";
-  if (item.id.startsWith("shuffle")) return "shuffle";
-  if (item.id.startsWith("time")) return "timePlus";
-  if (item.id.startsWith("hammer")) return "hammer";
-  if (item.category === "boosters") return "hint";
-  if (item.id.startsWith("vip")) return "crown";
-  if (item.id.startsWith("season")) return "ticket";
-  return "gift";
-}
 
 export function ShopPanel({
   items,

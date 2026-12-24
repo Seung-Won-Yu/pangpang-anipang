@@ -1,0 +1,72 @@
+.prize {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(closest-side, rgb(4 20 30 / 0.78), rgb(4 20 30 / 0.5));
+  pointer-events: none;
+  animation: prize-veil 1.7s linear forwards;
+}
+.prize > * {
+  grid-area: 1 / 1;
+}
+@keyframes prize-veil {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.prize-rays {
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 211 77 / 0.5) 0 12deg, transparent 12deg 30deg);
+  mask-image: radial-gradient(closest-side, #000 20%, transparent);
+  animation: prize-turn 1.7s linear forwards;
+}
+@keyframes prize-turn {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: rotate(60deg);
+  }
+}
+.prize-body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  animation: prize-in 0.42s var(--spring);
+}
+.prize-body img {
+  width: auto;
+  height: 132px;
+}
+.prize-body strong {
+  color: #fff;
+  font-size: var(--t-44);
+  line-height: 1.1;
+  text-align: center;
+  -webkit-text-stroke: 0.2em var(--night-deep);
+  paint-order: stroke fill;
+}
+@keyframes prize-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.prize-fly {
+  position: relative;
+  opacity: 0;
+}

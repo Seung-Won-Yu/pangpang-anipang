@@ -527,6 +527,14 @@
   margin-top: -34px;
   color: var(--bulb);
 }
+/* 콤보가 길어지면 비스듬히 튀어나온다 */
+.announcer .praise {
+  align-self: start;
+  margin-top: -44px;
+  color: #ff9ac0;
+  font-size: 3.5rem;
+  rotate: -5deg;
+}
 .announcer .note {
   align-self: start;
   margin-top: -12px;
@@ -591,8 +599,11 @@
   background: var(--paper);
   font-size: var(--t-14);
 }
-.play-mission {
-  justify-content: space-between;
+.play-mission b {
+  margin-left: auto;
+}
+.play-mission .art {
+  margin-left: -4px;
 }
 .play-mission:not(:has(~ .play-claw)) {
   grid-column: 1 / -1;
@@ -604,6 +615,11 @@
 }
 .play-mission b {
   color: var(--red-ink);
+}
+/* 집게 칸과 나눠 쓰거나 보상 숫자가 길어지면 과녁 그림의 자리를 글자에 내준다 */
+.play-mission:has(~ .play-claw) .art,
+.play-mission.done .art {
+  display: none;
 }
 .play-mission.done,
 .play-mission.done b {
@@ -646,9 +662,6 @@
   color: #fff;
   transition: transform 0.1s var(--out);
 }
-.push.hint {
-  color: var(--ink);
-}
 .play-boosters button:active:not(:disabled) .push {
   transform: translateY(3px) scale(0.95);
 }
@@ -679,6 +692,11 @@
 @media (max-width: 340px) {
   .play-claw .bar {
     display: none;
+  }
+  .play-mission,
+  .play-claw {
+    gap: 6px;
+    padding-inline: 9px;
   }
   .play-score strong {
     font-size: var(--t-20);
@@ -847,6 +865,10 @@
     border-radius: var(--r-m);
     font-size: var(--t-16);
   }
+  /* 오른쪽 칸은 240px뿐이라 가장 긴 미션이 들어가도록 그림을 뺀다 */
+  .play-mission .art {
+    display: none;
+  }
   .play-claw {
     grid-area: auto;
     justify-content: space-between;
@@ -869,9 +891,9 @@
   .push {
     padding-bottom: 10px;
   }
-  .push .icon {
-    width: 34px;
-    height: 34px;
+  .push .art {
+    width: 54px;
+    height: 54px;
   }
   .play-boosters em {
     position: static;
@@ -976,9 +998,9 @@
   .push {
     padding-bottom: 7px;
   }
-  .push .icon {
-    width: 24px;
-    height: 24px;
+  .push .art {
+    width: 36px;
+    height: 36px;
   }
   .play-boosters em {
     position: absolute;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PlayerProfile, PlayerStats } from "@/lib/player";
+import { Art } from "./ArtIcon";
 import { RollingNumber } from "./PlayScreen";
 import type { Animal } from "./engine";
 import { Icon } from "./icons";
@@ -89,8 +90,8 @@ export function LobbyMetaScreen({
         <h1 ref={heading} tabIndex={-1}>
           {TITLE[route]}
         </h1>
-        <span className="meta-stars num" aria-label={`가진 별 ${formatNumber(stars)}개`}>
-          <Icon name="star" size={18} />
+        <span className="purse num" data-purse aria-label={`가진 별 ${formatNumber(stars)}개`}>
+          <Art name="star" size={36} />
           <RollingNumber value={stars} from={stars} ms={500} />
         </span>
       </header>

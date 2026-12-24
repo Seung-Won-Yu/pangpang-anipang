@@ -1,9 +1,13 @@
-"""tools/render_toys.py가 그린 큰 그림을 게임에서 쓰는 크기의 WebP와 아이콘으로 줄인다.
+"""render_toys.py와 render_icons.py가 그린 큰 그림을 게임에서 쓰는 크기의 WebP와 아이콘으로 줄인다.
 
   python3 tools/build_art.py <렌더링 폴더>
 
 폴더 안에는 toy/<동물>-<idle|joy|sad>.png, claw/claw-<동물|empty>.png, parts/*.png,
 frame-off.png, pile-tall.png, pile-wide.png 이 있어야 한다.
+
+  python3 tools/build_art.py icons <render_icons.py가 그린 폴더>
+
+이 폴더에는 logo.png와 아이콘 그림이 있어야 한다.
 """
 
 import random
@@ -117,7 +121,23 @@ def icons(source):
         full.convert("RGB").resize((px, px), Image.LANCZOS).save(PUBLIC / f"{name}.png", optimize=True)
 
 
+def signs(source):
+    """로고와 메뉴·자원·아이템 그림"""
+    logo = Image.open(source / "logo.png").convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    for width in (640, 960):
+        size = (width, round(width * logo.height / logo.width))
+        save(logo.resize(size, Image.LANCZOS), f"logo-{width}", 82)
+    for path in sorted(source.glob("*.png")):
+        if path.stem != "logo":
+            art = Image.open(path).convert("RGBA")
+            save(fit(art.crop(art.getbbox()), 160, 1), f"icon/{path.stem}", 78)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "icons":
+        signs(Path(sys.argv[2]))
+        sys.exit()
     renders = Path(sys.argv[1])
     with ProcessPoolExecutor(max_workers=6) as pool:
         jobs = [pool.submit(toy, renders, name) for name in ANIMALS]

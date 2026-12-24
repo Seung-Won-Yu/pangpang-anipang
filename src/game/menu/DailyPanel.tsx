@@ -1,5 +1,6 @@
 import type { DailyCheckinStatus, WeeklyMissionStatus } from "@/lib/liveOps";
 import type { Animal } from "../engine";
+import { Art } from "../ArtIcon";
 import { Icon } from "../icons";
 import { Item, Stars, Pose, Layout, Group, Meter } from "./parts";
 import { formatNumber } from "../rules";
@@ -39,7 +40,7 @@ export function DailyPanel({
           return (
             <li key={reward.day} className={done ? "done" : now ? "now" : ""}>
               <span className="num">{reward.day}일</span>
-              <Icon name={done ? "check" : "star"} />
+              {done ? <Icon name="check" size={32} /> : <Art name="star" size={32} />}
               <strong className="num">{reward.stars}</strong>
             </li>
           );

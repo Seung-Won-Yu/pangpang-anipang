@@ -4,10 +4,11 @@ import type {
   SeasonPassTier,
   SeasonPassTrack,
 } from "@/lib/liveOps";
+import { passRewardKind } from "../items";
 import { tileImg } from "../art";
 import type { Animal } from "../engine";
 import { Icon } from "../icons";
-import { type ItemKind, Item, Pose, Layout, Group, Meter } from "./parts";
+import { Item, Pose, Layout, Group, Meter } from "./parts";
 
 export function PassPanel({
   status,
@@ -94,15 +95,7 @@ function RewardArt({ reward }: { reward: SeasonPassReward }) {
       <img className="item" {...tileImg[reward.character]} sizes="44px" alt="" draggable={false} />
     );
   }
-  const booster = Object.keys(reward.inventory ?? {})[0] as ItemKind | undefined;
-  return (
-    <Item
-      kind={
-        booster ??
-        (reward.stars ? "star" : reward.coins ? "coin" : reward.hearts ? "heart" : "gift")
-      }
-    />
-  );
+  return <Item kind={passRewardKind(reward)} />;
 }
 
 function PassReward({

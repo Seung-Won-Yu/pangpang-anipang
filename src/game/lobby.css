@@ -30,7 +30,7 @@
   height: 100dvh;
 }
 .lobby-grid {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 .result-grid {
   grid-template-rows: minmax(0, 1fr) auto;
@@ -49,61 +49,32 @@
   max-width: 488px;
   margin-inline: auto;
 }
-
-/* ---- 간판 ---- */
-
-.sign {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  padding: max(20px, calc(env(safe-area-inset-top) + 12px)) 12px 20px;
-  background: linear-gradient(
-    180deg,
-    var(--red) calc(100% - 4px),
-    var(--red-deep) calc(100% - 4px)
-  );
-  box-shadow: 0 10px 18px rgb(3 16 23 / 0.45);
-  color: var(--paper);
-  font-size: min(11.2vw, 3.25rem);
-  line-height: 1;
-  white-space: nowrap;
+/* 솟은 홈 칸이 들어올 자리를 남긴다 */
+.lobby .dock {
+  padding-bottom: 28px;
 }
-.sign span {
-  text-shadow: 0 0.06em 0 var(--red-deep);
-}
-/* 간판 위아래 전구 두 줄. 번갈아 켜진다 */
-.sign::before,
-.sign::after {
-  --lamp: radial-gradient(
-    circle,
-    #fff3bf 0 2px,
-    var(--bulb) 3px,
-    #ffb52a 4px,
-    #7d1a10 4.5px 6px,
-    transparent 6.5px
-  );
-  --dark: radial-gradient(circle, #8d7a56 0 4px, #7d1a10 4.5px 6px, transparent 6.5px);
-  content: "";
+
+/* ---- 로고. 유리 안쪽 위에 걸려 있다 ---- */
+
+.logo {
+  --logo: min(62vw, 32dvh, 300px);
   position: absolute;
-  inset: 3px 0 6px;
-  background:
-    var(--lamp) 0 0 / 48px 14px repeat-x,
-    var(--dark) 24px 0 / 48px 14px repeat-x,
-    var(--dark) 0 100% / 48px 14px repeat-x,
-    var(--lamp) 24px 100% / 48px 14px repeat-x;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  z-index: 2;
+  width: var(--logo);
+  translate: -50%;
+  pointer-events: none;
 }
-.sign::after {
-  background:
-    var(--dark) 0 0 / 48px 14px repeat-x,
-    var(--lamp) 24px 0 / 48px 14px repeat-x,
-    var(--lamp) 0 100% / 48px 14px repeat-x,
-    var(--dark) 24px 100% / 48px 14px repeat-x;
-  animation: blink 1.6s steps(1) infinite;
+.logo img {
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 0;
+  animation: logo-drop 0.7s var(--spring);
 }
-@keyframes blink {
-  50% {
-    opacity: 0;
+@keyframes logo-drop {
+  from {
+    transform: translateY(-60%) rotate(-4deg);
   }
 }
 
@@ -131,19 +102,21 @@
   pointer-events: none;
 }
 .lobby-claw {
-  --wide: min(46vw, 33dvh);
+  --wide: min(40vw, 27dvh);
   position: absolute;
   top: 0;
-  left: 58%;
+  /* 줄이 로고의 둘째 글자 뒤에 숨는 자리 */
+  left: 60%;
   z-index: 1;
   width: var(--wide);
   height: 100%;
   translate: -50%;
   outline-offset: -6px;
 }
+/* 집게는 로고 뒤에서 내려온다 */
 .lobby-claw span {
   position: absolute;
-  inset: 0;
+  inset: calc(max(64px, env(safe-area-inset-top) + 56px) + min(62vw, 32dvh, 300px) * 0.5) 0 0;
 }
 /* 줄은 그림 위로도 이어져, 집게가 내려가도 끊기지 않는다 */
 .lobby-claw span::before {
@@ -171,69 +144,202 @@
   }
 }
 
-/* ---- 로비 위쪽: 유리에 붙은 이름표 ---- */
+/* ---- 표시줄: 나, 하트, 별, 설정 ---- */
 
 .lobby-top {
   z-index: 3;
-  grid-area: 2 / 1;
+  grid-area: 1 / 1;
   align-self: start;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.12fr) 44px;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   width: 100%;
   max-width: 520px;
   margin-inline: auto;
-  padding: 12px var(--gutter) 0;
-  pointer-events: none;
-}
-.lobby-top button {
-  pointer-events: auto;
+  padding: max(10px, env(safe-area-inset-top)) var(--gutter) 0;
 }
 .glass {
-  grid-area: 2 / 1;
-}
-.lobby-tools {
-  display: flex;
-  gap: 8px;
+  grid-area: 1 / 1;
 }
 .me {
+  position: relative;
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding-right: 14px;
-  border-radius: var(--r-m);
-  background: var(--paper);
+  height: 48px;
   text-align: left;
 }
-.me img {
+.me-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--bulb);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2f7d92, #174a5d);
+  box-shadow: 0 0 0 2px var(--night-deep);
+}
+.me-face img {
   width: 40px;
   height: 40px;
-  margin-left: 4px;
 }
-.me-text {
-  display: grid;
-  gap: 3px;
-}
-.me-text strong {
-  max-width: 9em;
-  overflow: hidden;
+.me-level {
+  position: absolute;
+  bottom: -6px;
+  left: 30px;
+  min-width: 24px;
+  height: 22px;
+  padding: 2px 5px 0;
+  border-radius: 99px;
+  background: var(--red);
+  box-shadow: 0 0 0 2px var(--night-deep);
+  color: #fff;
   font-size: var(--t-14);
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 20px;
+  text-align: center;
 }
-.me-text small {
+/* 좁은 화면에서는 얼굴과 레벨만 남긴다 */
+.me-text {
+  display: none;
+}
+/* 가진 하트와 별. 그림이 왼쪽 끝에 걸쳐 튀어나온다 */
+.purse {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--ink-soft);
-  font-size: var(--t-12);
-  line-height: 1.1;
+  height: 36px;
+  margin-left: 12px;
+  padding: 0 10px 0 28px;
+  border-radius: 99px;
+  background: var(--night-deep);
+  box-shadow:
+    inset 0 0 0 2px #2b6072,
+    inset 0 5px 0 rgb(0 0 0 / 0.3);
+  color: #fff;
+  white-space: nowrap;
 }
-.me-text .bar {
-  width: 52px;
-  height: 6px;
+.purse .art {
+  position: absolute;
+  top: -1px;
+  left: -14px;
+  width: 38px;
+  height: 38px;
+  max-width: none;
+}
+.purse b,
+.purse > span {
+  padding-top: 2px;
+  font-size: var(--t-16);
+}
+.purse small {
+  margin-left: auto;
+  padding-top: 2px;
+  color: #a9c8cf;
+  font-size: var(--t-12);
+}
+.purse .plus {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 -4px 0 auto;
+  border-radius: 7px;
+  background:
+    linear-gradient(#fff, #fff) 50% / 12px 4px no-repeat,
+    linear-gradient(#fff, #fff) 50% / 4px 12px no-repeat,
+    #1fa36b;
+  box-shadow: inset 0 -3px 0 #0f6b44;
+}
+@media (max-width: 340px) {
+  .logo {
+    --logo: 52vw;
+  }
+  .purse .plus {
+    display: none;
+  }
+}
+.gear .art {
+  width: 42px;
+  height: 42px;
+}
+.me,
+.purse,
+.gear {
+  transition: transform 0.12s var(--out);
+}
+.me:active,
+button.purse:active,
+.gear:active {
+  transform: scale(0.93);
+}
+
+/* ---- 유리 양옆에 떠 있는 단추 ---- */
+
+.rail {
+  position: absolute;
+  bottom: 20px;
+  left: 8px;
+  z-index: 2;
+  display: grid;
+  gap: 18px;
+}
+.rail.right {
+  right: 8px;
+  left: auto;
+}
+.rail button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 64px;
+  padding-bottom: 5px;
+  border-radius: 18px;
+  background: rgb(6 27 38 / 0.72);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.14);
+  transition: transform 0.12s var(--out);
+}
+.rail button:active {
+  transform: scale(0.9);
+}
+.rail .art {
+  width: 54px;
+  height: 54px;
+  margin-top: -8px;
+}
+.rail span {
+  color: #fff;
+  font-size: var(--t-14);
+  line-height: 1.15;
+}
+.dot {
+  position: absolute;
+  top: -10px;
+  right: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 76%, #fff 0 1.8px, transparent 2.3px),
+    linear-gradient(#fff, #fff) 50% 30% / 3.6px 7.5px no-repeat,
+    var(--red);
+  box-shadow: 0 0 0 2px var(--night-deep);
+  animation: nag 1.8s ease-in-out infinite;
+}
+@keyframes nag {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: translateY(-5px) scale(1.12);
+  }
+  82% {
+    transform: translateY(1px) scale(0.96);
+  }
 }
 
 /* ---- 조작판 ---- */
@@ -245,31 +351,64 @@
   border-radius: var(--r-s);
   background: var(--paper);
 }
-.line {
+.quest {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 10px;
+  min-height: 60px;
+  padding: 4px 14px 4px 8px;
+  border: 3px solid var(--night-deep);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: inset 0 -5px 0 #d9cfb2;
   text-align: left;
+  transition: transform 0.12s var(--out);
 }
-.line + .line {
-  border-top: 1px solid var(--line);
+.quest:active {
+  transform: scale(0.98);
 }
-.line-icon {
+.quest-text {
+  display: grid;
+  line-height: 1.2;
+}
+.quest-text small {
   color: var(--ink-soft);
+  font-size: var(--t-12);
 }
-.line-icon.done {
-  color: var(--gold);
-}
-.line-text {
+.quest-text span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.line b {
-  color: var(--ink-soft);
-  font-size: var(--t-14);
+.quest b {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--t-20);
+}
+.quest.done b {
+  color: var(--green);
+  font-size: var(--t-16);
+}
+.chute {
+  display: none;
+}
+/* 방금 누른 것이 안 될 때 까닭을 유리 위에 띄운다 */
+.lobby-say {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px 8px;
+  border-radius: var(--r-m);
+  background: var(--paper);
+  text-align: center;
+  translate: -50%;
+}
+.lobby-say:empty {
+  display: none;
 }
 .hearts {
   display: flex;
@@ -283,43 +422,25 @@
   display: flex;
   gap: 2px;
 }
-.heart-row i {
-  color: rgb(15 45 58 / 0.24);
-}
-.heart-row i.on {
-  color: #d3221c;
-}
-.menu {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+.heart-row i:not(.on) {
+  filter: grayscale(1) brightness(0.7);
+  opacity: 0.45;
 }
 .menu.three {
+  display: grid;
   grid-template-columns: repeat(3, 1fr);
 }
-.menu button {
-  position: relative;
+.menu.three button {
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: 6px 0;
-  border-radius: var(--r-s);
   font-size: var(--t-14);
-  transition: transform 0.14s var(--out);
+  line-height: 1.3;
+  transition: transform 0.12s var(--out);
 }
-.menu button:active {
+.menu.three button:active {
   transform: scale(0.92);
 }
-.menu .dot {
-  position: absolute;
-  top: 3px;
-  left: calc(50% + 8px);
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--night-deep);
-  border-radius: 50%;
-  background: var(--bulb);
-  box-sizing: content-box;
-}
+
 /* ---- 결과 ---- */
 
 /* 판이 끝나는 순간까지 밀던 손가락이 글자를 긁지 않게 한다 */
@@ -417,16 +538,14 @@
   gap: 4px;
   margin-top: 4px;
 }
-.result-stars i {
-  color: rgb(4 20 30 / 0.55);
+.result-stars i:not(.on) {
+  filter: brightness(0) opacity(0.4);
 }
 .result-stars .on {
-  color: var(--bulb);
   animation: arrive 0.42s calc(0.3s + var(--n) * 0.16s) var(--spring) both;
 }
-.result-stars .icon {
-  width: 44px;
-  height: 44px;
+.result-stars i:nth-child(2) {
+  margin-top: -10px;
 }
 .result-score {
   z-index: 1;
@@ -503,13 +622,18 @@
   font-size: var(--t-14);
 }
 .growth-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
 }
-.growth em {
-  margin-left: 6px;
-  color: var(--green);
+.growth-line b {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 2px;
+  font-size: var(--t-20);
+  line-height: 1;
+  animation: haul 0.4s 0.75s var(--spring) backwards;
 }
 .growth p {
   color: var(--ink-soft);
@@ -539,29 +663,82 @@
     grid-template-columns: minmax(0, 1fr) var(--panel);
   }
   .lobby-grid {
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .result-grid {
     grid-template-rows: minmax(0, 1fr);
   }
-  .sign {
-    padding-block: 36px 40px;
-    font-size: min(7.2vw, 12dvh);
-  }
-  .sign::before,
-  .sign::after {
-    inset: 8px 0 12px;
-  }
   .glass {
-    grid-area: 2 / 1;
+    grid-area: 1 / 1 / -1;
+  }
+  .logo {
+    --logo: min(34vw, 58dvh);
+    top: 5dvh;
+  }
+  .lobby-claw {
+    --wide: min(23vw, 40dvh);
+  }
+  .lobby-claw span {
+    top: calc(5dvh + min(34vw, 58dvh) * 0.5);
   }
   .lobby-top {
     grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr) auto auto 44px;
     padding: 32px 32px 0 44px;
+  }
+  .me-text {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    margin-left: 6px;
+  }
+  .me-text strong {
+    overflow: hidden;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .me-text .bar {
+    width: 100%;
+    max-width: 72px;
+    height: 8px;
+  }
+  .purse {
+    gap: 8px;
   }
   .lobby .dock {
     grid-area: 1 / 2 / -1;
     gap: 20px;
+    padding-bottom: 112px;
+  }
+  .lobby .tabs {
+    grid-area: 3 / 2;
+    padding-inline: 32px 20px;
+    border-left: 12px solid var(--red-deep);
+  }
+  .rail {
+    bottom: 32px;
+    left: 32px;
+    gap: 28px;
+  }
+  .rail.right {
+    right: 32px;
+  }
+  .rail button {
+    width: 92px;
+    padding-bottom: 8px;
+    border-radius: 24px;
+  }
+  .rail .art {
+    width: 76px;
+    height: 76px;
+    margin-top: -12px;
+  }
+  .rail span {
+    font-size: var(--t-16);
+  }
+  .dot {
+    scale: 1.2;
   }
   .dock {
     align-content: safe center;
@@ -571,48 +748,55 @@
   .result .dock {
     padding-top: 32px;
   }
-  .lobby-claw {
-    --wide: min(24vw, 40dvh);
-    left: 50%;
-  }
   .dock-lines {
     padding-inline: 16px;
     border-radius: var(--r-m);
   }
-  .line {
-    min-height: 60px;
+  .quest {
+    min-height: 80px;
+    padding-inline: 14px 20px;
     font-size: var(--t-20);
   }
-  .line b {
-    font-size: var(--t-16);
+  .quest-text small {
+    font-size: var(--t-14);
+  }
+  /* 뽑은 인형이 나오는 출구. 넓은 화면의 조작판에만 있다 */
+  .chute {
+    display: grid;
+    grid-template-rows: 100%;
+    place-items: end center;
+    /* 테두리 두 겹(8px)이 단추 폭을 넘지 않게 */
+    justify-self: center;
+    width: calc(100% - 16px);
+    height: min(24dvh, 220px);
+    margin-top: 12px;
+    overflow: hidden;
+    border: 6px solid var(--night-deep);
+    border-radius: 28px;
+    background: linear-gradient(180deg, #051720, #17485c);
+    box-shadow:
+      0 0 0 4px #f8f3e6,
+      0 0 0 8px var(--night-deep);
+  }
+  .chute img {
+    width: auto;
+    height: 84%;
+    margin-bottom: -4px;
+  }
+  .dock .btn-primary.start small {
+    font-size: var(--t-20);
   }
   .dock .btn-primary.start {
-    min-height: 128px;
+    min-height: 148px;
     border-radius: 32px;
+    font-size: 4rem;
+  }
+  .result .dock .btn-primary.start {
+    min-height: 112px;
     font-size: 2.75rem;
   }
   .hearts {
     font-size: var(--t-16);
-  }
-  .lobby .menu {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .lobby .menu button {
-    gap: 8px;
-    padding-block: 20px 16px;
-    border-radius: var(--r-m);
-    background: rgb(248 243 230 / 0.42);
-    font-size: var(--t-16);
-  }
-  .lobby .menu .icon {
-    width: 32px;
-    height: 32px;
-  }
-  .menu .dot {
-    top: 16px;
-    left: calc(50% + 12px);
   }
   .result-hero {
     padding-top: 6dvh;
@@ -647,10 +831,47 @@
   }
 }
 
+/* 조작판이 좁으면 이름이 잘리므로 얼굴과 레벨만 둔다 */
+@media (max-width: 1399px) {
+  .me-text {
+    display: none;
+  }
+}
+
 /* 낮은 화면에서는 점수와 단추를 먼저 보이고 인형 수는 뺀다 */
 @media (max-height: 700px) {
   .haul {
     display: none;
+  }
+}
+/* 짧은 세로 화면: 별과 단추를 줄이고, 그래도 넘치면 점수를 자르지 않고 스크롤한다 */
+@media (max-width: 639px) and (max-height: 700px) {
+  .result-grid {
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    overflow-y: auto;
+  }
+  .result-hero {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .result-stars .art {
+    width: 40px;
+    height: 40px;
+  }
+  .result-stars i:nth-child(2) {
+    margin-top: -4px;
+  }
+  .result .dock {
+    gap: 8px;
+    padding-top: 24px;
+  }
+  .result .dock .btn-primary.start {
+    min-height: 64px;
+    font-size: var(--t-28);
+  }
+}
+@media (max-width: 639px) and (max-height: 600px) {
+  .result-score {
+    font-size: 2.5rem;
   }
 }
 
@@ -660,21 +881,57 @@
   .result-grid {
     --panel: minmax(0, 360px);
   }
-  .sign {
-    padding: 20px 12px 24px;
-    font-size: 5.6vw;
-  }
-  .sign::before,
-  .sign::after {
-    inset: 3px 0 7px;
-  }
   .lobby-top {
-    padding: 12px max(16px, env(safe-area-inset-right)) 0 28px;
+    padding: 10px max(16px, env(safe-area-inset-right)) 0 28px;
+  }
+  .me-text {
+    display: none;
   }
   .dock {
     gap: 8px;
     overflow-y: auto;
     padding: 64px max(16px, env(safe-area-inset-right)) 8px 28px;
+  }
+  .lobby .dock {
+    gap: 10px;
+    padding-bottom: 68px;
+  }
+  .lobby .tabs {
+    padding-inline: 16px max(4px, env(safe-area-inset-right));
+  }
+  .rail {
+    bottom: 12px;
+    left: max(12px, env(safe-area-inset-left));
+    gap: 16px;
+  }
+  .rail.right {
+    right: 12px;
+  }
+  .rail button {
+    width: 60px;
+    padding-bottom: 4px;
+    border-radius: 16px;
+  }
+  .rail .art {
+    width: 44px;
+    height: 44px;
+    margin-top: -6px;
+  }
+  .rail span {
+    font-size: var(--t-14);
+  }
+  .dot {
+    scale: 1;
+  }
+  .chute {
+    display: none;
+  }
+  .quest {
+    min-height: 52px;
+    font-size: var(--t-16);
+  }
+  .quest-text small {
+    font-size: var(--t-12);
   }
   .result .dock {
     padding-top: 12px;
@@ -692,40 +949,29 @@
   .result .dock .menu button {
     padding-block: 2px;
   }
-  .lobby-claw {
-    --wide: 40dvh;
-  }
-  .line {
-    min-height: 40px;
+  .dock .btn-primary.start small {
+    font-size: var(--t-14);
   }
   .dock .btn-primary.start {
-    min-height: 60px;
+    min-height: 72px;
     border-radius: 20px;
+    font-size: var(--t-28);
+  }
+  .result .dock .btn-primary.start {
     font-size: var(--t-20);
   }
-  .line,
-  .line b,
   .hearts {
     font-size: var(--t-14);
   }
-  .lobby .menu {
-    grid-template-columns: repeat(6, 1fr);
-    gap: 0;
-    margin-top: 0;
+  .menu.three button {
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    gap: 4px;
   }
-  .lobby .menu button {
-    gap: 2px;
-    padding-block: 4px;
-    background: none;
-    font-size: var(--t-14);
-  }
-  .lobby .menu .icon {
-    width: 24px;
-    height: 24px;
-  }
-  .menu .dot {
-    top: 1px;
-    left: calc(50% + 8px);
+  .menu.three .art {
+    width: 28px;
+    height: 28px;
   }
   .result-hero {
     padding-top: 12px;
@@ -739,7 +985,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .lobby .menu button:hover {
-    background: rgb(248 243 230 / 0.7);
+  .rail button:hover,
+  .menu.three button:hover {
+    filter: brightness(1.08);
   }
 }

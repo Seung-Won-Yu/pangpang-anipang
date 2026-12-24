@@ -51,7 +51,7 @@ export function ProfilePanel({
           calm
           animal={stats.mainCharacter}
           title={stats.nickname}
-          note={`${accountProviderLabels[stats.authProvider] ?? "게스트"} · ${TIER[stats.tier]} · RP ${formatNumber(stats.rp)}`}
+          note={`${accountProviderLabels[stats.authProvider] ?? "게스트"} · ${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
         />
       }
     >

@@ -23,6 +23,11 @@ export const XP_PER_LEVEL = 1200;
 
 const numberFormatter = new Intl.NumberFormat("en-US");
 
+const SHORT = new Intl.NumberFormat("ko-KR", { notation: "compact" });
+/** 좁은 표시줄에 넣는 수. 만부터는 '1.2만'처럼 줄인다. */
+export const shortNumber = (value: number) =>
+  value < 10_000 ? formatNumber(value) : SHORT.format(value);
+
 export function formatNumber(value: number) {
   return numberFormatter.format(Math.round(value));
 }

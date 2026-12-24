@@ -42,7 +42,6 @@ export function useRanking() {
     close: () => setOpen(false),
     refresh,
     /** 이번 주 1위 */
-    leader: boards.weekly[0] ?? null,
     modal: {
       leaderboards: boards,
       scope,

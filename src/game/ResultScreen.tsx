@@ -1,12 +1,12 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
+import { Art } from "./ArtIcon";
 import { bodyImg, joyImg, sadImg, tileImg } from "./art";
 import { Burst } from "./burst";
 import { ANIMALS, type Animal } from "./engine";
 import { stageGoals } from "./goals";
-import { Icon } from "./icons";
 import { RollingNumber } from "./PlayScreen";
 import {
   type ProgressProfile,
@@ -17,6 +17,7 @@ import {
   levelProgressPercent,
 } from "./rules";
 import type { RushResult } from "./rush";
+import { PrizePop } from "./Prize";
 import { Scene } from "./Scene";
 import { sfx } from "./sound";
 
@@ -82,6 +83,19 @@ export function ResultScreen({
   useEffect(() => {
     if (cheer) sfx.record();
   }, [cheer]);
+
+  // 점수가 다 올라간 다음에 레벨이 오른 것을 알린다
+  const leveledUp = Boolean(reward?.leveledUp);
+  const [rose, setRose] = useState(false);
+  const calm = useCallback(() => setRose(false), []);
+  useEffect(() => {
+    if (!leveledUp) return;
+    const timer = window.setTimeout(() => {
+      setRose(true);
+      sfx.reward();
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [leveledUp]);
 
   // 신기록·통과·승리 축포
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -169,7 +183,7 @@ export function ResultScreen({
                   className={n <= stage.stars ? "on" : ""}
                   style={{ "--n": n } as CSSProperties}
                 >
-                  <Icon name="star" />
+                  <Art name="star" size={64} />
                 </i>
               ))}
             </div>
@@ -221,14 +235,12 @@ export function ResultScreen({
             </ul>
             {reward && (
               <div className="growth">
-                <div className="growth-line">
-                  <span className="num">
-                    레벨 {progress.level}
-                    {reward.leveledUp && <em>올랐어요</em>}
-                  </span>
-                  <span className="num">
-                    경험치 +{formatNumber(reward.xp)} · 별 +{formatNumber(reward.stars)}
-                  </span>
+                <div className="growth-line num">
+                  <span>레벨 {progress.level}</span>
+                  <span>경험치 +{formatNumber(reward.xp)}</span>
+                  <b aria-label={`받은 별 ${formatNumber(reward.stars)}개`}>
+                    <Art name="star" size={28} />+{formatNumber(reward.stars)}
+                  </b>
                 </div>
                 <div
                   className="bar level"
@@ -257,7 +269,7 @@ export function ResultScreen({
             <span className="heart-row" aria-hidden="true">
               {Array.from({ length: MAX_HEARTS }, (_, i) => (
                 <i key={i} className={i < hearts ? "on" : ""}>
-                  <Icon name="heart" size={16} />
+                  <Art name="heart" size={20} />
                 </i>
               ))}
             </span>
@@ -265,20 +277,21 @@ export function ResultScreen({
           </p>
           <nav className="menu three" aria-label="다음 할 일">
             <button type="button" onClick={onLobby}>
-              <Icon name="back" />
+              <Art name={stage ? "world" : "home"} size={44} />
               <span>{stage ? "월드로" : "로비로"}</span>
             </button>
             <button type="button" onClick={onRanking}>
-              <Icon name="trophy" />
+              <Art name="trophy" size={44} />
               <span>랭킹</span>
             </button>
             <button type="button" onClick={onShare}>
-              <Icon name="share" />
+              <Art name="share" size={44} />
               <span>공유</span>
             </button>
           </nav>
         </section>
       </div>
+      {rose && <PrizePop prize={{ art: "crown", text: `레벨 ${progress.level}` }} onDone={calm} />}
     </main>
   );
 }

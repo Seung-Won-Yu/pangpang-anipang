@@ -1,25 +1,18 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import logo640 from "@/assets/logo-640.webp";
+import logo960 from "@/assets/logo-960.webp";
 import pileTall from "@/assets/machine/pile-tall.webp";
 import pileTall780 from "@/assets/machine/pile-tall-780.webp";
 import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
-import { MAX_HEARTS } from "@/lib/player";
-import { clawImg, tileImg } from "./art";
+import { Art, type ArtName } from "./ArtIcon";
+import { TabBar } from "./TabBar";
+import { clawImg, joyImg, tileImg } from "./art";
 import { ANIMALS, type Animal } from "./engine";
-import { Icon, type IconName } from "./icons";
-import { type LobbyRoute, formatNumber } from "./rules";
+import { type LobbyRoute, formatNumber, shortNumber } from "./rules";
 import { useBarColor } from "./barColor";
 import { sfx, unlockSound } from "./sound";
 import "./lobby.css";
-
-const menu: { route: Exclude<LobbyRoute, "home" | "profile">; icon: IconName; label: string }[] = [
-  { route: "world", icon: "map", label: "월드" },
-  { route: "daily", icon: "calendar", label: "출석" },
-  { route: "pass", icon: "ticket", label: "패스" },
-  { route: "shop", icon: "bag", label: "상점" },
-  { route: "social", icon: "people", label: "친구" },
-  { route: "collection", icon: "book", label: "도감" },
-];
 
 interface LobbyHomeProps {
   /** 화면이 열릴 때 초점을 둘 곳. 비어 있으면 옮기지 않는다. */
@@ -30,8 +23,8 @@ interface LobbyHomeProps {
   levelPercent: number;
   hearts: number;
   heartWait: string | null;
+  stars: number;
   best: number;
-  leader: { nickname: string; score: number } | null;
   daily: { title: string; done: boolean; stars: number; streak: number };
   alerts: Partial<Record<LobbyRoute, boolean>>;
   message: string;
@@ -45,9 +38,9 @@ interface LobbyHomeProps {
 }
 
 export function LobbyHome(props: LobbyHomeProps) {
-  const { nickname, level, hearts, heartWait, best, leader, daily, alerts, loading } = props;
+  const { nickname, level, hearts, heartWait, stars, best, daily, alerts, loading } = props;
   const stage = useRef<HTMLElement>(null);
-  useBarColor("sign");
+  useBarColor("curtain");
 
   useEffect(() => {
     const route = props.focusOn.current;
@@ -60,9 +53,6 @@ export function LobbyHome(props: LobbyHomeProps) {
   return (
     <main ref={stage} className="screen lobby">
       <div className="lobby-grid">
-        <h1 className="sign">
-          <span>말랑뽑기</span>
-        </h1>
         <header className="lobby-top">
           <button
             type="button"
@@ -70,35 +60,42 @@ export function LobbyHome(props: LobbyHomeProps) {
             data-opens="profile"
             onClick={() => props.onOpen("profile")}
           >
-            <img {...tileImg[props.mainCharacter]} sizes="40px" alt="" draggable={false} />
+            <span className="me-face">
+              <img {...tileImg[props.mainCharacter]} sizes="48px" alt="" draggable={false} />
+            </span>
             <span className="me-text">
               <strong>{loading ? "준비 중" : nickname || "게스트"}</strong>
-              <small>
-                <span className="num">레벨 {level}</span>
-                <span className="bar level" aria-hidden="true">
-                  <i style={{ transform: `scaleX(${props.levelPercent / 100})` }} />
-                </span>
-              </small>
+              <span className="bar level" aria-hidden="true">
+                <i style={{ transform: `scaleX(${props.levelPercent / 100})` }} />
+              </span>
             </span>
+            <b className="me-level num" aria-label={`레벨 ${level}`}>
+              {level}
+            </b>
           </button>
-          <div className="lobby-tools">
-            <button
-              type="button"
-              className="icon-button"
-              onClick={props.onHelp}
-              aria-label="게임 방법"
-            >
-              <Icon name="help" />
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={props.onAccount}
-              aria-label="계정과 설정"
-            >
-              <Icon name="person" />
-            </button>
-          </div>
+          <button
+            type="button"
+            className="purse"
+            onClick={() => props.onOpen("shop")}
+            aria-label={`하트 ${hearts}개, ${heartWait ? `다음 하트 ${heartWait}` : "가득"}. 상점 열기`}
+          >
+            <Art name="heart" size={36} />
+            <b className="num">{hearts}</b>
+            <small className="num">{heartWait ?? "가득"}</small>
+          </button>
+          <button
+            type="button"
+            className="purse"
+            onClick={() => props.onOpen("shop")}
+            aria-label={`별 ${formatNumber(stars)}개. 상점 열기`}
+          >
+            <Art name="star" size={36} />
+            <b className="num">{shortNumber(stars)}</b>
+            <i className="plus" />
+          </button>
+          <button type="button" className="gear" onClick={props.onAccount} aria-label="계정과 설정">
+            <Art name="gear" />
+          </button>
         </header>
 
         <section className="glass">
@@ -119,30 +116,62 @@ export function LobbyHome(props: LobbyHomeProps) {
             />
           </picture>
           <Claw first={props.mainCharacter} />
+          <h1 className="logo">
+            <img
+              src={logo640}
+              srcSet={`${logo640} 640w, ${logo960} 960w`}
+              sizes="(min-width: 640px) 34vw, 60vw"
+              width={960}
+              height={625}
+              alt="말랑"
+              draggable={false}
+            />
+          </h1>
+          <nav className="menu rail" aria-label="보상">
+            <RailButton
+              art="calendar"
+              label="출석"
+              route="daily"
+              alert={alerts.daily}
+              onClick={() => props.onOpen("daily")}
+            />
+            <RailButton
+              art="ticket"
+              label="패스"
+              route="pass"
+              alert={alerts.pass}
+              onClick={() => props.onOpen("pass")}
+            />
+          </nav>
+          <nav className="menu rail right" aria-label="기록과 안내">
+            <RailButton art="trophy" label="랭킹" onClick={props.onRanking} />
+            <RailButton art="help" label="방법" name="게임 방법" onClick={props.onHelp} />
+          </nav>
         </section>
 
         <section className="dock shelf">
-          <div className="dock-lines">
-            <button type="button" className="line" onClick={() => props.onOpen("daily")}>
-              <span className={`line-icon ${daily.done ? "done" : ""}`}>
-                <Icon name="star" size={18} />
-              </span>
-              <span className="line-text">
-                {daily.done ? `오늘 도전 완료, ${daily.streak}일째` : `오늘은 ${daily.title}`}
-              </span>
-              <b className="num">{daily.done ? "내일 또 만나요" : `별 ${daily.stars}`}</b>
-            </button>
-            <button type="button" className="line" onClick={props.onRanking}>
-              <span className="line-icon">
-                <Icon name="trophy" size={18} />
-              </span>
-              <span className="line-text">
-                {best > 0 ? `내 최고 ${formatNumber(best)}` : "아직 기록이 없어요"}
-              </span>
-              <b className="num">{leader ? `1위 ${formatNumber(leader.score)}` : "랭킹"}</b>
-            </button>
-          </div>
-
+          <p className="lobby-say" role="status">
+            {props.message}
+          </p>
+          <button
+            type="button"
+            className={`quest ${daily.done ? "done" : ""}`}
+            onClick={() => props.onOpen("daily")}
+          >
+            <Art name="target" size={44} />
+            <span className="quest-text">
+              <small>오늘의 도전</small>
+              <span>{daily.done ? `${daily.streak}일째 해냈어요` : daily.title}</span>
+            </span>
+            {daily.done ? (
+              <b>완료</b>
+            ) : (
+              <b className="num" aria-label={`보상 별 ${daily.stars}개`}>
+                <Art name="star" size={28} />
+                {daily.stars}
+              </b>
+            )}
+          </button>
           <button
             type="button"
             className="btn-primary start"
@@ -150,38 +179,48 @@ export function LobbyHome(props: LobbyHomeProps) {
             onClick={props.onStart}
             disabled={!props.canStart}
           >
-            {hearts > 0 || loading ? "게임 시작" : `하트 채우는 중 ${heartWait ?? ""}`}
+            <span>{hearts > 0 || loading ? "시작" : `하트 ${heartWait ?? ""}`}</span>
+            <small className="num">
+              {hearts > 0 || loading
+                ? best > 0
+                  ? `최고 ${formatNumber(best)}`
+                  : "60초 동안 뽑아요"
+                : "채워지면 할 수 있어요"}
+            </small>
           </button>
-          <p className="hearts" aria-label={`하트 ${hearts}개`}>
-            <span className="heart-row" aria-hidden="true">
-              {Array.from({ length: MAX_HEARTS }, (_, i) => (
-                <i key={i} className={i < hearts ? "on" : ""}>
-                  <Icon name="heart" size={16} />
-                </i>
-              ))}
-            </span>
-            <span className="num">
-              {props.message || (heartWait ? `다음 하트 ${heartWait}` : "하트가 가득해요")}
-            </span>
-          </p>
-
-          <nav className="menu" aria-label="로비 메뉴">
-            {menu.map((item) => (
-              <button
-                type="button"
-                key={item.route}
-                data-opens={item.route}
-                onClick={() => props.onOpen(item.route)}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-                {alerts[item.route] && <i className="dot" aria-label="받을 보상 있음" />}
-              </button>
-            ))}
-          </nav>
+          <div className="chute" aria-hidden="true">
+            <img src={joyImg[props.mainCharacter]} alt="" loading="lazy" draggable={false} />
+          </div>
         </section>
+
+        <TabBar current="home" onOpen={props.onOpen} />
       </div>
     </main>
+  );
+}
+
+function RailButton({
+  art,
+  label,
+  name,
+  route,
+  alert,
+  onClick,
+}: {
+  art: ArtName;
+  label: string;
+  /** 짧은 글자만으로 뜻이 모자랄 때 읽어 줄 이름 */
+  name?: string;
+  route?: LobbyRoute;
+  alert?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" data-opens={route} onClick={onClick} aria-label={name}>
+      <Art name={art} size={52} />
+      <span>{label}</span>
+      {alert && <i className="dot" role="img" aria-label="받을 보상 있음" />}
+    </button>
   );
 }
 

@@ -3,6 +3,7 @@ import { type StageProgress, STAGE_STAR_REWARD } from "@/lib/liveOps";
 import { WorldMap } from "../WorldMap";
 import type { Animal } from "../engine";
 import { STAGE_COUNT, stageGoals, stageOf } from "../goals";
+import { Art } from "../ArtIcon";
 import { Icon } from "../icons";
 import { Layout, Group } from "./parts";
 import { formatNumber } from "../rules";
@@ -44,7 +45,7 @@ export function WorldPanel({
             <li key={goal} className={i < stars ? "on" : ""}>
               <span role="img" aria-label={`별 ${i + 1}개${i < stars ? ", 땄어요" : ""}`}>
                 {Array.from({ length: i + 1 }, (_, n) => (
-                  <Icon key={n} name="star" size={18} />
+                  <Art key={n} name="star" size={24} />
                 ))}
               </span>
               <strong className="num">{formatNumber(goal)}</strong>
