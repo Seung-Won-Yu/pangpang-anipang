@@ -1,5 +1,6 @@
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 import { sanitizeNickname } from "./leaderboard";
+import { sendWrite } from "./onlineWrite";
 
 const LOCAL_PLAYER_KEY = "ani-pang-player-profile";
 const LOCAL_UID_KEY = "ani-pang-player-uid";
@@ -450,13 +451,15 @@ async function persistFirebaseProfile(profile: PlayerProfile) {
 
   const readyProfile = recoverHearts(profile);
   const { db, doc, serverTimestamp, setDoc } = api;
-  await setDoc(
-    doc(db, "users", profile.uid),
-    {
-      ...firestoreProfileData(readyProfile),
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true },
+  await sendWrite(
+    setDoc(
+      doc(db, "users", profile.uid),
+      {
+        ...firestoreProfileData(readyProfile),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    ),
   );
 }
 
@@ -494,15 +497,17 @@ export async function ensurePlayer(nickname: string): Promise<PlayerProfile> {
       : defaultProfile(user.uid, cleanName, "firebase");
     const readyProfile = recoverHearts(profile);
 
-    await setDoc(
-      profileRef,
-      {
-        ...firestoreProfileData(readyProfile),
-        ...(snapshot.exists() ? {} : { createdAt: serverTimestamp() }),
-        lastLoginAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
+    await sendWrite(
+      setDoc(
+        profileRef,
+        {
+          ...firestoreProfileData(readyProfile),
+          ...(snapshot.exists() ? {} : { createdAt: serverTimestamp() }),
+          lastLoginAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      ),
     );
     return readyProfile;
   } catch {

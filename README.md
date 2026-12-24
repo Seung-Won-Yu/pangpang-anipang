@@ -2,6 +2,8 @@
 
 말랑한 동물 인형을 60초 동안 맞춰 뽑는 React 기반 매치 퍼즐 프로토타입입니다. 60초 러시, 스테이지, 대전 모드와 로비·캐릭터·미션·랭킹 흐름을 구현했으며, Firebase가 없어도 로컬 모드로 플레이할 수 있습니다.
 
+플레이: <https://pangpang-anipang.pages.dev>
+
 **React 19** · **TypeScript** · **Vite** · **Tailwind CSS** · **Firebase**
 
 ![말랑 로비](docs/images/pangpang-anipang-home.png)
@@ -118,7 +120,7 @@ DEPLOY.md            Cloudflare Pages·Firebase 배포 절차
 
 ## 배포
 
-정적 프론트엔드는 Cloudflare Pages, 선택적 백엔드는 Firebase로 분리할 수 있습니다. 실제 명령과 환경별 주의사항은 [DEPLOY.md](DEPLOY.md)를 참고하세요.
+정적 프론트엔드는 Cloudflare Pages, 선택적 백엔드는 Firebase로 분리할 수 있습니다. 실제 명령과 환경별 주의사항은 [DEPLOY.md](DEPLOY.md)를 참고하세요. GitHub에 push해도 자동으로 배포되지 않고, 배포 명령을 직접 실행해야 공개 주소가 바뀝니다.
 
 ## 상태
 

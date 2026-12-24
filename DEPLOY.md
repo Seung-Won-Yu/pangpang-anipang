@@ -20,6 +20,23 @@ NODE_VERSION=20.20.2
 
 Cloudflare Pages copies files from `public/` into `dist/` during the Vite build. The committed `public/_headers` file adds basic browser security headers and long-term caching for hashed Vite assets.
 
+### Manual deploy
+
+The live site (`pangpang-anipang.pages.dev`) is uploaded from a local build with Wrangler. Pushing to
+GitHub does not deploy it.
+
+```bash
+npm run deploy:cloudflare:firebase
+```
+
+The live site runs in online mode, so the local build needs every `VITE_FIREBASE_*` value below, in
+`.env.local` or exported in the shell. Values saved in the Cloudflare dashboard are not used for a local
+build. Without them the build still succeeds, but the site falls back to local-only mode and players lose
+access to their online profile and ranking. `npm run deploy:cloudflare` does not turn online mode on by
+itself.
+
+To undo a deploy, open Cloudflare Pages > the project > Deployments and roll back to the previous one.
+
 ## Cloudflare environment variables
 
 Add these under Cloudflare Pages > your project > Settings > Environment variables.
