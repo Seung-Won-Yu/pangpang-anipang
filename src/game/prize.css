@@ -7,7 +7,7 @@
   place-items: center;
   overflow: hidden;
   background: radial-gradient(farthest-side, #fff3c0, #ffd277 45%, #ffa07c);
-  pointer-events: none;
+  touch-action: none;
   animation: prize-veil 1.7s linear forwards;
 }
 .prize > * {
@@ -65,4 +65,13 @@
 .prize-fly {
   position: relative;
   opacity: 0;
+}
+
+/* 움직임을 줄여도 받은 것은 보여 준다 */
+@media (prefers-reduced-motion: reduce) {
+  .prize,
+  .prize-rays,
+  .prize-body {
+    animation: none !important;
+  }
 }

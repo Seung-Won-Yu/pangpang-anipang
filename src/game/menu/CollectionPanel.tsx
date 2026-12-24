@@ -1,20 +1,21 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   canClaimDoll,
   dollStep,
   hasOutfit,
-  todayDoll,
+  dollRate,
   type ClothId,
   type DollShelf,
 } from "@/lib/dolls";
 import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import type { CharacterDexEntry, SeasonPassStatus } from "@/lib/liveOps";
+import { levelCost, type CharacterDexEntry } from "@/lib/liveOps/characters";
+import type { SeasonPassStatus } from "@/lib/liveOps/season";
 import { MAX_CHARACTER_LEVEL, type CharacterId } from "@/lib/player";
 import { capsuleImg, tileImg } from "../art";
 import { ANIMALS, type Animal } from "../engine";
 import { Icon } from "../icons";
 import { Group, Item, Stars, Layout, Meter } from "./parts";
-import { characterLevelCost, formatNumber, perkGrowth } from "../rules";
+import { formatNumber, perkGrowth } from "../rules";
 import { doll, patchImg, scarfImg } from "../wardrobe";
 
 const CLOTHS: ClothId[] = ["plain", ...ANIMALS, "gold"];
@@ -60,6 +61,15 @@ export function CollectionPanel({
     ),
   );
   const track = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // 받고 나면 단추가 사라지므로, 키보드로 보던 자리를 고른 동물로 옮긴다
+  const claiming = useRef(false);
+  useEffect(() => {
+    if (!claiming.current) return;
+    claiming.current = false;
+    if (document.activeElement === document.body)
+      list.current!.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  }, [dolls]);
   /** 아래 그림을 눌러 넘기는 동안에는 지나치는 동물을 고르지 않는다 */
   const heading = useRef<number | null>(null);
 
@@ -90,7 +100,7 @@ export function CollectionPanel({
 
   const character = characters[index];
   const isMain = character.animal === mainCharacter;
-  const cost = characterLevelCost(character);
+  const cost = levelCost(character.level);
   const growth = perkGrowth(character.animal, character.level);
   const topLevel = character.level >= MAX_CHARACTER_LEVEL;
   const { unlock } = character;
@@ -98,7 +108,7 @@ export function CollectionPanel({
     isFirebaseConfigured &&
     pass?.tiers.find((tier) => tier.premium?.character === character.animal);
   const { animal, name } = character;
-  const lucky = todayDoll();
+  const rate = dollRate(animal, mainCharacter);
   const count = dolls.counts[animal];
   const step = dollStep(dolls.claimed[animal]);
   const nameOf = (cloth: ClothId) =>
@@ -137,21 +147,19 @@ export function CollectionPanel({
         </>
       }
     >
-      <ul className="dex-list" aria-label="동물 고르기">
+      <ul ref={list} className="dex-list" aria-label="동물 고르기">
         {characters.map((item, at) => (
           <li key={item.animal}>
             <button
               type="button"
               className={item.unlocked ? "" : "locked"}
-              aria-label={`${item.name}${item.unlocked ? "" : ", 잠김"}`}
+              aria-label={`${item.name}${item.unlocked ? "" : ", 잠김"}${canClaimDoll(dolls, item.animal) ? ", 받을 선물 있음" : ""}`}
               aria-pressed={at === index}
               onClick={() => pick(at)}
             >
               <img {...tileImg[item.animal]} sizes="64px" alt="" draggable={false} />
               {!item.unlocked && <Icon name="lock" size={16} />}
-              {canClaimDoll(dolls, item.animal) && (
-                <i className="dot" role="img" aria-label="받을 선물 있음" />
-              )}
+              {canClaimDoll(dolls, item.animal) && <i className="dot" />}
             </button>
           </li>
         ))}
@@ -159,7 +167,15 @@ export function CollectionPanel({
 
       <Group
         title={`뽑은 ${name}`}
-        note={animal === lucky ? "오늘은 두 배로 세요" : `${formatNumber(count)}개`}
+        note={
+          rate > 2
+            ? "오늘은 세 배로 세요"
+            : isMain
+              ? "대표라서 두 배로 세요"
+              : rate > 1
+                ? "오늘은 두 배로 세요"
+                : "대표로 하면 두 배로 세요"
+        }
       >
         <div className="row">
           {step.stars ? (
@@ -182,18 +198,20 @@ export function CollectionPanel({
             </small>
           </div>
           {canClaimDoll(dolls, animal) && (
-            <button type="button" className="btn-small" onClick={() => onClaimGathered(animal)}>
+            <button
+              type="button"
+              className="btn-small"
+              onClick={() => {
+                claiming.current = true;
+                onClaimGathered(animal);
+              }}
+            >
               받기
             </button>
           )}
         </div>
         {hasOutfit(dolls, animal) && (
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => onChangeOutfit(animal)}
-            aria-pressed={dolls.dressed.includes(animal)}
-          >
+          <button type="button" className="btn-secondary" onClick={() => onChangeOutfit(animal)}>
             {dolls.dressed.includes(animal) ? "목도리 벗기" : "목도리 두르기"}
           </button>
         )}

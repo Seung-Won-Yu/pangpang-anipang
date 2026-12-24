@@ -7,7 +7,7 @@ import { RollingNumber } from "./PlayScreen";
 import type { Animal } from "./engine";
 import { Icon } from "./icons";
 import { CollectionPanel } from "./menu/CollectionPanel";
-import { DailyPanel } from "./menu/DailyPanel";
+import { DailyPanel, type Quest } from "./menu/DailyPanel";
 import { PassPanel } from "./menu/PassPanel";
 import { ProfilePanel } from "./menu/ProfilePanel";
 import { ShopPanel } from "./menu/ShopPanel";
@@ -35,6 +35,8 @@ export function LobbyMetaScreen({
   player,
   stars,
   hearts,
+  heartWait,
+  quest,
   mainCharacter,
   nickname,
   rewards,
@@ -57,6 +59,10 @@ export function LobbyMetaScreen({
   player: PlayerProfile | null;
   stars: number;
   hearts: number;
+  /** 다음 하트까지 남은 시간. 가득이면 없다 */
+  heartWait: string | null;
+  /** 오늘의 도전 */
+  quest: Quest;
   mainCharacter: Animal;
   nickname: string;
   rewards: Rewards;
@@ -118,13 +124,17 @@ export function LobbyMetaScreen({
               progress={rewards.stages}
               mainCharacter={mainCharacter}
               hearts={hearts}
+              heartWait={heartWait}
               canStart={canStart}
               onPlay={onPlayStage}
+              onOpenShop={onOpenShop}
+              onNotify={onNotify}
             />
           )}
           {route === "daily" && (
             <DailyPanel
               status={rewards.checkin}
+              quest={quest}
               weeklyStatus={rewards.weekly}
               mainCharacter={mainCharacter}
               ready={Boolean(player)}
@@ -147,6 +157,7 @@ export function LobbyMetaScreen({
               player={player}
               stars={stars}
               hearts={hearts}
+              heartWait={heartWait}
               onPurchaseItem={(item) => void rewards.buy(item)}
               onClaimAdReward={() => void rewards.watchAd()}
             />
@@ -158,6 +169,8 @@ export function LobbyMetaScreen({
               currentUserId={player?.uid ?? ""}
               mainCharacter={mainCharacter}
               hearts={hearts}
+              heartWait={heartWait}
+              onOpenShop={onOpenShop}
               canStart={canStart}
               versusStarting={versusStarting}
               onNotify={onNotify}

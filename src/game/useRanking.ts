@@ -41,7 +41,6 @@ export function useRanking() {
     show: () => setOpen(true),
     close: () => setOpen(false),
     refresh,
-    /** 이번 주 1위 */
     modal: {
       leaderboards: boards,
       scope,

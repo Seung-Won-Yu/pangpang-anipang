@@ -57,9 +57,9 @@
   width: 52px;
   height: 52px;
   margin-bottom: 2px;
-  animation: hop 0.36s var(--spring);
+  animation: tab-rise 0.36s var(--spring);
 }
-@keyframes hop {
+@keyframes tab-rise {
   from {
     transform: translateY(14px) scale(0.72);
   }

@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { todayDoll } from "@/lib/dolls";
-import { STAGE_STAR_REWARD, characterName } from "@/lib/liveOps";
+import { dollRate } from "@/lib/dolls";
+import { characterName } from "@/lib/liveOps/characters";
+import { STAGE_STAR_REWARD } from "@/lib/liveOps/stages";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
 import { Art } from "./ArtIcon";
@@ -54,13 +55,14 @@ export function ResultScreen({
   rankingMessage,
   onReplay,
   onLobby,
+  onCollection,
   onRanking,
   onShare,
 }: {
   result: RushResult;
   previousBest: number;
   reward: RewardSummary | null;
-  opened: string[];
+  opened: Animal[];
   gathered: Animal[];
   progress: ProgressProfile;
   mainCharacter: Animal;
@@ -76,6 +78,7 @@ export function ResultScreen({
   rankingMessage: string;
   onReplay: () => void;
   onLobby: () => void;
+  onCollection: () => void;
   onRanking: () => void;
   onShare: () => void;
 }) {
@@ -93,18 +96,32 @@ export function ResultScreen({
     if (cheer) sfx.record();
   }, [cheer]);
 
-  // 점수가 다 올라간 다음에 레벨이 오른 것을 알린다
+  // 점수가 다 올라간 다음 막대가 차오르고, 레벨이 올랐으면 다 찬 뒤에 알린다
   const leveledUp = Boolean(reward?.leveledUp);
+  const [growth, setGrowth] = useState<"before" | "filling" | "after">("before");
   const [rose, setRose] = useState(false);
   const calm = useCallback(() => setRose(false), []);
   useEffect(() => {
-    if (!leveledUp) return;
-    const timer = window.setTimeout(() => {
+    const fill = window.setTimeout(() => setGrowth("filling"), 600);
+    const rise = window.setTimeout(() => {
+      setGrowth("after");
+      if (!leveledUp) return;
       setRose(true);
       sfx.reward();
-    }, 1100);
-    return () => window.clearTimeout(timer);
+    }, 1400);
+    return () => {
+      window.clearTimeout(fill);
+      window.clearTimeout(rise);
+    };
   }, [leveledUp]);
+  const earlier = { ...progress, xp: Math.max(0, progress.xp - (reward?.xp ?? 0)) };
+  const levelShown = leveledUp && growth !== "after" ? progress.level - 1 : progress.level;
+  const levelFill =
+    growth === "before"
+      ? levelProgressPercent(earlier)
+      : leveledUp && growth === "filling"
+        ? 100
+        : levelProgressPercent(progress);
 
   // 신기록·통과·승리 축포
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -147,7 +164,6 @@ export function ResultScreen({
           ? "최고 기록이에요!"
           : "60초 끝!";
   const caught = ANIMALS.reduce((sum, animal) => sum + stats.haul[animal], 0);
-  const lucky = todayDoll();
   const gap = previousBest - score;
   const nextGoal = stage && stageGoals(stage.stage)[stage.stars];
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
@@ -156,14 +172,11 @@ export function ResultScreen({
     newStars > 0 && `새로 딴 별 보상으로 별 +${newStars * STAGE_STAR_REWARD}`,
     versusResult &&
       `대전 보상 RP ${signed(versusResult.rpDelta)}, 별 ${signed(versusResult.rewards.stars)}`,
-    result.missionDone && `미션 보너스 ${formatNumber(stats.missionBonus)}점을 받았어요`,
-    reward?.dailyCompleted && `오늘 도전 완료, ${reward.streak}일째예요`,
-    reward?.unlockedClaw && "이제 모든 판에 집게와 보너스 블록이 나와요",
-    opened.length > 0 &&
-      `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
-    gathered.length > 0 &&
-      `${gathered.map(characterName).join(", ")} 모으기 선물이 도감에 와 있어요`,
+    reward?.unlockedClaw && "이제 모든 판에 집게와 보너스 인형이 나와요",
+    reward?.dailyCompleted &&
+      `오늘 도전 완료, ${reward.streak}일째${reward.streakGift ? "라 해머도 받았어요" : "예요"}`,
   ].filter(Boolean) as string[];
+  const guest = opened[0] ?? gathered[0];
 
   // 이기거나 통과하면 웃고, 아깝게 놓치면 풀이 죽는다
   const missed = versusResult?.result === "lose" || (stage !== null && stage.stars === 0);
@@ -221,6 +234,7 @@ export function ResultScreen({
                   : gap > 0
                     ? `최고 기록까지 ${formatNumber(gap)}`
                     : "최고 기록과 같아요"}
+            {result.missionDone && <b>미션 +{formatNumber(stats.missionBonus)}</b>}
           </p>
           <div className="result-face">
             {friends.map((animal, i) => (
@@ -240,6 +254,17 @@ export function ResultScreen({
 
         <section className="dock">
           <div className="dock-lines cushion">
+            {guest && (
+              <button type="button" className="guest" onClick={onCollection}>
+                <img {...tileImg[guest]} sizes="40px" alt="" draggable={false} />
+                <span>
+                  {opened.length > 0
+                    ? `${josa(opened.map(characterName).join(", "), "을", "를")} 만났어요`
+                    : `모으기 선물 ${gathered.length}개가 도착했어요`}
+                </span>
+                <b>도감 보기</b>
+              </button>
+            )}
             {versus && (
               <div className="facts two">
                 <Fact label="내 점수" value={formatNumber(versusResult?.playerScore ?? score)} />
@@ -259,14 +284,16 @@ export function ResultScreen({
                 <li key={animal} style={{ "--i": i } as CSSProperties}>
                   <img {...tileImg[animal]} sizes="40px" alt="" draggable={false} />
                   <b className="num">{stats.haul[animal]}</b>
-                  {animal === lucky && <em aria-label="오늘은 두 배로 세요">2배</em>}
+                  {dollRate(animal, mainCharacter) > 1 && (
+                    <em>{dollRate(animal, mainCharacter)}배</em>
+                  )}
                 </li>
               ))}
             </ul>
             {reward && (
               <div className="growth">
                 <div className="growth-line num">
-                  <span>레벨 {progress.level}</span>
+                  <span>레벨 {levelShown}</span>
                   <span>경험치 +{formatNumber(reward.xp)}</span>
                   <b aria-label={`받은 별 ${formatNumber(reward.stars)}개`}>
                     <Art name="star" size={28} />+{formatNumber(reward.stars)}
@@ -278,9 +305,9 @@ export function ResultScreen({
                   aria-valuenow={levelProgressPercent(progress)}
                   aria-label={`다음 레벨까지 ${XP_PER_LEVEL - (progress.xp % XP_PER_LEVEL)} 경험치`}
                 >
-                  <i style={{ transform: `scaleX(${levelProgressPercent(progress) / 100})` }} />
+                  <i style={{ transform: `scaleX(${levelFill / 100})` }} />
                 </div>
-                {notes.map((note) => (
+                {notes.slice(0, 2).map((note) => (
                   <p key={note}>{note}</p>
                 ))}
               </div>

@@ -13,9 +13,6 @@
   --more: clamp(0px, 100dvh - var(--rim) - 384px, 90px);
   --push: calc(62px + var(--room) * 0.22 + var(--more) * 0.2);
   display: grid;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .play-grid {
   display: grid;
@@ -704,6 +701,12 @@
 .pause-sheet strong {
   margin-bottom: 8px;
   font-size: var(--t-28);
+}
+.pause-sheet p {
+  margin-top: -8px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+  text-align: center;
 }
 .pause-sheet .btn-primary {
   max-width: 280px;

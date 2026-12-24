@@ -10,29 +10,30 @@ import {
 } from "@/lib/dolls";
 import {
   characterName,
-  claimDailyCheckin,
-  claimSeasonPassReward,
-  claimWeeklyMission,
   getCharacterDex,
+  levelUpCharacter,
+  setMainCharacter,
+  type CharacterDexEntry,
+} from "@/lib/liveOps/characters";
+import {
+  claimDailyCheckin,
+  claimWeeklyMission,
   getDailyCheckinStatus,
   getDailyMissionStatus,
-  getSeasonPassStatus,
-  getShopItems,
-  getStageProgress,
   getWeeklyMissionStatus,
-  levelUpCharacter,
-  purchaseShopItem,
-  setMainCharacter,
-  settleLastSeason,
-  type CharacterDexEntry,
   type DailyCheckinStatus,
   type DailyMissionStatus,
+  type WeeklyMissionStatus,
+} from "@/lib/liveOps/missions";
+import {
+  claimSeasonPassReward,
+  getSeasonPassStatus,
+  settleLastSeason,
   type SeasonPassStatus,
   type SeasonPassTrack,
-  type ShopItem,
-  type StageProgress,
-  type WeeklyMissionStatus,
-} from "@/lib/liveOps";
+} from "@/lib/liveOps/season";
+import { getShopItems, purchaseShopItem, type ShopItem } from "@/lib/liveOps/shop";
+import { getStageProgress, type StageProgress } from "@/lib/liveOps/stages";
 import type { CharacterId, PlayerProfile } from "@/lib/player";
 import { logTelemetryEvent } from "@/lib/telemetry";
 import { ITEM_ART, passRewardKind, shopItemKind } from "./items";
@@ -63,13 +64,19 @@ const EMPTY: Status = {
 /** 출석·미션·상점·패스·월드·도감의 상태와 할 일. 바뀐 프로필은 받은 함수로 게임에 알린다. */
 export function useRewards({
   player,
+  day,
   onProfile,
   notify,
+  onSettled,
   onPrize,
 }: {
   player: PlayerProfile | null;
+  /** 오늘. 바뀌면 출석과 미션을 다시 읽는다 */
+  day: string;
   onProfile: (profile: PlayerProfile) => void;
   notify: (text: string) => void;
+  /** 시즌이 바뀌어 지난 보상을 넣어 줬을 때 할 말 */
+  onSettled: (text: string) => void;
   /** 받은 것을 크게 보여 준다 */
   onPrize: (prize: Prize) => void;
 }) {
@@ -80,9 +87,9 @@ export function useRewards({
     [],
   );
 
-  const latest = useRef({ onProfile, notify });
+  const latest = useRef({ onProfile, onSettled });
   useEffect(() => {
-    latest.current = { onProfile, notify };
+    latest.current = { onProfile, onSettled };
   });
 
   useEffect(() => {
@@ -100,7 +107,7 @@ export function useRewards({
     void settleLastSeason(player).then((settled) => {
       if (!settled) return;
       latest.current.onProfile(settled);
-      latest.current.notify("지난 시즌에 안 받은 보상을 넣어 뒀어요.");
+      latest.current.onSettled("지난 시즌에 안 받은 보상을 넣어 뒀어요");
     });
     void Promise.all([
       getDailyCheckinStatus(player),
@@ -115,7 +122,7 @@ export function useRewards({
     return () => {
       cancelled = true;
     };
-  }, [player]);
+  }, [player, day]);
 
   const celebrate = (art: Prize["art"], text: string) => {
     sfx.reward();
@@ -139,7 +146,7 @@ export function useRewards({
     act("출석 저장에 실패했어요.", async (player) => {
       const result = await claimDailyCheckin(player);
       const { stars } = result.rewards;
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       patch({ checkin: result.status });
       if (stars > 0) celebrate("star", `+${stars}`);
       notify(stars > 0 ? `별 ${stars}개를 받았어요.` : "오늘 출석 보상은 이미 받았어요.");
@@ -150,7 +157,7 @@ export function useRewards({
     act("주간 미션 저장에 실패했어요.", async (player) => {
       const result = await claimWeeklyMission(player, missionId);
       const { granted, rewards } = result;
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       patch({ weekly: result.status });
       if (granted) celebrate("star", `+${rewards.stars}`);
       notify(granted ? `별 ${rewards.stars}개를 받았어요.` : result.message);
@@ -166,7 +173,7 @@ export function useRewards({
     act("패스 보상 저장에 실패했어요.", async (player) => {
       const result = await claimSeasonPassReward(player, { level, track });
       const { granted, rewards } = result;
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       patch({ pass: result.status });
       if (granted && rewards)
         celebrate(
@@ -181,7 +188,7 @@ export function useRewards({
     act("상점 저장에 실패했어요.", async (player) => {
       const result = await purchaseShopItem(player, item);
       const { purchased } = result;
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       if (purchased) celebrate(ITEM_ART[shopItemKind(item)], item.name);
       notify(purchased ? `${josa(item.name, "을", "를")} 샀어요.` : result.message);
       void logTelemetryEvent("purchase", {
@@ -197,7 +204,7 @@ export function useRewards({
       void logTelemetryEvent("ad_request", { rewardType: "heart" });
       void logTelemetryEvent("ad_view", { rewardType: "heart", completed: true });
       const result = await claimAdReward(player, "heart");
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       if (result.rewards.hearts) celebrate("heart", `+${result.rewards.hearts}`);
       notify(
         (result.rewards.hearts ?? 0) > 0 ? "하트 1개를 받았어요." : "하트가 이미 가득 차 있어요.",
@@ -220,7 +227,7 @@ export function useRewards({
   const levelUp = (character: CharacterDexEntry) =>
     act("레벨을 올리지 못했어요.", async (player) => {
       const result = await levelUpCharacter(player, character.animal);
-      onProfile(result.profile);
+      if (result.profile !== player) onProfile(result.profile);
       if (result.leveled) celebrate(character.animal, `레벨 ${character.level + 1}`);
       notify(
         result.leveled

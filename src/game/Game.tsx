@@ -1,7 +1,11 @@
+import { isFirebaseConfigured, isOnline } from "@/lib/firebaseConfig";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getTodayKey } from "@/lib/calendar";
 import { canClaimDoll } from "@/lib/dolls";
 import { sanitizeNickname } from "@/lib/leaderboard";
-import { needsStageHelp, openCharacters, recordStageTry } from "@/lib/liveOps";
+import { openCharacters } from "@/lib/liveOps/characters";
+import { pickDailyMission } from "@/lib/liveOps/missions";
+import { needsStageHelp, recordStageTry } from "@/lib/liveOps/stages";
 import {
   createSeededRandom,
   startMatch,
@@ -22,11 +26,13 @@ import {
   savePlayerNickname,
   spendHeart,
   takeInventoryItem,
+  watchLocalPlayer,
   type PlayerProfile,
   type PlayerStats,
 } from "@/lib/player";
 import { logTelemetryEvent } from "@/lib/telemetry";
 import {
+  finishVersus,
   localRivals,
   queueVersus,
   type RivalLevel,
@@ -52,6 +58,7 @@ import {
   type ProgressProfile,
   type RewardSummary,
   createRunId,
+  clawOpen,
   formatHeartWait,
   formatNumber,
   hasProfileProgress,
@@ -61,14 +68,12 @@ import {
   needsHeart,
   normalizeProgress,
   onboardingSteps,
-  pickDailyQuest,
   pickMission,
   progressFromPlayer,
   resolveRunReward,
   runPerk,
   savePace,
   saveProgress,
-  todayKey,
 } from "./rules";
 import { Rush, type RushResult } from "./rush";
 import { saveRun, type Run } from "./saveRun";
@@ -98,8 +103,8 @@ interface Finished {
   previousBest: number;
   reward: RewardSummary;
   stage: StageResult | null;
-  /** 이 판으로 새로 만난 동물의 이름 */
-  opened: string[];
+  /** 이 판으로 새로 만난 동물 */
+  opened: Animal[];
   /** 이 판으로 모으기 선물을 받을 수 있게 된 동물 */
   gathered: Animal[];
 }
@@ -133,7 +138,7 @@ export default function Game() {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY)) || 0);
+  const [best, setBest] = useState(() => Math.round(Number(localStorage.getItem(BEST_KEY)) || 0));
   const [progress, setProgress] = useState<ProgressProfile>(loadProgress);
   const [nickname, setNickname] = useState("");
   const [player, setPlayer] = useState<PlayerProfile | null>(null);
@@ -141,7 +146,8 @@ export default function Game() {
   const [heartMessage, setHeartMessage] = useState("");
   const [heartTick, setHeartTick] = useState(Date.now());
   const [rankingMessage, setRankingMessage] = useState("");
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  /** 게임 방법. 처음 온 사람은 안내가 끝나면 바로 한 판을 시작한다 */
+  const [onboarding, setOnboarding] = useState<"first" | "again" | null>(null);
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [lobbyRoute, setLobbyRoute] = useState<LobbyRoute>("home");
   /** 메뉴 화면이 들어오는 쪽 */
@@ -175,18 +181,20 @@ export default function Game() {
   };
   const ranking = useRanking();
   const { refresh: refreshRanking } = ranking;
+  const currentDayKey = getTodayKey(heartTick);
   const rewards = useRewards({
     player,
+    day: currentDayKey,
     onProfile: (profile) => {
       setPlayer(profile);
       syncProgressStars(profile);
     },
     notify,
+    onSettled: setHeartMessage,
     onPrize: showPrize,
   });
 
-  const currentDayKey = todayKey(heartTick);
-  const dailyQuest = rewards.daily?.mission ?? pickDailyQuest(currentDayKey);
+  const dailyQuest = rewards.daily?.mission ?? pickDailyMission(currentDayKey, best);
   const dailyDone = rewards.daily?.claimed ?? progress.completedDailyKeys.includes(currentDayKey);
 
   useEffect(() => {
@@ -222,7 +230,7 @@ export default function Game() {
     const savedName = localStorage.getItem(NICKNAME_KEY);
     const initialName = savedName ? sanitizeNickname(savedName) : "";
     if (initialName) setNickname(initialName);
-    if (!localStorage.getItem(ONBOARDING_KEY)) setOnboardingOpen(true);
+    if (!localStorage.getItem(ONBOARDING_KEY)) setOnboarding("first");
     setPlayerLoading(true);
     void ensurePlayer(initialName)
       .then(async (loaded) => {
@@ -274,7 +282,13 @@ export default function Game() {
     if (phase === "playing") return;
     setHeartTick(Date.now());
     const tick = window.setInterval(() => setHeartTick(Date.now()), recovering ? 1000 : 30_000);
-    return () => window.clearInterval(tick);
+    // 다른 앱에 다녀오는 사이 날이 바뀌었을 수 있다
+    const back = () => !document.hidden && setHeartTick(Date.now());
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [phase, recovering]);
 
   // 판을 시작하거나 저장하는 중에는 하트를 건드리지 않는다(나중에 끝난 쪽이 덮어쓴다)
@@ -328,6 +342,17 @@ export default function Game() {
     saveProgress(nextProgress);
   };
 
+  // 다른 탭에서 받은 별과 기록을 이 탭의 옛 기록으로 덮어쓰지 않게 바로 따라간다
+  useEffect(
+    () =>
+      watchLocalPlayer((profile) => {
+        setPlayer(profile);
+        setProgress(progressFromPlayer(profile));
+        setBest((currentBest) => Math.max(currentBest, profile.bestScore));
+      }),
+    [],
+  );
+
   const account = useAccount({
     player,
     saveName: savePlayerName,
@@ -345,24 +370,24 @@ export default function Game() {
         const fresh = await ensurePlayer(nickname);
         applyProfile(fresh);
         setBest(fresh.bestScore);
-        localStorage.removeItem(BEST_KEY);
-        setHeartMessage("처음부터 새로 시작해요.");
+        void refreshRanking();
+        setHeartMessage("처음부터 새로 시작해요");
       } finally {
         setPlayerLoading(false);
       }
     },
   });
-  const social = useSocial(player, lobbyRoute === "social", notify);
+  const social = useSocial(player, isFirebaseConfigured && lobbyRoute === "social", notify);
 
   const showOnboarding = () => {
     setOnboardingStep(0);
-    setOnboardingOpen(true);
+    setOnboarding("again");
   };
 
   const closeOnboarding = () => {
     void logTelemetryEvent("tutorial_step", { step: onboardingStep, action: "close" });
     localStorage.setItem(ONBOARDING_KEY, "1");
-    setOnboardingOpen(false);
+    setOnboarding(null);
     setOnboardingStep(0);
   };
 
@@ -374,6 +399,7 @@ export default function Game() {
   const advanceOnboarding = () => {
     if (onboardingStep >= onboardingSteps.length - 1) {
       closeOnboarding();
+      if (onboarding === "first") void startGame();
       return;
     }
     setOnboardingStep((step) => {
@@ -469,7 +495,7 @@ export default function Game() {
       random: createSeededRandom(match.seed),
       mission: pickMission(progress),
       // 세 번째 스테이지부터는 집게를 쓰는 기계가 나온다
-      specialsUnlocked: progress.level >= 3 || (stage ?? 0) >= 3,
+      specialsUnlocked: clawOpen(progress.level, paid.profile.totalPlays) || (stage ?? 0) >= 3,
       // 바로 다시 할 때는 기다리는 시간을 줄인다
       counts: phase === "ended" ? 1 : 3,
       pace: target
@@ -499,18 +525,30 @@ export default function Game() {
     void persistPlayerProfile(next).catch(() => {});
   };
 
-  const showStart = () => {
+  const showStart = (route: LobbyRoute = run?.stage ? "world" : "home") => {
     run?.rush.destroy();
     setRun(null);
     setFinished(null);
     enter("start");
     // 월드에서 시작한 판은 월드로 돌아간다
-    setLobbyRoute(run?.stage ? "world" : "home");
+    setLobbyRoute(route);
     notify("");
     lobbyFocus.current = "home";
     setRankingMessage("");
     setVersusResult(null);
     void refreshRanking();
+  };
+
+  /** 도중에 나간 월드 판은 놓친 것으로, 대전은 진 것으로 친다. */
+  const quitRun = async () => {
+    showStart();
+    if (!run || !player) return;
+    if (run.stage) recordStageTry(player, run.stage, false);
+    if (!run.versus) return;
+    const settled = await finishVersus(player, run.match.matchId, 0).catch(() => null);
+    if (!settled) return;
+    setPlayer(settled.profile);
+    setHeartMessage(`대전을 그만둬서 RP가 ${-settled.rpDelta} 줄었어요`);
   };
 
   const finishRun = async (result: RushResult) => {
@@ -526,6 +564,7 @@ export default function Game() {
       dailyQuest,
       progress,
       currentDayKey,
+      player?.totalPlays ?? 0,
     );
     setProgress(reward.profile);
     saveProgress(reward.profile);
@@ -619,7 +658,7 @@ export default function Game() {
 
   const rankingSheet = ranking.open && (
     <Suspense>
-      <RankingModal {...ranking.modal} online={activePlayer?.authMode === "firebase"} />
+      <RankingModal {...ranking.modal} online={isOnline(activePlayer)} />
     </Suspense>
   );
 
@@ -636,11 +675,15 @@ export default function Game() {
     else setLobbyRoute(route);
   };
   useBack(
-    phase !== "start" || lobbyRoute !== "home" || ranking.open || account.open || onboardingOpen,
+    phase !== "start" ||
+      lobbyRoute !== "home" ||
+      ranking.open ||
+      account.open ||
+      onboarding !== null,
     () => {
       if (ranking.open) ranking.close();
       else if (account.open) account.close();
-      else if (onboardingOpen) closeOnboarding();
+      else if (onboarding) closeOnboarding();
       else if (phase === "playing" && run) {
         // 판이 통째로 사라지지 않게 멈추기만 한다
         if (run.rush.hud.paused) run.rush.resume();
@@ -657,7 +700,8 @@ export default function Game() {
       rewards.weekly?.missions.some((item) => item.completed && !item.claimed),
     pass: rewards.pass?.tiers.some(
       (tier) =>
-        tier.unlocked && (!tier.claimed.free || (rewards.pass?.premium && !tier.claimed.premium)),
+        tier.unlocked &&
+        (!tier.claimed.free || (rewards.pass?.premium && tier.premium && !tier.claimed.premium)),
     ),
     collection: ANIMALS.some((animal) => rewards.dolls && canClaimDoll(rewards.dolls, animal)),
   };
@@ -675,7 +719,7 @@ export default function Game() {
           stage={run.stage}
           help={run.help}
           rival={run.versus?.opponent.nickname ?? null}
-          onQuit={showStart}
+          onQuit={() => void quitRun()}
         />
         {drapes}
       </>
@@ -703,7 +747,8 @@ export default function Game() {
           versusResult={versusResult}
           rankingMessage={heartMessage || rankingMessage}
           onReplay={() => void startGame(run?.match.mode, finished.stage?.next, run?.versus?.level)}
-          onLobby={showStart}
+          onLobby={() => showStart()}
+          onCollection={() => showStart("collection")}
           onRanking={ranking.show}
           onShare={() => void share()}
         />
@@ -756,6 +801,8 @@ export default function Game() {
               player={activePlayer}
               stars={activePlayer?.stars ?? progress.stars}
               hearts={hearts}
+              heartWait={heartWait}
+              quest={{ ...dailyQuest, done: dailyDone, streak: progress.streak }}
               mainCharacter={mainCharacter}
               notice={notice}
               onNotify={notify}
@@ -786,10 +833,11 @@ export default function Game() {
           <AccountModal player={activePlayer} {...account.modal} />
         </Suspense>
       )}
-      {onboardingOpen && (
+      {onboarding && (
         <Suspense>
           <OnboardingModal
             step={onboardingStep}
+            first={onboarding === "first"}
             onStepChange={handleOnboardingStepChange}
             onNext={advanceOnboarding}
             onClose={closeOnboarding}

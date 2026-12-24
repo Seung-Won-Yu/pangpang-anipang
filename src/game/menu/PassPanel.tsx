@@ -6,7 +6,7 @@ import {
   type SeasonPassStatus,
   type SeasonPassTier,
   type SeasonPassTrack,
-} from "@/lib/liveOps";
+} from "@/lib/liveOps/season";
 import { passRewardKind } from "../items";
 import { tileImg } from "../art";
 import type { Animal } from "../engine";

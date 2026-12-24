@@ -104,7 +104,7 @@ export function Meter({ value, label }: { value: number; label: string }) {
       className="bar level"
       role="progressbar"
       aria-label={label}
-      aria-valuenow={Math.round(value * 100)}
+      aria-valuenow={Math.min(100, Math.round(value * 100))}
     >
       <i style={{ transform: `scaleX(${Math.min(1, value)})` }} />
     </div>

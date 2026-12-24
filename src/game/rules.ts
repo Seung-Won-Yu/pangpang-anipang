@@ -1,5 +1,6 @@
 import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import type { CharacterDexEntry } from "@/lib/liveOps";
+import { previousDayKey } from "@/lib/calendar";
+import { STREAK_GIFT_DAYS, type DailyMission } from "@/lib/liveOps/missions";
 import type { MatchMode } from "@/lib/matchSession";
 import type { Animal } from "./engine";
 import {
@@ -16,8 +17,8 @@ export const FEVER_CELLS = 5;
 export const FEVER_STEP = 0.5;
 export const FEVER_GOOD_STEP = 2;
 /** 잘 고른 매치 하나의 점수. 콤보가 길수록 커진다 */
-export const SKILL_BASE = 900;
-export const SKILL_RATE = 380;
+const SKILL_BASE = 1800;
+const SKILL_RATE = 760;
 /** 온라인이 꺼져 있으면 60초 판은 마음껏 한다. 하트는 월드와 대전에만 쓴다 */
 export const needsHeart = (mode: MatchMode) => isFirebaseConfigured || mode !== "rush";
 export const CLAW_GAUGE_PER_CELL = 5;
@@ -44,7 +45,8 @@ export function formatNumber(value: number) {
 
 /** 다음 매치까지 기다려 주는 시간. 콤보가 길어질수록 조금씩 빡빡해진다. */
 export function comboWindowMs(combo: number) {
-  return Math.max(1500, 4000 - combo * 50);
+  // 막 시작한 콤보는 더 기다려 준다. 천천히 고르는 사람도 콤보를 이을 수 있게 하려는 것이다
+  return combo < 30 ? 5000 - combo * 83 : Math.max(1500, 4000 - combo * 50);
 }
 
 /**
@@ -55,13 +57,16 @@ export function comboPower(combo: number) {
   return combo <= 15 ? combo - 1 : 14 + 6 * Math.log(1 + (combo - 15) / 6);
 }
 
-export function comboMilestone(comboValue: number) {
-  if (comboValue === 3) return { label: "GOOD COMBO", bonus: 700, color: "#ff7a3d" };
-  if (comboValue === 5) return { label: "NICE COMBO", bonus: 1400, color: "#f2c94c" };
-  if (comboValue === 8) return { label: "MEGA COMBO", bonus: 2600, color: "#e64b8a" };
-  if (comboValue > 8 && comboValue % 3 === 0)
-    return { label: "COMBO BONUS", bonus: 1800, color: "#e64b8a" };
-  return null;
+/** 잘 고른 매치 하나, 또는 마지막 뽑기까지 남긴 특수 인형 하나의 점수 */
+export const skillScore = (combo: number) =>
+  SKILL_BASE + SKILL_RATE * comboPower(Math.max(1, combo));
+
+/** 콤보가 이 수에 닿을 때마다 얹어 주는 점수 */
+export function comboBonus(combo: number) {
+  if (combo === 3) return 700;
+  if (combo === 5) return 1400;
+  if (combo === 8) return 2600;
+  return combo > 8 && combo % 3 === 0 ? 1800 : 0;
 }
 
 export interface RunStats {
@@ -69,7 +74,6 @@ export interface RunStats {
   specialTriggers: number;
   specialCreates: number;
   smileCreates: number;
-  rainbowCreates: number;
   missionBonus: number;
   /** 동물마다 뽑은 수 */
   haul: Record<Animal, number>;
@@ -77,27 +81,15 @@ export interface RunStats {
 type MissionMetric =
   | "matchedCells"
   | "smileCreates"
-  | "rainbowCreates"
   | "feverCount"
   | "maxCombo"
   | "specialTriggers";
 export interface Mission {
   id: string;
-  label: string;
   title: string;
-  detail: string;
   metric: MissionMetric;
   goal: number;
   bonus: number;
-}
-type DailyQuestMetric = "score" | "maxCombo" | "specialTriggers" | "feverCount";
-interface DailyQuest {
-  id: string;
-  label: string;
-  title: string;
-  metric: DailyQuestMetric;
-  goal: number;
-  rewardStars: number;
 }
 export interface ProgressProfile {
   level: number;
@@ -112,6 +104,8 @@ export interface RewardSummary {
   stars: number;
   dailyCompleted: boolean;
   streak: number;
+  /** 도전을 일주일 이어 해머를 받는지 */
+  streakGift: boolean;
   leveledUp: boolean;
   unlockedClaw: boolean;
 }
@@ -145,27 +139,21 @@ interface OnboardingStep {
 const beginnerMissionPool: Mission[] = [
   {
     id: "clear-20",
-    label: "START",
-    title: "동물 20마리 터뜨리기",
-    detail: "아무 3매치나 이어서 첫 흐름을 만들어보세요.",
+    title: "인형 20개 뽑기",
     metric: "matchedCells",
     goal: 20,
     bonus: 1800,
   },
   {
     id: "combo-3",
-    label: "COMBO",
-    title: "3콤보 달성",
-    detail: "게이지가 사라지기 전에 다음 매치를 이어보세요.",
+    title: "3콤보 잇기",
     metric: "maxCombo",
     goal: 3,
     bonus: 2200,
   },
   {
     id: "smile-1",
-    label: "4 MATCH",
     title: "웃는 인형 1개 만들기",
-    detail: "같은 동물 4마리를 이어 특수 블록을 만들어보세요.",
     metric: "smileCreates",
     goal: 1,
     bonus: 2500,
@@ -174,84 +162,32 @@ const beginnerMissionPool: Mission[] = [
 
 const missionPool: Mission[] = [
   {
-    id: "smile-2",
-    label: "4 MATCH",
-    title: "웃는 인형 2개 만들기",
-    detail: "4마리 매치를 노려 주변 8칸 폭발을 준비하세요.",
+    id: "smile-4",
+    title: "웃는 인형 4개 만들기",
     metric: "smileCreates",
-    goal: 2,
-    bonus: 3500,
-  },
-  {
-    id: "rainbow-1",
-    label: "5 MATCH",
-    title: "캡슐 1개 만들기",
-    detail: "5마리 한 줄을 만들어 판 전체를 열어보세요.",
-    metric: "rainbowCreates",
-    goal: 1,
+    goal: 4,
     bonus: 4500,
   },
   {
-    id: "fever-2",
-    label: "FEVER",
-    title: "피버 2회 발동",
-    detail: "네 마리 이상 이어 피버를 두 번 켜보세요.",
+    id: "fever-3",
+    title: "피버 세 번 켜기",
     metric: "feverCount",
-    goal: 2,
-    bonus: 4000,
-  },
-  {
-    id: "combo-8",
-    label: "COMBO",
-    title: "8콤보 달성",
-    detail: "빠르게 이어 맞춰 한 번의 흐름을 길게 가져가세요.",
-    metric: "maxCombo",
-    goal: 8,
-    bonus: 4000,
-  },
-  {
-    id: "special-3",
-    label: "CHAIN",
-    title: "특수 효과 3회 발동",
-    detail: "웃는 인형, 캡슐, 집게를 연쇄로 터뜨려보세요.",
-    metric: "specialTriggers",
     goal: 3,
-    bonus: 3500,
-  },
-];
-
-const dailyQuestPool: DailyQuest[] = [
-  {
-    id: "score-12000",
-    label: "TODAY",
-    title: "12,000점 넘기기",
-    metric: "score",
-    goal: 12000,
-    rewardStars: 40,
+    bonus: 4000,
   },
   {
-    id: "combo-6",
-    label: "TODAY",
-    title: "6콤보 한 번 달성",
+    id: "combo-20",
+    title: "20콤보 잇기",
     metric: "maxCombo",
+    goal: 20,
+    bonus: 4000,
+  },
+  {
+    id: "special-6",
+    title: "특수 인형 6번 쓰기",
+    metric: "specialTriggers",
     goal: 6,
-    rewardStars: 35,
-  },
-  {
-    id: "special-3",
-    label: "TODAY",
-    title: "특수 효과 3회 발동",
-    metric: "specialTriggers",
-    goal: 3,
-    rewardStars: 35,
-  },
-  {
-    id: "fever-1",
-    label: "TODAY",
-    title: "피버 1회 켜기",
-    metric: "feverCount",
-    goal: 1,
-    rewardStars: 30,
+    bonus: 3500,
   },
 ];
 
@@ -259,23 +195,18 @@ export const onboardingSteps: OnboardingStep[] = [
   {
     title: "옆 칸으로 밀어 보세요",
     detail: "같은 동물이 3마리 이상 한 줄로 모이면 터져요.",
-    tips: ["다른 블록이 터지는 동안에도 계속 밀 수 있어요"],
+    tips: ["다른 인형이 터지는 동안에도 계속 밀 수 있어요"],
   },
   {
     title: "길게 이을 곳을 찾으세요",
     detail:
-      "넷 이상 이으면 점수가 크고 피버도 네 배 빨리 차요. 피버 동안은 점수가 두 배, 둘레 블록까지 함께 터져요.",
+      "넷 이상 이으면 점수가 크고 피버도 네 배 빨리 차요. 피버 동안은 점수가 두 배, 둘레 인형까지 함께 터져요.",
     tips: ["콤보 막대가 다 줄기 전에 이으면 점수가 점점 커져요"],
   },
   {
-    title: "특수 블록을 만드세요",
-    detail:
-      "이은 모양에 따라 다른 블록이 나와요. 캡슐과 집게는 눌러서 쓰고, 특수 블록끼리 맞바꾸면 합쳐져요.",
-    tips: [
-      "4개를 이으면 웃는 인형. 둘레 8칸이 함께 터져요",
-      "한 줄로 5개를 이으면 캡슐. 한 동물을 모두 뽑아요",
-      "꺾어서 5개를 이으면 집게. 세로줄과 맨 아랫줄을 훑어요",
-    ],
+    title: "특수 인형을 만드세요",
+    detail: "그림처럼 이으면 특수 인형이 나와요. 웃는 인형은 이어서, 캡슐과 집게는 눌러서 써요.",
+    tips: ["특수 인형끼리 맞바꾸면 합쳐져서 더 크게 터져요"],
   },
 ];
 
@@ -284,7 +215,6 @@ export const emptyRunStats = (): RunStats => ({
   specialTriggers: 0,
   specialCreates: 0,
   smileCreates: 0,
-  rainbowCreates: 0,
   missionBonus: 0,
   haul: { puppy: 0, cat: 0, rabbit: 0, bear: 0, panda: 0, chick: 0 },
 });
@@ -357,8 +287,8 @@ const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
   },
   cat: {
     label: "콤보를 잇는 시간",
-    value: (step) => percent(1 + 0.01 * step),
-    perk: (step) => ({ note: "콤보가 3부터 시작해요", startCombo: 2, comboSpan: 1 + 0.01 * step }),
+    value: (step) => percent(1 + 0.04 * step),
+    perk: (step) => ({ note: "콤보가 3부터 시작해요", startCombo: 2, comboSpan: 1 + 0.04 * step }),
   },
   rabbit: {
     label: "4개를 이으면 캡슐",
@@ -407,25 +337,6 @@ export function perkGrowth(animal: CharacterId, level = 1) {
   };
 }
 
-function dayKeyFromDate(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-export function todayKey(now = Date.now()) {
-  return dayKeyFromDate(new Date(now));
-}
-
-export function previousDayKey(dayKey: string) {
-  const [year, month, day] = dayKey.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  if (Number.isNaN(date.getTime())) return todayKey(Date.now() - 24 * 60 * 60 * 1000);
-  date.setDate(date.getDate() - 1);
-  return dayKeyFromDate(date);
-}
-
 function progressLevelFromXp(xp: number) {
   return Math.floor(Math.max(0, xp) / XP_PER_LEVEL) + 1;
 }
@@ -472,7 +383,7 @@ export function loadPace(best: number): number[] | null {
   try {
     const saved = JSON.parse(localStorage.getItem(PACE_KEY) || "null");
     // 다른 기기에서 더 높은 기록을 세웠다면 이 기기의 초별 점수는 비교 대상이 아니다
-    return saved?.score === best && Array.isArray(saved.trail) ? saved.trail : null;
+    return Math.round(saved?.score) === best && Array.isArray(saved.trail) ? saved.trail : null;
   } catch {
     return null;
   }
@@ -511,16 +422,11 @@ export function levelProgressPercent(progress: ProgressProfile) {
   return Math.min(100, Math.round(((progress.xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100));
 }
 
-export function pickDailyQuest(dayKey: string) {
-  const seed = [...dayKey].reduce(
-    (total, char, index) => total + char.charCodeAt(0) * (index + 3),
-    0,
-  );
-  return dailyQuestPool[seed % dailyQuestPool.length];
-}
+/** 집게와 보너스 인형은 세 판을 하면 열린다. 예전 기록은 레벨로도 인정한다 */
+export const clawOpen = (level: number, plays: number) => level >= 3 || plays >= 3;
 
 function dailyQuestValue(
-  quest: DailyQuest,
+  quest: DailyMission,
   finalScore: number,
   finalMaxCombo: number,
   finalFeverCount: number,
@@ -538,9 +444,11 @@ export function resolveRunReward(
   finalFeverCount: number,
   stats: RunStats,
   completedMission: boolean,
-  quest: DailyQuest,
+  quest: DailyMission,
   progress: ProgressProfile,
   dayKey: string,
+  /** 이 판 전까지 한 판 수 */
+  plays: number,
 ): { profile: ProgressProfile; summary: RewardSummary } {
   if (finalScore <= 0) {
     return {
@@ -550,21 +458,17 @@ export function resolveRunReward(
         stars: 0,
         dailyCompleted: false,
         streak: progress.streak,
+        streakGift: false,
         leveledUp: false,
         unlockedClaw: false,
       },
     };
   }
 
-  const baseXp = Math.max(
-    20,
-    Math.floor(finalScore / 500) +
-      finalMaxCombo * 8 +
-      stats.specialTriggers * 12 +
-      finalFeverCount * 20 +
-      (completedMission ? 40 : 0),
-  );
-  let stars = Math.max(5, Math.floor(finalScore / 2500) + stats.specialCreates * 2);
+  // 점수는 빠르기에 따라 수십 배로 벌어진다. 제곱근으로 줄여야 누구나 비슷한 날 수에 다음 보상을 만난다
+  const root = Math.sqrt(finalScore);
+  const baseXp = 150 + Math.floor(root / 2) + finalFeverCount * 10 + (completedMission ? 40 : 0);
+  let stars = Math.max(5, Math.floor(root / 12) + stats.specialCreates);
   const completedKeys = new Set(progress.completedDailyKeys);
   const dailyCompleted =
     !completedKeys.has(dayKey) &&
@@ -596,8 +500,9 @@ export function resolveRunReward(
       stars,
       dailyCompleted,
       streak: profile.streak,
+      streakGift: dailyCompleted && streak % STREAK_GIFT_DAYS === 0,
       leveledUp: nextLevel > progress.level,
-      unlockedClaw: progress.level < 3 && nextLevel >= 3,
+      unlockedClaw: !clawOpen(progress.level, plays) && clawOpen(nextLevel, plays + 1),
     },
   };
 }
@@ -646,8 +551,4 @@ export function formatHeartWait(ms: number) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-export function characterLevelCost(character: CharacterDexEntry) {
-  return Math.max(1, character.level || 1) * 80;
 }

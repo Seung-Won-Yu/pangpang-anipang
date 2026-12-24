@@ -19,13 +19,11 @@
   --cream: #fbdfb8;
   --line: #ecd2a8;
   --wall: #9adaf0;
-  --wall-deep: #5fb4d3;
   --sky: #8fd3ec;
   --night: #1d5674;
   --night-deep: #123a4e;
   --red: #d8392a;
   --red-light: #f4705f;
-  --red-deep: #a3261a;
   --red-ink: #b32a18;
   --bulb: #ffd05a;
   --gold: #9a6200;
@@ -34,7 +32,6 @@
   --sewn-cream: url("./assets/sewn/cream.webp");
   --sewn-sky: url("./assets/sewn/sky.webp");
   --sewn-coral: url("./assets/sewn/coral.webp");
-  --sewn-butter: url("./assets/sewn/butter.webp");
   --sewn-sea: url("./assets/sewn/sea.webp");
   --lift: 0 8px 14px -6px rgb(18 58 78 / 0.5);
 
@@ -50,7 +47,6 @@
   --jua: 0.18em;
   --r-s: 8px;
   --r-m: 12px;
-  --r-l: 20px;
 
   --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -110,6 +106,14 @@
   isolation: isolate;
   min-height: 100dvh;
   overflow: hidden;
+  /* 판을 밀거나 단추를 길게 누를 때 글자가 긁히지 않게 한다 */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.screen :is(input, .my-code strong) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* ---- 뒷배경: 기계 안쪽의 막, 펠트로 만든 놀이 매트 ---- */

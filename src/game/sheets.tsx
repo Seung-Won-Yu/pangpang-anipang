@@ -9,6 +9,7 @@ import { FEVER_CELLS, accountProviderLabels, formatNumber, onboardingSteps } fro
 import { Sheet } from "./Sheet";
 import { Icon } from "./icons";
 import { PrefSwitches } from "./PrefSwitches";
+import { doll } from "./wardrobe";
 import "./sheets.css";
 
 const accountLinkOptions: { key: AccountProviderKey; providerId: AuthProviderId; label: string }[] =
@@ -47,7 +48,9 @@ function Leaderboard({
         </div>
       ) : (
         <div className="leaderboard-empty">
-          {scope === "today" ? "오늘 첫 기록을 남겨보세요." : "첫 기록을 남겨보세요."}
+          <img src={doll("body", "puppy")} alt="" draggable={false} />
+          <strong>{scope === "today" ? "오늘은 아직 기록이 없어요" : "아직 기록이 없어요"}</strong>
+          <span>한 판만 해도 여기에 남아요</span>
         </div>
       )}
     </div>
@@ -289,7 +292,7 @@ export function AccountModal({
       )}
       <button
         type="button"
-        className="account-export-button"
+        className="btn-secondary account-export-button"
         onClick={onExportData}
         disabled={!player || busyProvider !== null || restoreBusy}
       >
@@ -312,11 +315,14 @@ export function AccountModal({
 
 export function OnboardingModal({
   step,
+  first,
   onStepChange,
   onNext,
   onClose,
 }: {
   step: number;
+  /** 처음 온 사람이면 안내가 끝나고 바로 한 판을 시작한다 */
+  first: boolean;
   onStepChange: (step: number) => void;
   onNext: () => void;
   onClose: () => void;
@@ -329,7 +335,7 @@ export function OnboardingModal({
       title="게임 방법"
       note={`${step + 1} / ${onboardingSteps.length}`}
       className="onboarding-card"
-      closeText="건너뛰기"
+      closeText={first ? "건너뛰기" : undefined}
       onClose={onClose}
     >
       <OnboardingVisual step={step} />
@@ -364,7 +370,7 @@ export function OnboardingModal({
           이전
         </button>
         <button className="btn-primary" onClick={onNext}>
-          {isLast ? "로비로 가기" : "다음"}
+          {!isLast ? "다음" : first ? "한 판 해 보기" : "닫기"}
         </button>
       </div>
     </Sheet>
@@ -431,11 +437,11 @@ function OnboardingVisual({ step }: { step: number }) {
       <div className="special-demo">
         {(
           [
-            ["cat", "smile", "한 줄 4개", "0 1 2 3"],
-            ["panda", "rainbow", "한 줄 5개", "0 1 2 3 4"],
-            ["bear", "claw", "꺾어서 5개", "0 1 2 7 12"],
+            ["cat", "smile", "웃는 인형", "둘레 8칸", "0 1 2 3"],
+            ["panda", "rainbow", "캡슐", "같은 동물 모두", "0 1 2 3 4"],
+            ["bear", "claw", "집게", "세로줄과 맨 아랫줄", "0 1 2 7 12"],
           ] as const
-        ).map(([animal, special, label, shape]) => (
+        ).map(([animal, special, label, effect, shape]) => (
           <div key={special}>
             <svg className="shape" viewBox="0 0 50 30" aria-hidden="true">
               {shape.split(" ").map((spot) => (
@@ -456,6 +462,7 @@ function OnboardingVisual({ step }: { step: number }) {
               <SpecialMark special={special} />
             </div>
             <strong>{label}</strong>
+            <small>{effect}</small>
           </div>
         ))}
       </div>

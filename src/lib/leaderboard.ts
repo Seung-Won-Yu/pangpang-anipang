@@ -1,7 +1,8 @@
+import { getTodayKey, getWeekKey } from "./calendar";
 import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
 import { sendWrite } from "./onlineWrite";
 
-const LOCAL_KEY = "ani-pang-leaderboard";
+export const LOCAL_SCORES_KEY = "ani-pang-leaderboard";
 const VERSION = "0.1.0";
 const MAX_LOCAL_SCORES = 100;
 const MAX_VISIBLE_SCORES = 20;
@@ -66,33 +67,6 @@ export function sanitizeNickname(nickname: string) {
   return clean || "게스트";
 }
 
-export function getTodayKey(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-export function getWeekKey(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const localDate = new Date(`${values.year}-${values.month}-${values.day}T00:00:00+09:00`);
-  const day = localDate.getUTCDay() || 7;
-  localDate.setUTCDate(localDate.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(localDate.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((localDate.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `${localDate.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-
 function normalizeEntry(data: Partial<LeaderboardEntry>, id?: string): LeaderboardEntry {
   return {
     id,
@@ -130,7 +104,7 @@ function topScores(scores: LeaderboardEntry[], count = MAX_VISIBLE_SCORES) {
 
 function readLocalScores(): LeaderboardEntry[] {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
+    const raw = localStorage.getItem(LOCAL_SCORES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Partial<LeaderboardEntry>[];
     return Array.isArray(parsed) ? parsed.map((entry) => normalizeEntry(entry)) : [];
@@ -142,7 +116,7 @@ function readLocalScores(): LeaderboardEntry[] {
 function writeLocalScore(entry: LeaderboardEntry) {
   const previous = readLocalScores().filter((score) => !entry.id || score.id !== entry.id);
   const next = topScores([...previous, entry], MAX_LOCAL_SCORES);
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+  localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(next));
 }
 
 function localLeaderboard(scope: LeaderboardScope) {

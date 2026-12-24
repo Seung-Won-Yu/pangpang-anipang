@@ -3,7 +3,7 @@ import { ANIMALS, type RandomSource, type Special } from "./engine";
 import { GAME_SECONDS, type RunPerk } from "./rules";
 
 /** 월드 스테이지 하나. 기계마다 규칙이 조금씩 다르다. */
-export interface Stage {
+interface Stage {
   /** 별 하나를 받는 점수 */
   goal: number;
   /** 이 기계의 특징. 월드와 판이 열릴 때 보여 준다 */
@@ -23,15 +23,15 @@ export interface Stage {
 
 /**
  * 목표 점수는 자동으로 돌린 판으로 맞췄다. 아무 데나 미는 판과 길게 이을 곳을 고르는 판을 반씩 섞었다.
- * 3.5초에 한 번 밀면 7스테이지, 2.5초면 12스테이지에서 셋 중 한 번쯤 통과하고, 별 셋은 1.7초로도 쉽지 않다.
+ * 동물이 다섯 종류인 뒤쪽 기계는 목표가 이미 높아서 별 둘과 셋을 더 가깝게 둔다.
  */
 const STAGES: readonly Stage[] = [
   { goal: 10_000, note: "가장 기본 기계예요" },
   { goal: 20_000, note: "웃는 인형 셋으로 시작해요", gifts: ["smile", "smile", "smile"] },
   { goal: 30_000, note: "집게가 두 배 빨리 차요", boost: { clawCharge: 2 } },
   { goal: 35_000, note: "캡슐 하나로 시작해요", gifts: ["rainbow"] },
-  { goal: 35_000, note: "콤보를 서둘러 이어야 해요", boost: { comboSpan: 0.8 } },
-  { goal: 70_000, note: "코인이 자주 나오고 다섯 배예요", boost: { coinValue: 5, coinLuck: 2 } },
+  { goal: 30_000, note: "콤보를 서둘러 이어야 해요", boost: { comboSpan: 0.8 } },
+  { goal: 65_000, note: "코인이 자주 나오고 다섯 배예요", boost: { coinValue: 5, coinLuck: 2 } },
   { goal: 90_000, note: "피버가 두 배 빨리 차요", boost: { feverCharge: 2 } },
   { goal: 110_000, note: "집게 셋으로 시작해요", gifts: ["claw", "claw", "claw"] },
   { goal: 150_000, note: "피버가 두 배 오래가요", boost: { feverMs: 2 } },
@@ -70,8 +70,8 @@ export function stageSetup(stage: number | null, perk: RunPerk, help = false) {
 
 /** 별 1·2·3개를 받는 점수. */
 export function stageGoals(stage: number) {
-  const { goal } = stageOf(stage);
-  return [1, 1.5, 2.2].map((rate) => Math.round((goal * rate) / 1000) * 1000);
+  const { goal, kinds } = stageOf(stage);
+  return (kinds ? [1, 1.5, 2.2] : [1, 2, 4]).map((rate) => Math.round((goal * rate) / 1000) * 1000);
 }
 
 export function stageStars(stage: number, score: number) {

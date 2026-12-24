@@ -97,6 +97,11 @@ export class Burst {
     const half = text.length * size * 0.3;
     const left = this.bleed + half;
     const right = this.bleed + this.cell * COLS - half;
+    // 앞에 뜬 글자가 새 글자와 겹쳐 읽히지 않게 서둘러 지운다. 같은 매치의 점수와 콤보는 함께 둔다
+    const now = performance.now();
+    for (const bit of this.bits)
+      if (bit.kind === "text" && now - bit.born > 60)
+        bit.life = Math.min(bit.life, now - bit.born + 120);
     this.bits.push({
       kind: "text",
       x: Math.min(Math.max(x, left), Math.max(left, right)),
@@ -104,7 +109,7 @@ export class Burst {
       vx: 0,
       vy: -this.cell * 0.85,
       size,
-      born: performance.now() + wait,
+      born: now + wait,
       life: 820,
       color,
       art: this.letter(text, size, color),

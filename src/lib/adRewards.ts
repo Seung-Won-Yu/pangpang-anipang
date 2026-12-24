@@ -1,4 +1,4 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
 import { MAX_HEARTS, persistPlayerProfile, type PlayerProfile } from "./player";
 
 type AdRewardType = "heart" | "timePlus" | "coins" | "booster";
@@ -29,7 +29,7 @@ export async function claimAdReward(
   profile: PlayerProfile,
   rewardType: AdRewardType,
 ): Promise<AdRewardResult> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callAdRewardFunction<
       { rewardType: AdRewardType; rewardId: string },
       AdRewardResult

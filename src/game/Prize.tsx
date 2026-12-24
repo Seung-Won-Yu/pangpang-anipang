@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Art, type ArtName } from "./ArtIcon";
 import { ANIMALS, type Animal } from "./engine";
 import { doll } from "./wardrobe";
@@ -12,11 +12,36 @@ export interface Prize {
 
 const FLYING = 7;
 
-/** 받은 것을 화면 한가운데에 크게 보여 준다. 별이면 가진 별 자리로 날아간다. 입력은 막지 않는다. */
+/** 뜨자마자 눌린 것은 앞 화면을 누르려던 손가락이다 */
+const DEAF_MS = 250;
+
+/** 받은 것을 화면 한가운데에 크게 보여 준다. 별이면 가진 별 자리로 날아간다. 아무 데나 누르면 바로 닫힌다. */
 export function PrizePop({ prize, onDone }: { prize: Prize; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const { art, text } = prize;
+  const born = useRef(0);
+  const close = useCallback(() => {
+    const veil = box.current;
+    if (!veil || performance.now() - born.current < DEAF_MS) return;
+    veil.animate(
+      { opacity: [getComputedStyle(veil).opacity, "0"] },
+      { duration: 140, fill: "forwards" },
+    ).onfinish = onDone;
+  }, [onDone]);
   const animal = (ANIMALS as readonly string[]).includes(art) ? (art as Animal) : null;
+
+  // 뒤에 가려진 단추가 키보드로 눌리지 않게 한다
+  useEffect(() => {
+    born.current = performance.now();
+    const key = (event: KeyboardEvent) => {
+      if (!["Enter", " ", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [close]);
 
   useEffect(() => {
     const timer = window.setTimeout(onDone, 1700);
@@ -51,7 +76,7 @@ export function PrizePop({ prize, onDone }: { prize: Prize; onDone: () => void }
   }, [art, onDone]);
 
   return (
-    <div ref={box} className="prize" aria-hidden="true">
+    <div ref={box} className="prize" aria-hidden="true" onClick={close}>
       <i className="prize-rays" />
       <div className="prize-body">
         {animal ? (

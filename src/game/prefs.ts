@@ -24,7 +24,7 @@ const watchers = new Set<(key: PrefKey) => void>();
 
 export const pref = (key: PrefKey) => values[key];
 
-export function setPref(key: PrefKey, on: boolean) {
+function setPref(key: PrefKey, on: boolean) {
   values[key] = on;
   try {
     localStorage.setItem(KEYS[key], on ? "1" : "0");

@@ -72,7 +72,7 @@ export function LobbyHome(props: LobbyHomeProps) {
               </span>
             </span>
             <b className="me-level num" aria-label={`레벨 ${level}`}>
-              {level}
+              Lv.{level}
             </b>
           </button>
           <button

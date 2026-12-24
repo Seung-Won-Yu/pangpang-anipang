@@ -11,7 +11,7 @@ const paths = {
   more: "M5.5 12h.01M12 12h.01M18.5 12h.01",
 };
 
-export type IconName = keyof typeof paths;
+type IconName = keyof typeof paths;
 const FILLED = new Set<IconName>(["star", "pause"]);
 
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {

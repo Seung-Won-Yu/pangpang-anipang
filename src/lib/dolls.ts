@@ -1,4 +1,4 @@
-import { getTodayKey } from "./leaderboard";
+import { dayNumber } from "./calendar";
 import { persistPlayerProfile, type CharacterId, type PlayerProfile } from "./player";
 
 /**
@@ -12,7 +12,7 @@ type PerDoll = Record<CharacterId, number>;
 /** 판에 까는 천. plain은 처음부터 있는 천이고, 동물 이름은 그 동물을 모아 얻는다 */
 export type ClothId = "plain" | CharacterId | "gold";
 
-export interface DollStep {
+interface DollStep {
   goal: number;
   stars?: number;
   /** 그 동물 색의 판 천 */
@@ -24,12 +24,12 @@ export interface DollStep {
 const STEPS: readonly DollStep[] = [
   { goal: 100, stars: 50 },
   { goal: 500, cloth: true },
-  { goal: 1500, outfit: true },
-  { goal: 4000, stars: 500 },
+  { goal: 2000, outfit: true },
+  { goal: 6000, stars: 500 },
 ];
 /** 네 단계를 다 받은 뒤에는 2,000개마다 별을 준다 */
 export const dollStep = (step: number): DollStep =>
-  STEPS[step] ?? { goal: 4000 + (step - STEPS.length + 1) * 2000, stars: 150 };
+  STEPS[step] ?? { goal: 6000 + (step - STEPS.length + 1) * 2000, stars: 150 };
 
 export interface DollShelf {
   counts: PerDoll;
@@ -94,18 +94,18 @@ export function readDolls(profile: PlayerProfile): DollShelf {
   return shelf;
 }
 
-/** 하루 동안 두 배로 세는 인형. 날짜로 정해져 모두에게 같다. */
-export function todayDoll(day = getTodayKey()): CharacterId {
-  const days = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-  return DOLLS[days % DOLLS.length];
-}
+/**
+ * 뽑은 인형 하나를 몇 개로 셀지. 오늘의 인형과 대표 인형은 두 배, 둘이 겹치면 세 배다.
+ * 오늘의 인형은 날짜로 정해져 모두에게 같고, 대표는 직접 골라 먼저 모을 인형을 정할 수 있다.
+ */
+export const dollRate = (animal: CharacterId, main: CharacterId) =>
+  1 + Number(animal === DOLLS[dayNumber() % DOLLS.length]) + Number(animal === main);
 
 /** 한 판에서 뽑은 인형을 넣고, 새로 보상을 받을 수 있게 된 동물을 알려 준다. */
 export function addDolls(profile: PlayerProfile, haul: PerDoll): CharacterId[] {
   const shelf = readDolls(profile);
-  const lucky = todayDoll();
   const counts = perDoll(
-    (animal) => shelf.counts[animal] + haul[animal] * (animal === lucky ? 2 : 1),
+    (animal) => shelf.counts[animal] + haul[animal] * dollRate(animal, profile.mainCharacter),
   );
   write(profile, { ...shelf, counts });
   return DOLLS.filter((animal) => {

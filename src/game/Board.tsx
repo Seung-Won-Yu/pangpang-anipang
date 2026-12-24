@@ -147,7 +147,8 @@ export function Board({ rush }: { rush: Rush }) {
               fx.fever ? "#ff9ccb" : "#ffd34d",
               big,
             );
-          if (fx.combo >= 2)
+          // 콤보 수는 막대에 늘 보이므로 판 위에서는 이정표만 알린다
+          if (fx.combo >= 2 && (fx.combo < 5 || fx.combo % 5 === 0))
             burst.text(Math.max(r, 0.5) - 0.78, c, `${fx.combo}콤보`, "#ffffff", big * 0.72, 40);
           break;
         }
@@ -318,7 +319,7 @@ export function Board({ rush }: { rush: Rush }) {
         className="game-board"
         tabIndex={0}
         role="application"
-        aria-label="블록 보드. 방향키로 고르고 스페이스를 누른 뒤 방향키로 밀어요."
+        aria-label="인형 판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 밀어요."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

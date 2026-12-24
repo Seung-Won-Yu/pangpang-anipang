@@ -16,6 +16,8 @@ export function SocialPanel({
   currentUserId,
   mainCharacter,
   hearts,
+  heartWait,
+  onOpenShop,
   canStart,
   versusStarting,
   onNotify,
@@ -27,6 +29,8 @@ export function SocialPanel({
   currentUserId: string;
   mainCharacter: Animal;
   hearts: number;
+  heartWait: string | null;
+  onOpenShop: () => void;
   canStart: boolean;
   versusStarting: boolean;
   onNotify: (text: string) => void;
@@ -73,13 +77,21 @@ export function SocialPanel({
           </button>
         </div>
       ) : (
-        <Group title="연습 상대" note={`하트 ${hearts}개`}>
+        <Group
+          title="연습 상대"
+          note={`하트 ${hearts}개${heartWait ? `, ${heartWait} 뒤 하나 더` : ""}`}
+        >
           <p className="quiet">컴퓨터가 내 최근 점수에 맞춰 겨뤄요. 하트 하나를 써요.</p>
+          {hearts <= 0 && (
+            <button type="button" className="btn-primary" onClick={onOpenShop}>
+              하트 채우기
+            </button>
+          )}
           <ul className="rows">
             {rivals.map(({ level, label, opponent, win }) => (
               <li className="row rival-row" key={level}>
                 <span className="avatar">
-                  <img {...tileImg[opponent.animal]} sizes="48px" alt="" draggable={false} />
+                  <img {...tileImg[opponent.animal]} sizes="64px" alt="" draggable={false} />
                 </span>
                 <div className="row-text">
                   <strong>

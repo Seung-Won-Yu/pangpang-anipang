@@ -108,7 +108,18 @@ export const PlayScreen = memo(function PlayScreen({
           <Board rush={rush} />
           {stage && <StageCard rush={rush} stage={stage} help={help} />}
           <Announcer rush={rush} rival={rival} />
-          <PauseSheet rush={rush} back={stage ? "월드" : "로비"} onQuit={onQuit} />
+          <PauseSheet
+            rush={rush}
+            back={stage ? "월드" : "로비"}
+            cost={
+              rival
+                ? "나가면 진 것으로 쳐요. 쓴 하트도 돌아오지 않아요"
+                : stage
+                  ? "쓴 하트는 돌아오지 않아요"
+                  : null
+            }
+            onQuit={onQuit}
+          />
         </div>
         <footer className="play-foot">
           <MissionLine rush={rush} />
@@ -384,7 +395,8 @@ function ComboRow({ rush }: { rush: Rush }) {
 function MissionLine({ rush }: { rush: Rush }) {
   const value = useHud(rush, (hud) => Math.min(rush.mission.goal, hud.missionValue));
   const done = useHud(rush, (hud) => hud.missionDone);
-  const { goal, bonus } = rush.mission;
+  const bonus = useHud(rush, (hud) => hud.missionBonus);
+  const { goal } = rush.mission;
   // 점수 미션은 숫자가 길어 좁은 화면에서 제목을 밀어내므로 퍼센트로 보인다
   const progress = done
     ? `+${formatNumber(bonus)}`
@@ -490,13 +502,13 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
       if (fx.type === "go") say("시작!", "count", 620);
       if (fx.type === "fever" && fx.on) say("피버!", "fever", 900);
       if (fx.type === "pop" && PRAISE[fx.combo]) say(PRAISE[fx.combo], "praise", 900);
-      if (fx.type === "warn" && fx.left === 10) say("10초 남았어요", "note", 1000);
+      if (fx.type === "warn" && fx.left === 10) say("10초! 남긴 특수 인형은 보너스", "note", 1600);
       if (fx.type === "mission") say("미션 완료", "note", 1000);
-      if (fx.type === "shuffle" && fx.auto) say("블록을 섞었어요", "note", 900);
+      if (fx.type === "shuffle" && fx.auto) say("인형을 섞었어요", "note", 900);
       if (fx.type === "time")
         say(fx.lucky ? `행운의 +${fx.added}초` : `+${fx.added}초`, "note", 800);
       if (fx.type === "smash") setNotice(null);
-      if (fx.type === "aim") say("깰 블록을 누르세요", "note", 1300);
+      if (fx.type === "aim") say("뽑을 인형을 누르세요", "note", 1300);
       if (fx.type === "fuse") say("합체!", "fever", 800);
       if (fx.type === "mark") say(fx.text, "goal", 1200);
       if (fx.type === "lead")
@@ -522,7 +534,18 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
 
 const BEHIND = ".board-frame, .play-foot";
 
-function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: () => void }) {
+function PauseSheet({
+  rush,
+  back,
+  cost,
+  onQuit,
+}: {
+  rush: Rush;
+  back: string;
+  /** 나가면 잃는 것 */
+  cost: string | null;
+  onQuit: () => void;
+}) {
   const paused = useHud(rush, (hud) => hud.paused);
   const resuming = useHud(rush, (hud) => hud.resuming);
   const sheet = useRef<HTMLDivElement>(null);
@@ -550,6 +573,7 @@ function PauseSheet({ rush, back, onQuit }: { rush: Rush; back: string; onQuit: 
           <button type="button" className="btn-quiet" onClick={onQuit}>
             그만하고 {back}로
           </button>
+          {cost && <p>{cost}</p>}
           <PrefSwitches only={["music", "haptic"]} />
         </>
       )}

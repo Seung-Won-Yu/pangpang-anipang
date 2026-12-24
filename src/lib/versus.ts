@@ -1,4 +1,4 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
 import { createMatchSeed, type MatchStartResult } from "./matchSession";
 import {
   persistPlayerProfile,
@@ -24,9 +24,9 @@ const LEVELS: Record<
   RivalLevel,
   { rate: number; win: number; lose: number; stars: number; label: string }
 > = {
-  easy: { rate: 0.85, win: 14, lose: -12, stars: 6, label: "쉬움" },
-  normal: { rate: 1, win: 24, lose: -14, stars: 12, label: "보통" },
-  hard: { rate: 1.15, win: 38, lose: -14, stars: 20, label: "어려움" },
+  easy: { rate: 0.85, win: 14, lose: -12, stars: 15, label: "쉬움" },
+  normal: { rate: 1, win: 24, lose: -14, stars: 30, label: "보통" },
+  hard: { rate: 1.15, win: 38, lose: -14, stars: 60, label: "어려움" },
 };
 
 export interface Rival {
@@ -95,11 +95,18 @@ export function recordRecentScore(profile: PlayerProfile, score: number) {
   localStorage.setItem(recentKey(profile), JSON.stringify(next));
 }
 
-/** 내 실력. 최근 판의 가운데 값이라 한 번 잘한 판에 휘둘리지 않는다. */
+/**
+ * 내 실력. 최근 판의 가운데 값이라 한 번 잘한 판에 휘둘리지 않는다.
+ * 일부러 못한 판으로 상대를 약하게 만들지 못하게 최고 점수의 일부를 바닥으로 둔다.
+ */
 function usualScore(profile: PlayerProfile) {
   const scores = recentScores(profile).sort((a, b) => a - b);
-  if (scores.length) return (scores[(scores.length - 1) >> 1] + scores[scores.length >> 1]) / 2;
-  return profile.totalPlays ? profile.totalScore / profile.totalPlays : FIRST_SCORE;
+  const middle = (scores[(scores.length - 1) >> 1] + scores[scores.length >> 1]) / 2;
+  if (!scores.length && !profile.totalPlays) return FIRST_SCORE;
+  return Math.max(
+    scores.length ? middle : profile.totalScore / profile.totalPlays,
+    profile.bestScore * 0.4,
+  );
 }
 
 /** 고를 수 있는 연습 상대 셋. */
@@ -181,7 +188,7 @@ export async function queueVersus(
   profile: PlayerProfile,
   level: RivalLevel = "normal",
 ): Promise<VersusQueueResult> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callVersusFunction<Record<string, never>, VersusQueueResult>(
       "queueVersus",
       {},
@@ -223,7 +230,7 @@ export async function finishVersus(
   matchId: string,
   playerScore: number,
 ): Promise<VersusFinishResult> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callVersusFunction<{ matchId: string }, VersusFinishResult>(
       "finishVersus",
       { matchId },
@@ -239,7 +246,8 @@ export async function finishVersus(
   const result: VersusOutcome = score >= opponentScore ? "win" : "lose";
   const prize = LEVELS[session.level ?? "normal"];
   const rpDelta = prize[result];
-  const stars = result === "win" ? prize.stars : 3;
+  // 도중에 나가면 0점으로 진 것이고 위로 별도 없다
+  const stars = result === "win" ? prize.stars : score > 0 ? 5 : 0;
   const rp = clampInt(profile.rp + rpDelta, profile.rp, 0, 999999);
   const nextProfile: PlayerProfile = {
     ...profile,

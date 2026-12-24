@@ -252,6 +252,8 @@
   gap: 4px;
 }
 .btn-small {
+  border: 1px solid transparent;
+  border-image: var(--sewn-coral) 120 fill / 18px / 3px round;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -260,7 +262,6 @@
   min-height: 44px;
   padding: var(--jua) 14px 0;
   border-radius: 16px;
-  background: var(--red);
   color: #fff;
   white-space: nowrap;
   transition:
@@ -268,6 +269,7 @@
     filter 0.12s;
 }
 .btn-small.soft {
+  border-image: none;
   background: var(--cream);
   color: var(--ink);
 }
@@ -277,6 +279,7 @@
   transition-duration: 0.07s;
 }
 .btn-small:disabled {
+  border-image: none;
   background: var(--cream);
   color: var(--ink-soft);
 }
@@ -301,9 +304,6 @@
 }
 .actions.even {
   grid-template-columns: 1fr 1fr;
-}
-.actions.one {
-  grid-template-columns: 1fr;
 }
 .actions.turn {
   grid-template-columns: 52px minmax(0, 1fr) 52px;
@@ -503,11 +503,14 @@
   outline-offset: -4px;
   outline-color: var(--chalk) !important;
 }
-.stop:active:not(:disabled) b {
+.stop:active:not(.locked) b {
   scale: 0.88;
 }
-.stop:disabled {
-  color: rgb(255 241 218 / 0.7);
+.stop.locked {
+  color: rgb(255 241 218 / 0.6);
+}
+.world-map > svg path.locked {
+  stroke-opacity: 0.45;
 }
 .stop.now b {
   opacity: 0;
@@ -522,6 +525,9 @@
 .stop .on {
   color: var(--bulb);
 }
+.stop > .icon {
+  margin-top: calc(-0.4cqh * var(--near));
+}
 .stop .icon {
   width: calc(min(18px, 2.8cqh) * var(--near));
   height: calc(min(18px, 2.8cqh) * var(--near));
@@ -530,9 +536,10 @@
   display: none;
 }
 /* 칸이 낮아 숫자와 별이 겹치면 숫자만 남긴다 */
-@container (max-height: 300px) {
+@container (max-height: 340px) {
   .world-sky,
-  .stop span {
+  .stop span,
+  .stop > .icon {
     display: none;
   }
 }
@@ -579,7 +586,7 @@
   font-size: var(--t-20);
 }
 .world-friend {
-  width: calc(17% * var(--near));
+  width: calc(14.5% * var(--near));
   height: auto;
   background: radial-gradient(closest-side, rgb(10 40 56 / 0.5), transparent) 50% 100% / 88% 16%
     no-repeat;
@@ -605,9 +612,9 @@
   width: 100%;
   height: auto;
   transform-origin: 50% 100%;
-  animation: hop 1.5s ease-in-out infinite;
+  animation: map-hop 1.5s ease-in-out infinite;
 }
-@keyframes hop {
+@keyframes map-hop {
   0%,
   60%,
   100% {
@@ -670,10 +677,10 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 56px;
-  height: 56px;
-  padding: 10px;
-  border: 4px solid currentColor;
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border: 3px solid currentColor;
   border-radius: 50%;
   color: var(--red);
   rotate: -14deg;
@@ -1141,7 +1148,7 @@
   .pass-reward.open:hover:not(:disabled) {
     filter: brightness(1.05);
   }
-  .stop:hover:not(:disabled) b {
+  .stop:hover:not(.locked) b {
     scale: 1.12;
   }
   .icon-quiet:hover,
@@ -1203,7 +1210,7 @@
   }
   .meta-sheet {
     align-self: stretch;
-    align-content: safe center;
+    align-content: start;
     min-height: calc(100dvh - 24px);
     margin: 24px 24px 0 0;
     padding: 40px 36px 136px;
@@ -1331,6 +1338,42 @@
     flex: 0 0 calc(14dvh + 24px);
     margin-top: -24px;
   }
+  /* 할 일이 하나뿐인 화면은 읽을 것을 키우고 단추를 탭 막대 바로 위에 둔다 */
+  .meta-panel.world .meta-sheet {
+    grid-template-rows: 1fr auto;
+  }
+  .world .group {
+    align-content: start;
+    gap: 16px;
+  }
+  .stage-goals {
+    grid-template-columns: 1fr;
+    margin-block: 4px;
+  }
+  .stage-goals li {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    justify-items: start;
+    min-height: 72px;
+  }
+  .stage-goals li + li {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .stage-goals .art {
+    width: 36px;
+    height: 36px;
+  }
+  .stage-goals strong {
+    font-size: var(--t-28);
+  }
+  .rival-row {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    min-height: 116px;
+  }
+  .rival-row .avatar {
+    width: 64px;
+  }
   .meta-toast {
     top: 32px;
   }
@@ -1355,8 +1398,8 @@
     font-size: var(--t-20);
   }
   .meta-sheet {
-    min-height: calc(100dvh - 16px);
-    margin: 8px max(8px, env(safe-area-inset-right)) 8px 0;
+    min-height: calc(100dvh - 8px);
+    margin: 8px max(8px, env(safe-area-inset-right)) 0 0;
     padding: 20px 20px 80px;
   }
   .pose {
@@ -1382,8 +1425,26 @@
   .stop {
     font-size: calc(var(--t-20) * var(--near));
   }
-  .stop span {
+  .stop span,
+  .stop > .icon {
     display: none;
+  }
+  .stage-goals li {
+    min-height: 40px;
+  }
+  .stage-goals .art {
+    width: 24px;
+    height: 24px;
+  }
+  .stage-goals strong {
+    font-size: var(--t-20);
+  }
+  .rival-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    min-height: 92px;
+  }
+  .rival-row .avatar {
+    width: 48px;
   }
   .meta-toast {
     top: 12px;

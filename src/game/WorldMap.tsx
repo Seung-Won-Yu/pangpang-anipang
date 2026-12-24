@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { StageProgress } from "@/lib/liveOps";
+import type { StageProgress } from "@/lib/liveOps/stages";
 import type { Animal } from "./engine";
 import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
@@ -51,18 +51,21 @@ export function WorldMap({
   animal,
   selected,
   onSelect,
+  onLocked,
 }: {
   progress: StageProgress | null;
   animal: Animal;
   selected: number;
   onSelect: (stage: number) => void;
+  /** 아직 닫힌 칸을 눌렀을 때 */
+  onLocked: () => void;
 }) {
   const reached = progress?.currentStage ?? 1;
   const stages = CELLS.map((cell, index) => {
     const stage = index + 1;
     const stars = progress?.stars[String(stage)] ?? 0;
     const open = stage <= reached;
-    const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "";
+    const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "locked";
     return { ...cell, stage, stars, open, state };
   });
   const here = CELLS[selected - 1];
@@ -101,12 +104,13 @@ export function WorldMap({
                 width: `${30 * near(row + 0.5)}%`,
                 height: `${down(row) - down(row + 1)}%`,
               }}
-              disabled={!open}
+              aria-disabled={!open}
               aria-current={stage === selected ? "step" : undefined}
               aria-label={`스테이지 ${stage}, ${open ? `별 ${stars}개` : "잠김"}`}
-              onClick={() => onSelect(stage)}
+              onClick={() => (open ? onSelect(stage) : onLocked())}
             >
               <b className="num">{stage}</b>
+              {!open && <Icon name="lock" size={16} />}
               {stars > 0 && (
                 <span aria-hidden="true">
                   {[1, 2, 3].map((n) => (

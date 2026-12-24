@@ -41,7 +41,7 @@ export function ProfilePanel({
   const badges = [
     { name: "첫 플레이", kind: "star", value: stats.totalPlays, goal: 1 },
     { name: "콤보 장인", kind: "trophy", value: stats.maxCombo, goal: 8 },
-    { name: "스페셜 마스터", kind: "crown", value: stats.totalSpecials, goal: 20 },
+    { name: "특수 인형 20번", kind: "crown", value: stats.totalSpecials, goal: 20 },
   ] as const;
   const vip = (player?.vipUntil ?? 0) > Date.now();
 
@@ -84,8 +84,8 @@ export function ProfilePanel({
           <Fact label="최고 점수" value={formatNumber(stats.bestScore)} />
           <Fact label="평균 점수" value={formatNumber(stats.averageScore)} />
           <Fact label="최대 콤보" value={formatNumber(stats.maxCombo)} />
-          <Fact label="터진 매치" value={formatNumber(stats.totalMatches)} />
-          <Fact label="특수 발동" value={formatNumber(stats.totalSpecials)} />
+          <Fact label="맞춘 횟수" value={formatNumber(stats.totalMatches)} />
+          <Fact label="쓴 특수 인형" value={formatNumber(stats.totalSpecials)} />
           <Fact label="코인" value={formatNumber(stats.coins)} />
         </div>
       </Group>

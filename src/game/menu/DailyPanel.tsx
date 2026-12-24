@@ -1,12 +1,24 @@
-import type { DailyCheckinStatus, WeeklyMissionStatus } from "@/lib/liveOps";
+import {
+  STREAK_GIFT_DAYS,
+  type DailyCheckinStatus,
+  type DailyMission,
+  type WeeklyMissionStatus,
+} from "@/lib/liveOps/missions";
 import type { Animal } from "../engine";
 import { Art } from "../ArtIcon";
 import { Icon } from "../icons";
 import { Item, Stars, Pose, Layout, Group, Meter } from "./parts";
 import { formatNumber } from "../rules";
 
+export interface Quest extends DailyMission {
+  done: boolean;
+  /** 이어서 해낸 날 수 */
+  streak: number;
+}
+
 export function DailyPanel({
   status,
+  quest,
   weeklyStatus,
   mainCharacter,
   ready,
@@ -14,6 +26,7 @@ export function DailyPanel({
   onClaimWeeklyMission,
 }: {
   status: DailyCheckinStatus | null;
+  quest: Quest;
   weeklyStatus: WeeklyMissionStatus | null;
   mainCharacter: Animal;
   ready: boolean;
@@ -59,6 +72,24 @@ export function DailyPanel({
             ? `별 ${today.stars}개 받기`
             : "준비하고 있어요"}
       </button>
+
+      <Group title="오늘의 도전" note={quest.streak > 0 ? `${quest.streak}일째 이어 왔어요` : ""}>
+        <div className="row">
+          <Item kind="trophy" />
+          <div className="row-text">
+            <strong>{quest.title}</strong>
+            <small>{STREAK_GIFT_DAYS}일 이을 때마다 해머도 받아요</small>
+          </div>
+          {quest.done ? (
+            <span className="row-done">
+              <Icon name="check" size={20} />
+              받음
+            </span>
+          ) : (
+            <Stars value={quest.rewardStars} />
+          )}
+        </div>
+      </Group>
 
       <Group title="이번 주 미션">
         <ul className="rows">

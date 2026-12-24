@@ -1,9 +1,20 @@
-import { isFirebaseConfigured, useFirebaseFunctions } from "./firebaseConfig";
-import { sanitizeNickname } from "./leaderboard";
+import { isFirebaseConfigured, isOnline, useFirebaseFunctions } from "./firebaseConfig";
+import { LOCAL_SCORES_KEY, sanitizeNickname } from "./leaderboard";
 import { sendWrite } from "./onlineWrite";
 
 const LOCAL_PLAYER_KEY = "ani-pang-player-profile";
 const LOCAL_UID_KEY = "ani-pang-player-uid";
+/** 이름표가 없는 기록. 기록을 지울 때 함께 지운다 */
+const LOCAL_RECORD_KEYS = [
+  LOCAL_SCORES_KEY,
+  "ani-pang-match-sessions",
+  "ani-pang-versus-sessions",
+  "anipang-best",
+  "anipang-best-pace-v1",
+];
+/** 모은 인형, 미션, 시즌처럼 이 사람 이름표가 붙은 기록 */
+const ownKeys = (profile: PlayerProfile) =>
+  Object.keys(localStorage).filter((key) => key.endsWith(`:${profile.uid}`));
 
 export const MAX_HEARTS = 5;
 /**
@@ -397,6 +408,15 @@ function readLocalProfile(nickname: string) {
   }
 }
 
+/** 다른 탭에서 기록이 바뀌면 알려 준다. 오래된 기록으로 덮어쓰지 않게 하려는 것이다. */
+export function watchLocalPlayer(watch: (profile: PlayerProfile) => void) {
+  const changed = ({ key, newValue }: StorageEvent) => {
+    if (key === LOCAL_PLAYER_KEY && newValue) watch(readLocalProfile(""));
+  };
+  window.addEventListener("storage", changed);
+  return () => window.removeEventListener("storage", changed);
+}
+
 async function persistLocalProfile(profile: PlayerProfile) {
   localStorage.setItem(LOCAL_PLAYER_KEY, JSON.stringify(profile));
 }
@@ -464,7 +484,7 @@ async function persistFirebaseProfile(profile: PlayerProfile) {
 }
 
 export async function persistPlayerProfile(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     await persistFirebaseProfile(profile);
     return;
   }
@@ -520,7 +540,7 @@ export async function ensurePlayer(nickname: string): Promise<PlayerProfile> {
 
 export async function savePlayerNickname(profile: PlayerProfile, nickname: string) {
   const nextProfile = { ...profile, nickname: sanitizeNickname(nickname) };
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     await persistPlayerProfile(nextProfile);
     return nextProfile;
   }
@@ -530,7 +550,7 @@ export async function savePlayerNickname(profile: PlayerProfile, nickname: strin
 }
 
 export async function linkPlayerAccount(profile: PlayerProfile, provider: AccountProviderKey) {
-  if (profile.authMode !== "firebase") {
+  if (!isOnline(profile)) {
     throw new Error("Firebase 계정에서만 소셜 연동을 사용할 수 있어요.");
   }
 
@@ -572,7 +592,7 @@ export async function linkPlayerAccount(profile: PlayerProfile, provider: Accoun
 }
 
 export async function getPlayerStats(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<
       Record<string, never>,
       { profile: Partial<PlayerProfile>; stats: PlayerStats }
@@ -593,7 +613,7 @@ export async function getPlayerStats(profile: PlayerProfile) {
 }
 
 export async function createRestoreCode(profile: PlayerProfile) {
-  if (profile.authMode !== "firebase") {
+  if (!isOnline(profile)) {
     throw new Error("Firebase 계정에서만 복원 코드를 만들 수 있어요.");
   }
   const result = await callPlayerFunction<
@@ -605,7 +625,7 @@ export async function createRestoreCode(profile: PlayerProfile) {
 }
 
 export async function restorePlayerProfile(profile: PlayerProfile, code: string) {
-  if (profile.authMode !== "firebase") {
+  if (!isOnline(profile)) {
     throw new Error("Firebase 계정에서만 복원을 사용할 수 있어요.");
   }
   const result = await callPlayerFunction<{ code: string }, { profile: Partial<PlayerProfile> }>(
@@ -617,7 +637,7 @@ export async function restorePlayerProfile(profile: PlayerProfile, code: string)
 }
 
 export async function deletePlayerAccount(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<Record<string, never>, { deleted: boolean }>(
       "deletePlayerAccount",
       {},
@@ -628,16 +648,15 @@ export async function deletePlayerAccount(profile: PlayerProfile) {
     return true;
   }
 
-  localStorage.removeItem(LOCAL_PLAYER_KEY);
-  localStorage.removeItem(LOCAL_UID_KEY);
+  for (const key of [LOCAL_PLAYER_KEY, LOCAL_UID_KEY, ...LOCAL_RECORD_KEYS])
+    localStorage.removeItem(key);
   // 모은 인형, 미션, 시즌처럼 이 사람 이름표가 붙은 기록도 함께 지운다
-  for (const key of Object.keys(localStorage))
-    if (key.endsWith(`:${profile.uid}`)) localStorage.removeItem(key);
+  for (const key of ownKeys(profile)) localStorage.removeItem(key);
   return true;
 }
 
 export async function exportPlayerData(profile: PlayerProfile): Promise<PlayerDataExport> {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<Record<string, never>, PlayerDataExport>(
       "exportPlayerData",
       {},
@@ -651,12 +670,18 @@ export async function exportPlayerData(profile: PlayerProfile): Promise<PlayerDa
     uid: profile.uid,
     profile,
     stats: buildPlayerStats(profile),
+    records: Object.fromEntries(
+      ownKeys(profile).map((key) => [
+        key.slice(0, key.lastIndexOf(":")),
+        localStorage.getItem(key),
+      ]),
+    ),
     storage: "local",
   };
 }
 
 export async function spendHeart(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<
       Record<string, never>,
       { spent: boolean; profile: PlayerProfile }
@@ -689,7 +714,7 @@ export function takeInventoryItem(
 }
 
 export async function claimHeartTimer(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<
       Record<string, never>,
       { claimed: number; nextHeartAt: number | null; profile: PlayerProfile }
@@ -710,7 +735,7 @@ export async function claimHeartTimer(profile: PlayerProfile) {
 }
 
 export async function refundHeart(profile: PlayerProfile) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<Record<string, never>, { profile: PlayerProfile }>(
       "refundHeart",
       {},
@@ -734,7 +759,7 @@ export async function recordRunProgress(
   progress: PlayerProgressState,
   { ranked, ...run }: RunProgressPatch,
 ) {
-  if (profile.authMode === "firebase") {
+  if (isOnline(profile)) {
     const result = await callPlayerFunction<
       { progress: PlayerProgressState; run: Omit<RunProgressPatch, "ranked"> },
       { profile: PlayerProfile }
