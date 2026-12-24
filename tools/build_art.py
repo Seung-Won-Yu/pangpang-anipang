@@ -2,8 +2,8 @@
 
   python3 tools/build_art.py <렌더링 폴더>
 
-폴더 안에는 toy/<동물>-<idle|joy|sad>.png, claw/claw-<동물|empty>.png, parts/*.png,
-frame-off.png, pile-tall.png, pile-wide.png 이 있어야 한다.
+폴더 안에는 toy/<동물>-<idle|joy|sad>.png, head/<동물>-idle.png, head/puppy-joy.png,
+claw/claw-<동물|empty>.png, parts/*.png, frame-off.png, pile-tall.png, pile-wide.png 이 있어야 한다.
 
   python3 tools/build_art.py icons <render_icons.py가 그린 폴더>
 
@@ -40,7 +40,7 @@ def fit(art, side, fill=0.97):
 
 
 def seated(art, side):
-    """진열판 홈에 앉은 인형. 바닥에 닿은 그림자까지 그림에 넣어 화면에서 따로 그리지 않는다"""
+    """진열판 홈에 놓인 인형 얼굴. 바닥에 닿은 그림자까지 그림에 넣어 화면에서 따로 그리지 않는다"""
     out = Image.new("RGBA", (side, side))
     figure = fit(art, side, 0.93)
     dark = Image.new("RGBA", (side, side), (4, 20, 30, 0))
@@ -61,14 +61,15 @@ def toy(source, name):
         art = Image.open(source / "toy" / f"{name}-{pose}.png").convert("RGBA")
         box = box or [v / art.width for v in art.getchannel("A").point(lambda a: 255 * (a > 8)).getbbox()]
         art = art.crop([round(v * art.width) for v in box])
-        if pose == "idle":
-            for side in (160, 288):
-                save(seated(art, side), f"tiles/{name}-{side}", 88)
-        height = 600
+        height = 520
         art = art.resize((round(art.width * height / art.height), height), Image.LANCZOS)
-        save(art, f"{'body' if pose == 'idle' else pose}/{name}")
+        save(art, f"{'body' if pose == 'idle' else pose}/{name}", 66)
+    face = Image.open(source / "head" / f"{name}-idle.png").convert("RGBA")
+    face = face.crop(face.getchannel("A").point(lambda a: 255 * (a > 24)).getbbox())
+    for side in (160, 288):
+        save(seated(face, side), f"tiles/{name}-{side}", 80)
     art = Image.open(source / "claw" / f"claw-{name}.png").convert("RGBA")
-    save(art.resize((520, 650), Image.LANCZOS), f"claw/{name}")
+    save(art.resize((520, 650), Image.LANCZOS), f"claw/{name}", 70)
     art = Image.open(source / "parts" / f"capsule-{name}.png").convert("RGBA")
     save(fit(art.crop(art.getbbox()), 400, 1), f"capsule/{name}")
 
@@ -109,13 +110,13 @@ def grain():
 
 def icons(source):
     """브라우저 탭과 홈 화면 아이콘. 홈 화면 것은 기기가 모서리를 깎으므로 바탕을 끝까지 채운다"""
-    face = Image.open(source / "toy" / "puppy-joy.png").convert("RGBA")
+    face = Image.open(source / "head" / "puppy-joy.png").convert("RGBA")
     face = face.crop(face.getbbox())
     fit(face, 64, 1).save(PUBLIC / "favicon.png", optimize=True)
     side = 512
     curtain = Image.open(source / "parts" / "curtain.png").convert("RGBA")
     full = curtain.crop((0, 0, curtain.width // 2, 8)).resize((side, side), Image.LANCZOS)
-    # 동그랗게 깎는 기기에서도 귀와 발이 남게 가운데 72%에 넣는다
+    # 동그랗게 깎는 기기에서도 귀가 남게 가운데 72%에 넣는다
     full.alpha_composite(fit(face, side, 0.72))
     for name, px in (("icon-512", 512), ("icon-192", 192), ("apple-touch-icon", 180)):
         full.convert("RGB").resize((px, px), Image.LANCZOS).save(PUBLIC / f"{name}.png", optimize=True)
@@ -145,10 +146,10 @@ if __name__ == "__main__":
         for job in (
             ("frame-off.png", (1140, 1140), "frame-1140", 80),
             ("frame-off.png", (1600, 1600), "frame-1600", 80),
-            ("pile-tall.png", (1170, 1500), "pile-tall", 76),
-            ("pile-tall.png", (780, 1000), "pile-tall-780", 78),
-            ("pile-wide.png", (2200, 1375), "pile-wide", 74),
-            ("pile-wide.png", (1440, 900), "pile-wide-1440", 76),
+            ("pile-tall.png", (1170, 1500), "pile-tall", 56),
+            ("pile-tall.png", (780, 1000), "pile-tall-780", 62),
+            ("pile-wide.png", (2200, 1375), "pile-wide", 54),
+            ("pile-wide.png", (1440, 900), "pile-wide-1440", 60),
         ):
             jobs.append(pool.submit(resized, renders, *job))
         for job in jobs:

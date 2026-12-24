@@ -1,4 +1,4 @@
-"""로고 글자와 메뉴·자원·아이템 그림을 인형과 같은 말랑한 재질로 그린다.
+"""로고 글자와 메뉴·자원·아이템 그림을 매끈한 플라스틱으로 그린다. 인형이 나오는 그림에는 봉제 인형을 놓는다.
 
   Blender -b -P tools/render_icons.py -- logo  <파일> <가로> <샘플>
   Blender -b -P tools/render_icons.py -- icons <폴더> <크기> <샘플> [이름 ...]
@@ -15,8 +15,8 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import render_toys as toys
-from render_toys import SIDES, ball, camera, figure, fuse, join, lathe, link, reset, rod, shoot, softbox, sky, vinyl
+from plush import figure, place
+from render_toys import SIDES, ball, camera, fuse, join, lathe, link, reset, rod, shoot, softbox, sky, vinyl
 
 RED, YELLOW, BLUE, GREEN, PINK, VIOLET = "#e2331f", "#ffc21c", "#2c86ea", "#1fa36b", "#ff7aa8", "#8350e6"
 IVORY, INK, STEEL, ORANGE = "#fbf3df", "#163544", "#cfd9da", "#ff8a1c"
@@ -174,10 +174,8 @@ def island():
 
 
 def friends():
-    for name, x, y, turn, size in (("chick", 0.50, 0.7, -0.10, 0.62), ("puppy", -0.34, -0.3, 0.10, 0.70)):
-        toy = figure(name, "joy")
-        toy.scale = (size, size, size)
-        toy.location, toy.rotation_euler = (x, y, -0.04 if name == "puppy" else 0.12), (0, turn, 0)
+    for name, x, y, z, turn, size in (("chick", 0.46, 0.7, 0.24, 0.12, 0.62), ("puppy", -0.24, -0.4, -0.20, -0.10, 0.74)):
+        place(figure(name, "joy", False, thick=1.6), (x, y, z), (0, turn, 0), size)
 
 
 def book():
@@ -330,7 +328,6 @@ def light():
 def render_icons(folder, size, samples, names):
     for name in names:
         reset()
-        toys.surfaces.clear()
         ICONS[name]()
         light()
         camera((0, -9, 2.5), (0, 0, 0), flat=2.5)
@@ -380,17 +377,13 @@ def letter(strokes, at, turn, front, back, rim):
         items.append(tube(path, 0.36, back, 0.42, closed, 0.6))
         items.append(tube(path, 0.45, rim, 0.72, closed, 0.5))
         if one == "이응":
-            toy = figure("puppy", "joy")
-            toy.scale = (0.60, 0.60, 0.60)
-            toy.location = (0.94, -0.12, 0.60)
-            items.append(toy)
+            items.append(place(figure("puppy", "joy", False), (0.94, -0.40, 0.55), size=0.62))
     pivot = turned(items, 0, turn, 0)
     pivot.location = at
 
 
 def render_logo(path, width, samples):
     reset()
-    toys.surfaces.clear()
     front, back, rim = vinyl("front", "#fff6df", 0.26, 0.22, 0.05, 0.6), skin(RED, 0.3), vinyl("rim", "#4a0a06", 0.55, 0, 0, 0)
     letter(MAL, (-2.52, 0, -1.30), -0.07, front, back, rim)
     letter(RANG, (0.20, 0, -1.46), 0.06, front, back, rim)

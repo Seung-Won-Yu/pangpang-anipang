@@ -102,7 +102,7 @@
   pointer-events: none;
 }
 .lobby-claw {
-  --wide: min(40vw, 27dvh);
+  --wide: min(47vw, 31dvh);
   position: absolute;
   top: 0;
   /* 줄이 로고의 둘째 글자 뒤에 숨는 자리 */
@@ -780,8 +780,8 @@ button.purse:active,
   }
   .chute img {
     width: auto;
-    height: 84%;
-    margin-bottom: -4px;
+    height: 118%;
+    translate: 0 26%;
   }
   .dock .btn-primary.start small {
     font-size: var(--t-20);

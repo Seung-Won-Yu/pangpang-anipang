@@ -1,6 +1,6 @@
 # 말랑
 
-말랑한 동물 인형을 60초 동안 맞춰 뽑는 React 기반 매치 퍼즐 프로토타입입니다. 60초 러시, 스테이지, 대전 모드와 로비·캐릭터·미션·랭킹 흐름을 구현했으며, Firebase가 없어도 로컬 모드로 플레이할 수 있습니다.
+복슬복슬한 동물 인형을 60초 동안 맞춰 뽑는 React 기반 매치 퍼즐 프로토타입입니다. 60초 러시, 스테이지, 대전 모드와 로비·캐릭터·미션·랭킹 흐름을 구현했으며, Firebase가 없어도 로컬 모드로 플레이할 수 있습니다.
 
 플레이: <https://seung-won-yu.github.io/pangpang-anipang/>
 
@@ -93,6 +93,7 @@ src/game/menu/       상점·도감·월드·출석·패스·친구·프로필 �
 src/styles.css       색·글자 크기·간격 기준과 공용 단추
 src/lib/             플레이어, 랭킹, 대전, 미션, 소셜, Firebase 연결
 src/assets/          동물 캐릭터와 UI 이미지
+tools/plush.py       봉제 인형 여섯 마리: 천 조각, 털, 단추 눈, 수놓은 입
 tools/render_toys.py 인형·집게·전구 테두리·누름 단추를 입체로 그리기(Blender 필요)
 tools/render_icons.py 로고와 아이콘 21개를 입체로 그리기(Blender 필요)
 tools/build_art.py   그린 원본을 게임 크기의 WebP로 줄이기(Pillow 필요)
