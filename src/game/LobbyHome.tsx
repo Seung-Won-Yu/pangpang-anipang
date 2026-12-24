@@ -103,7 +103,7 @@ export function LobbyHome(props: LobbyHomeProps) {
         <section className="glass">
           <picture>
             <source
-              media="(min-width: 900px) and (min-height: 560px), (min-width: 640px) and (max-height: 559px)"
+              media="(min-width: 900px) and (min-height: 560px), (min-width: 560px) and (max-height: 559px)"
               srcSet={`${pileWide1440} 1440w, ${pileWide} 2200w`}
               sizes="100vw"
             />

@@ -84,7 +84,7 @@ export function ProfilePanel({
           <Fact label="최고 점수" value={formatNumber(stats.bestScore)} />
           <Fact label="평균 점수" value={formatNumber(stats.averageScore)} />
           <Fact label="최대 콤보" value={formatNumber(stats.maxCombo)} />
-          <Fact label="맞춘 횟수" value={formatNumber(stats.totalMatches)} />
+          <Fact label="뽑은 인형" value={formatNumber(stats.totalMatches)} />
           <Fact label="쓴 특수 인형" value={formatNumber(stats.totalSpecials)} />
           <Fact label="코인" value={formatNumber(stats.coins)} />
         </div>

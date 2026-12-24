@@ -438,6 +438,10 @@ function dailyQuestValue(
   return stats.specialTriggers;
 }
 
+/** 어제나 오늘까지 이어진 날 수. 하루라도 빠졌으면 0 */
+export const liveStreak = ({ streak, lastDailyKey }: ProgressProfile, dayKey: string) =>
+  lastDailyKey === dayKey || lastDailyKey === previousDayKey(dayKey) ? streak : 0;
+
 export function resolveRunReward(
   finalScore: number,
   finalMaxCombo: number,

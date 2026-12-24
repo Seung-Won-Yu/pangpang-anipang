@@ -63,6 +63,7 @@ import {
   formatNumber,
   hasProfileProgress,
   levelProgressPercent,
+  liveStreak,
   loadPace,
   loadProgress,
   needsHeart,
@@ -96,6 +97,8 @@ const AccountModal = lazy(() => loadSheets().then((m) => ({ default: m.AccountMo
 const OnboardingModal = lazy(() => loadSheets().then((m) => ({ default: m.OnboardingModal })));
 
 type Phase = "start" | "playing" | "ended";
+
+const HEARTS_SHORT = "하트가 부족해요. 채워지면 다시 할 수 있어요.";
 
 /** 끝난 판의 결과 화면 정보. */
 interface Finished {
@@ -302,8 +305,8 @@ export default function Game() {
     void claimHeartTimer(player)
       .then((result) => {
         setPlayer(result.profile);
-        // 안내 문구가 다음 하트까지 남은 시간을 가리지 않게 비운다
-        setHeartMessage("");
+        // 하트가 찼으니 모자라다는 말만 지운다(지난 시즌 보상 같은 다른 안내는 남긴다)
+        setHeartMessage((message) => (message === HEARTS_SHORT ? "" : message));
       })
       .catch(() => {
         setPlayer(readyProfile);
@@ -342,11 +345,19 @@ export default function Game() {
     saveProgress(nextProgress);
   };
 
+  const savedName = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    savedName.current = player?.nickname;
+  }, [player?.nickname]);
+
   // 다른 탭에서 받은 별과 기록을 이 탭의 옛 기록으로 덮어쓰지 않게 바로 따라간다
   useEffect(
     () =>
       watchLocalPlayer((profile) => {
         setPlayer(profile);
+        // 이름을 고치는 중이 아니면 다른 탭에서 바꾼 이름도 따라간다
+        const before = savedName.current;
+        setNickname((typed) => (typed === before ? profile.nickname : typed));
         setProgress(progressFromPlayer(profile));
         setBest((currentBest) => Math.max(currentBest, profile.bestScore));
       }),
@@ -462,7 +473,7 @@ export default function Game() {
     }
     setPlayer(paid.profile);
     if (!paid.spent) {
-      setHeartMessage("하트가 부족해요. 채워지면 다시 할 수 있어요.");
+      setHeartMessage(HEARTS_SHORT);
       return null;
     }
 
@@ -802,7 +813,11 @@ export default function Game() {
               stars={activePlayer?.stars ?? progress.stars}
               hearts={hearts}
               heartWait={heartWait}
-              quest={{ ...dailyQuest, done: dailyDone, streak: progress.streak }}
+              quest={{
+                ...dailyQuest,
+                done: dailyDone,
+                streak: liveStreak(progress, currentDayKey),
+              }}
               mainCharacter={mainCharacter}
               notice={notice}
               onNotify={notify}
