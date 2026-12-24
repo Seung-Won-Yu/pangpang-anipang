@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Art } from "../ArtIcon";
-import { bodyImg, capsuleImg, joyImg } from "../art";
+import { capsuleImg } from "../art";
 import type { Animal } from "../engine";
 import { ITEM_ART, type ItemKind } from "../items";
 import { formatNumber } from "../rules";
+import { doll } from "../wardrobe";
 
 /** 아이템 그림. 가진 수가 있으면 귀퉁이에 붙는다. */
 export function Item({ kind, count }: { kind: ItemKind; count?: number }) {
@@ -41,7 +42,7 @@ export function Pose({
 }) {
   return (
     <div className={`pose ${prize ? "with-prize" : ""}`}>
-      <img key={animal} src={(calm ? bodyImg : joyImg)[animal]} alt="" draggable={false} />
+      <img key={animal} src={doll(calm ? "body" : "joy", animal)} alt="" draggable={false} />
       {prize && (
         <img
           className="pose-prize"

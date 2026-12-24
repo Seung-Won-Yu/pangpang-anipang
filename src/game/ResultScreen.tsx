@@ -1,9 +1,10 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { STAGE_STAR_REWARD } from "@/lib/liveOps";
+import { todayDoll } from "@/lib/dolls";
+import { STAGE_STAR_REWARD, characterName } from "@/lib/liveOps";
 import { MAX_HEARTS } from "@/lib/player";
 import type { VersusFinishResult, VersusQueueResult } from "@/lib/versus";
 import { Art } from "./ArtIcon";
-import { bodyImg, joyImg, sadImg, tileImg } from "./art";
+import { tileImg } from "./art";
 import { Burst } from "./burst";
 import { ANIMALS, type Animal } from "./engine";
 import { stageGoals } from "./goals";
@@ -20,6 +21,7 @@ import type { RushResult } from "./rush";
 import { PrizePop } from "./Prize";
 import { Scene } from "./Scene";
 import { sfx } from "./sound";
+import { doll } from "./wardrobe";
 
 /** 월드 스테이지에 도전한 결과. */
 export interface StageResult {
@@ -29,6 +31,8 @@ export interface StageResult {
   before: number;
   /** 이어서 할 스테이지. 통과하면 다음 스테이지가 된다. */
   next: number;
+  /** 다음 판에 캡슐 하나를 더 넣어 주는지 */
+  help: boolean;
 }
 
 export function ResultScreen({
@@ -36,10 +40,12 @@ export function ResultScreen({
   previousBest,
   reward,
   opened,
+  gathered,
   progress,
   mainCharacter,
   hearts,
   heartWait,
+  costsHeart,
   canReplay,
   saving,
   stage,
@@ -55,10 +61,13 @@ export function ResultScreen({
   previousBest: number;
   reward: RewardSummary | null;
   opened: string[];
+  gathered: Animal[];
   progress: ProgressProfile;
   mainCharacter: Animal;
   hearts: number;
   heartWait: string | null;
+  /** 다시 할 때 하트가 드는 판인지 */
+  costsHeart: boolean;
   canReplay: boolean;
   saving: boolean;
   stage: StageResult | null;
@@ -125,7 +134,9 @@ export function ResultScreen({
   const title = versusResult
     ? versusResult.result === "win"
       ? "대전에서 이겼어요!"
-      : "아깝게 졌어요"
+      : score >= versusResult.opponentScore * 0.8
+        ? "아깝게 졌어요"
+        : "이번에는 졌어요"
     : stage
       ? stage.stars > 0
         ? `스테이지 ${stage.stage} 통과!`
@@ -136,10 +147,12 @@ export function ResultScreen({
           ? "최고 기록이에요!"
           : "60초 끝!";
   const caught = ANIMALS.reduce((sum, animal) => sum + stats.haul[animal], 0);
+  const lucky = todayDoll();
   const gap = previousBest - score;
   const nextGoal = stage && stageGoals(stage.stage)[stage.stars];
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value)}`;
   const notes = [
+    stage?.help && "다음 판에는 캡슐 하나를 더 넣어 드릴게요",
     newStars > 0 && `새로 딴 별 보상으로 별 +${newStars * STAGE_STAR_REWARD}`,
     versusResult &&
       `대전 보상 RP ${signed(versusResult.rpDelta)}, 별 ${signed(versusResult.rewards.stars)}`,
@@ -148,14 +161,16 @@ export function ResultScreen({
     reward?.unlockedClaw && "이제 모든 판에 집게와 보너스 블록이 나와요",
     opened.length > 0 &&
       `${josa(opened.join(", "), "을", "를")} 만났어요. 도감에서 함께할 수 있어요`,
+    gathered.length > 0 &&
+      `${gathered.map(characterName).join(", ")} 모으기 선물이 도감에 와 있어요`,
   ].filter(Boolean) as string[];
 
   // 이기거나 통과하면 웃고, 아깝게 놓치면 풀이 죽는다
   const missed = versusResult?.result === "lose" || (stage !== null && stage.stars === 0);
-  const face = missed ? sadImg : score > 0 ? joyImg : bodyImg;
+  const face = missed ? "sad" : score > 0 ? "joy" : "body";
 
   // 잘한 판에는 다른 인형들도 모여든다. 아깝게 놓친 판에는 혼자 앉아 있다
-  const friends = face === joyImg ? ANIMALS.filter((it) => it !== mainCharacter).slice(0, 4) : [];
+  const friends = face === "joy" ? ANIMALS.filter((it) => it !== mainCharacter).slice(0, 4) : [];
 
   const again = !stage
     ? "한 판 더"
@@ -214,12 +229,12 @@ export function ResultScreen({
                 className="friend"
                 style={{ "--side": i % 2 ? 1 : -1, "--i": i } as CSSProperties}
                 data-far={i > 1}
-                src={joyImg[animal]}
+                src={doll("joy", animal)}
                 alt=""
                 draggable={false}
               />
             ))}
-            <img src={face[mainCharacter]} alt="" draggable={false} />
+            <img src={doll(face, mainCharacter)} alt="" draggable={false} />
           </div>
         </section>
 
@@ -244,6 +259,7 @@ export function ResultScreen({
                 <li key={animal} style={{ "--i": i } as CSSProperties}>
                   <img {...tileImg[animal]} sizes="40px" alt="" draggable={false} />
                   <b className="num">{stats.haul[animal]}</b>
+                  {animal === lucky && <em aria-label="오늘은 두 배로 세요">2배</em>}
                 </li>
               ))}
             </ul>
@@ -277,16 +293,22 @@ export function ResultScreen({
             onClick={onReplay}
             disabled={!canReplay}
           >
-            {saving ? "기록 저장 중" : hearts > 0 ? again : `하트 채우는 중 ${heartWait ?? ""}`}
+            {saving
+              ? "기록 저장 중"
+              : hearts > 0 || !costsHeart
+                ? again
+                : `하트 채우는 중 ${heartWait ?? ""}`}
           </button>
           <p className="hearts">
-            <span className="heart-row" aria-hidden="true">
-              {Array.from({ length: MAX_HEARTS }, (_, i) => (
-                <i key={i} className={i < hearts ? "on" : ""}>
-                  <Art name="heart" size={20} />
-                </i>
-              ))}
-            </span>
+            {costsHeart && (
+              <span className="heart-row" aria-hidden="true">
+                {Array.from({ length: MAX_HEARTS }, (_, i) => (
+                  <i key={i} className={i < hearts ? "on" : ""}>
+                    <Art name="heart" size={20} />
+                  </i>
+                ))}
+              </span>
+            )}
             <span aria-live="polite">{rankingMessage}</span>
           </p>
           <nav className="menu three" aria-label="다음 할 일">

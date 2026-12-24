@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 import type { StageProgress } from "@/lib/liveOps";
-import { bodyImg, joyImg } from "./art";
 import type { Animal } from "./engine";
 import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
+import { doll } from "./wardrobe";
 
 /** 사방치기 판의 칸. 앞에서부터 한 칸과 두 칸이 번갈아 나온다. 마지막 줄 너머가 하늘이다. */
 const CELLS = Array.from({ length: STAGE_COUNT }, (_, i) => {
@@ -84,7 +84,7 @@ export function WorldMap({
           <img
             key={item.animal}
             className="world-friend"
-            src={bodyImg[item.animal]}
+            src={doll("body", item.animal)}
             style={place(item.x, item.depth)}
             alt=""
             draggable={false}
@@ -121,7 +121,7 @@ export function WorldMap({
         ))}
       </ol>
       <span className="world-me" style={place(here.x, here.row + 0.3)} aria-hidden="true">
-        <img src={joyImg[animal]} alt="" draggable={false} />
+        <img src={doll("joy", animal)} alt="" draggable={false} />
       </span>
     </div>
   );

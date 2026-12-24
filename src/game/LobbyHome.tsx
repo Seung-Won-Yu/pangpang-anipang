@@ -7,11 +7,12 @@ import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
 import { Art, type ArtName } from "./ArtIcon";
 import { TabBar } from "./TabBar";
-import { clawImg, tileImg } from "./art";
+import { tileImg } from "./art";
 import { ANIMALS, type Animal } from "./engine";
-import { type LobbyRoute, formatNumber, shortNumber } from "./rules";
+import { type LobbyRoute, formatNumber, needsHeart, shortNumber } from "./rules";
 import { useBarColor } from "./barColor";
 import { sfx, unlockSound } from "./sound";
+import { doll } from "./wardrobe";
 import "./lobby.css";
 
 interface LobbyHomeProps {
@@ -40,6 +41,7 @@ interface LobbyHomeProps {
 export function LobbyHome(props: LobbyHomeProps) {
   const { nickname, level, hearts, heartWait, stars, best, daily, alerts, loading } = props;
   const stage = useRef<HTMLElement>(null);
+  const playable = hearts > 0 || loading || !needsHeart("rush");
   useBarColor("curtain");
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export function LobbyHome(props: LobbyHomeProps) {
             <b className="num">{shortNumber(stars)}</b>
             <i className="plus" />
           </button>
-          <button type="button" className="gear" onClick={props.onAccount} aria-label="계정과 설정">
+          <button type="button" className="gear" onClick={props.onAccount} aria-label="설정">
             <Art name="gear" />
           </button>
         </header>
@@ -179,9 +181,9 @@ export function LobbyHome(props: LobbyHomeProps) {
             onClick={props.onStart}
             disabled={!props.canStart}
           >
-            <span>{hearts > 0 || loading ? "시작" : `하트 ${heartWait ?? ""}`}</span>
+            <span>{playable ? "시작" : `하트 ${heartWait ?? ""}`}</span>
             <small className="num">
-              {hearts > 0 || loading
+              {playable
                 ? best > 0
                   ? `최고 ${formatNumber(best)}`
                   : "60초 동안 뽑아요"
@@ -190,7 +192,7 @@ export function LobbyHome(props: LobbyHomeProps) {
           </button>
         </section>
 
-        <TabBar current="home" onOpen={props.onOpen} />
+        <TabBar current="home" alerts={alerts} onOpen={props.onOpen} />
       </div>
     </main>
   );
@@ -241,7 +243,7 @@ function Claw({ first }: { first: Animal }) {
     sfx.swap();
     const next = ANIMALS[(ANIMALS.indexOf(animal) + 1) % ANIMALS.length];
     const image = new Image();
-    image.src = clawImg[next];
+    image.src = doll("claw", next);
     const depth = Math.round(arm.current!.parentElement!.clientHeight * 0.52);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const move = (from: number, to: number, duration: number, easing: string) =>
@@ -270,7 +272,7 @@ function Claw({ first }: { first: Animal }) {
       aria-label="인형 집어 보기"
     >
       <span ref={arm}>
-        <img src={clawImg[animal]} alt="" width={520} height={650} draggable={false} />
+        <img src={doll("claw", animal)} alt="" width={520} height={650} draggable={false} />
       </span>
     </button>
   );

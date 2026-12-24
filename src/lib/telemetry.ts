@@ -9,6 +9,7 @@ type TelemetryEventName =
   | "tutorial_step"
   | "mission_claim"
   | "daily_claim"
+  | "doll_claim"
   | "pass_claim"
   | "ad_request"
   | "ad_view"

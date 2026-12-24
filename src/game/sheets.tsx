@@ -1,10 +1,11 @@
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import type { LeaderboardAudience, LeaderboardEntry, LeaderboardScope } from "@/lib/leaderboard";
 import type { NotificationPreferences, NotificationTopic } from "@/lib/notifications";
 import type { AccountProviderKey, AuthProviderId, PlayerProfile } from "@/lib/player";
 import { tileImg } from "./art";
 import { SpecialMark } from "./Board";
 import type { Animal } from "./engine";
-import { accountProviderLabels, formatNumber, onboardingSteps } from "./rules";
+import { FEVER_CELLS, accountProviderLabels, formatNumber, onboardingSteps } from "./rules";
 import { Sheet } from "./Sheet";
 import { Icon } from "./icons";
 import { PrefSwitches } from "./PrefSwitches";
@@ -76,26 +77,28 @@ export function RankingModal({
   return (
     <Sheet
       title="랭킹"
-      note={online ? "온라인 기록" : "이 기기의 기록"}
+      note={online ? "온라인 기록" : "이 기기에 남은 기록"}
       className="ranking-modal"
       onClose={onClose}
     >
-      <div className="ranking-tabs audience-tabs" role="group" aria-label="랭킹 대상">
-        <button
-          className={`ranking-tab ${audience === "global" ? "active" : ""}`}
-          aria-pressed={audience === "global"}
-          onClick={() => onAudienceChange("global")}
-        >
-          모두
-        </button>
-        <button
-          className={`ranking-tab ${audience === "friends" ? "active" : ""}`}
-          aria-pressed={audience === "friends"}
-          onClick={() => onAudienceChange("friends")}
-        >
-          친구
-        </button>
-      </div>
+      {isFirebaseConfigured && (
+        <div className="ranking-tabs audience-tabs" role="group" aria-label="랭킹 대상">
+          <button
+            className={`ranking-tab ${audience === "global" ? "active" : ""}`}
+            aria-pressed={audience === "global"}
+            onClick={() => onAudienceChange("global")}
+          >
+            모두
+          </button>
+          <button
+            className={`ranking-tab ${audience === "friends" ? "active" : ""}`}
+            aria-pressed={audience === "friends"}
+            onClick={() => onAudienceChange("friends")}
+          >
+            친구
+          </button>
+        </div>
+      )}
       <div className="ranking-tabs" role="group" aria-label="랭킹 범위">
         <button
           className={`ranking-tab ${scope === "today" ? "active" : ""}`}
@@ -177,109 +180,120 @@ export function AccountModal({
   ];
 
   return (
-    <Sheet title="계정과 설정" note={providerSummary} className="account-modal" onClose={onClose}>
-      <div className="account-summary">
-        <span>내 ID</span>
-        <button type="button" onClick={onCopyId} disabled={!player} aria-label="내 ID 복사">
-          <Icon name="copy" size={18} />
-          {player ? player.uid.slice(-10).toUpperCase() : "준비 중"}
-        </button>
-      </div>
+    <Sheet
+      title={isFirebaseConfigured ? "계정과 설정" : "설정"}
+      note={isFirebaseConfigured ? providerSummary : "기록은 이 기기에만 남아요"}
+      className="account-modal"
+      onClose={onClose}
+    >
+      {isFirebaseConfigured && (
+        <div className="account-summary">
+          <span>내 ID</span>
+          <button type="button" onClick={onCopyId} disabled={!player} aria-label="내 ID 복사">
+            <Icon name="copy" size={18} />
+            {player ? player.uid.slice(-10).toUpperCase() : "준비 중"}
+          </button>
+        </div>
+      )}
 
       <div className="account-prefs">
         <PrefSwitches />
       </div>
 
-      <div className="account-link-list">
-        {accountLinkOptions.map((option) => {
-          const isLinked = linked.has(option.providerId);
-          return (
-            <button
-              type="button"
-              key={option.key}
-              className={`account-link-button ${isLinked ? "linked" : ""}`}
-              disabled={!player || busyProvider !== null || isLinked}
-              onClick={() => onLink(option.key)}
-            >
-              <span>{option.label}</span>
-              <strong>
-                {isLinked ? "연결됨" : busyProvider === option.key ? "연결 중" : "연동"}
-              </strong>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="account-notification-panel">
-        <div className="account-notification-head">
-          <div>
-            <strong>{prefs.pushEnabled ? "알림 켜짐" : "알림 꺼짐"}</strong>
+      {isFirebaseConfigured && (
+        <>
+          <div className="account-link-list">
+            {accountLinkOptions.map((option) => {
+              const isLinked = linked.has(option.providerId);
+              return (
+                <button
+                  type="button"
+                  key={option.key}
+                  className={`account-link-button ${isLinked ? "linked" : ""}`}
+                  disabled={!player || busyProvider !== null || isLinked}
+                  onClick={() => onLink(option.key)}
+                >
+                  <span>{option.label}</span>
+                  <strong>
+                    {isLinked ? "연결됨" : busyProvider === option.key ? "연결 중" : "연동"}
+                  </strong>
+                </button>
+              );
+            })}
           </div>
-          <button type="button" onClick={() => onToggleNotification()} disabled={!player}>
-            {prefs.pushEnabled ? "끄기" : "켜기"}
-          </button>
-        </div>
-        <div className="account-topic-row">
-          {notificationTopics.map((item) => {
-            const active = prefs.topics.includes(item.topic);
-            return (
+
+          <div className="account-notification-panel">
+            <div className="account-notification-head">
+              <div>
+                <strong>{prefs.pushEnabled ? "알림 켜짐" : "알림 꺼짐"}</strong>
+              </div>
+              <button type="button" onClick={() => onToggleNotification()} disabled={!player}>
+                {prefs.pushEnabled ? "끄기" : "켜기"}
+              </button>
+            </div>
+            <div className="account-topic-row">
+              {notificationTopics.map((item) => {
+                const active = prefs.topics.includes(item.topic);
+                return (
+                  <button
+                    type="button"
+                    key={item.topic}
+                    className={active ? "active" : ""}
+                    aria-pressed={active}
+                    onClick={() => onToggleNotification(item.topic)}
+                    disabled={!player || !prefs.pushEnabled}
+                  >
+                    {active && <Icon name="check" size={16} />}
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="account-restore-panel">
+            <div>
+              <strong>{restoreCode || "다른 기기 복원"}</strong>
+            </div>
+            <button type="button" onClick={onCreateRestoreCode} disabled={!player || restoreBusy}>
+              {restoreBusy && !restoreInput ? "처리 중" : "코드 만들기"}
+            </button>
+            <div className="account-restore-input">
+              <input
+                value={restoreInput}
+                maxLength={6}
+                onChange={(event) => onRestoreInputChange(event.target.value)}
+                placeholder="6자리 코드"
+                aria-label="복원 코드"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
               <button
                 type="button"
-                key={item.topic}
-                className={active ? "active" : ""}
-                aria-pressed={active}
-                onClick={() => onToggleNotification(item.topic)}
-                disabled={!player || !prefs.pushEnabled}
+                onClick={onRestoreProfile}
+                disabled={!player || restoreBusy || restoreInput.length !== 6}
               >
-                {active && <Icon name="check" size={16} />}
-                {item.label}
+                복원
               </button>
-            );
-          })}
-        </div>
-      </div>
+            </div>
+          </div>
 
-      <div className="account-restore-panel">
-        <div>
-          <strong>{restoreCode || "다른 기기 복원"}</strong>
-        </div>
-        <button type="button" onClick={onCreateRestoreCode} disabled={!player || restoreBusy}>
-          {restoreBusy && !restoreInput ? "처리 중" : "코드 만들기"}
-        </button>
-        <div className="account-restore-input">
-          <input
-            value={restoreInput}
-            maxLength={6}
-            onChange={(event) => onRestoreInputChange(event.target.value)}
-            placeholder="6자리 코드"
-            aria-label="복원 코드"
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="done"
-          />
-          <button
-            type="button"
-            onClick={onRestoreProfile}
-            disabled={!player || restoreBusy || restoreInput.length !== 6}
-          >
-            복원
-          </button>
-        </div>
-      </div>
-
-      <p className="account-note">
-        소셜 계정 연동이 가장 안전해요. 복원 코드는 기존 기기에서 만들고 10분 안에 새 기기에서
-        입력하세요.
-      </p>
+          <p className="account-note">
+            소셜 계정 연동이 가장 안전해요. 복원 코드는 기존 기기에서 만들고 10분 안에 새 기기에서
+            입력하세요.
+          </p>
+        </>
+      )}
       <button
         type="button"
         className="account-export-button"
         onClick={onExportData}
         disabled={!player || busyProvider !== null || restoreBusy}
       >
-        계정 데이터 내보내기
+        {isFirebaseConfigured ? "계정 데이터 내보내기" : "기록 내려받기"}
       </button>
       <button
         type="button"
@@ -287,7 +301,7 @@ export function AccountModal({
         onClick={onDeleteAccount}
         disabled={!player || busyProvider !== null || restoreBusy}
       >
-        {deleteArmed ? "정말 삭제" : "계정 삭제"}
+        {deleteArmed ? "정말 삭제" : isFirebaseConfigured ? "계정 삭제" : "기록 지우고 새로 시작"}
       </button>
       <p className="account-message" role="status">
         {message}
@@ -386,15 +400,28 @@ function OnboardingVisual({ step }: { step: number }) {
   if (step === 1) {
     return (
       <div className="onboarding-visual">
-        <div className="combo-demo">
-          <div>
-            <strong>4콤보</strong>
-          </div>
-          <div className="combo-demo-meter">
-            <i />
-          </div>
-          <b>피버 시작!</b>
-        </div>
+        <ul className="fever-demo">
+          {(
+            [
+              [3, ["half"], "피버 반 칸"],
+              [4, ["on", "on"], "피버 두 칸"],
+            ] as const
+          ).map(([count, pips, text]) => (
+            <li key={count}>
+              <span className="fever-demo-row">
+                {Array.from({ length: count }, (_, i) => (
+                  <img key={i} {...tileImg.bear} sizes="40px" alt="" draggable={false} />
+                ))}
+              </span>
+              <span className="pips">
+                {Array.from({ length: FEVER_CELLS }, (_, i) => (
+                  <i key={i} className={pips[i] ?? ""} />
+                ))}
+              </span>
+              <b>{text}</b>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }

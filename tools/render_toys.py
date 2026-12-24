@@ -3,6 +3,7 @@
   Blender -b -P tools/render_toys.py -- toy   <폴더> <크기> <샘플> <idle|joy|sad> [동물 ...]
   Blender -b -P tools/render_toys.py -- head  <폴더> <크기> <샘플> <idle|joy|sad> [동물 ...]
   Blender -b -P tools/render_toys.py -- claw  <폴더> <크기> <샘플> [동물 ...]
+    동물 이름 뒤에 +를 붙이면 목도리를 두른 모습을 <동물>+ 이름으로 그린다.
   Blender -b -P tools/render_toys.py -- frame <파일> <크기> <샘플> <on|off>
   Blender -b -P tools/render_toys.py -- pile  <파일> <가로> <세로> <샘플>
   Blender -b -P tools/render_toys.py -- parts <폴더> <크기> <샘플>
@@ -177,7 +178,7 @@ def render_toy(folder, size, samples, pose, names, whole=True):
     """온몸(toy)은 화면 곳곳에, 얼굴(head)은 보드의 블록에 쓴다"""
     for name in names:
         reset()
-        place(figure(name, pose, whole))
+        place(figure(name.rstrip("+"), pose, whole, dressed=name.endswith("+")))
         studio()
         if whole:
             camera((0, -9, 0.3), (0, 0, -0.30), flat=3.7)
@@ -229,7 +230,7 @@ def render_claw(folder, size, samples, names):
             claw_arm(top, wide, 0.98, 0.20)
         else:
             # 집게가 머리를 쥐고 몸은 아래로 늘어진다
-            place(figure(name, "joy"), (0, 0, 1.86), (0.05, 0, -0.10))
+            place(figure(name.rstrip("+"), "joy", dressed=name.endswith("+")), (0, 0, 1.86), (0.05, 0, -0.10))
             top, wide = 2.66, 1.04
             claw_arm(top, wide, 0.90, 1.12)
         studio()

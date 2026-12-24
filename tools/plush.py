@@ -23,6 +23,15 @@ FUR = {
     "panda": ("#fffefb", "#5a565e", "#ffffff", "#ffc4bd"),
     "chick": ("#fff3b0", "#ffd77a", "#fffbe0", "#ffbf90"),
 }
+#        목도리의 두 색
+SCARF = {
+    "puppy": ("#ef5b49", "#fff4e2"),
+    "cat": ("#ffcf4d", "#fff8e6"),
+    "rabbit": ("#58bfae", "#f4fffb"),
+    "bear": ("#3f8f5c", "#fff1d6"),
+    "panda": ("#c9518f", "#ffe3ef"),
+    "chick": ("#3b86c8", "#f4fbff"),
+}
 #       눈의 자리 (x, z)와 크기
 EYES = {
     "puppy": (0.43, -0.13, 0.165),
@@ -158,6 +167,39 @@ def shell(at, scale, turn=(0, 0, 0), power=2.0, bend=None):
     back = np.array(place_at.inverted())
     inside = lambda p: (np.abs((p @ back[:3, :3].T + back[:3, 3]) / scale) ** power).sum(1) < 0.86
     return link("shell", data), inside
+
+
+def ring(z, rx, ry, thick, ribs=46):
+    """목에 두른 뜨개 고리. 코가 만드는 골이 세로로 난다"""
+    mesh = bmesh.new()
+    around, across = ribs * 8, 28
+    rows = []
+    for i in range(around):
+        a = 2 * math.pi * i / around
+        row = []
+        for k in range(across):
+            b = 2 * math.pi * k / across
+            r = thick * (1 + 0.07 * math.cos(a * ribs))
+            out = r * math.cos(b) * 0.92
+            row.append(mesh.verts.new(((rx + out) * math.cos(a), (ry + out) * math.sin(a), z - 0.07 * math.sin(-a) + r * math.sin(b))))
+        rows.append(row)
+    for i in range(around):
+        a, b = rows[i], rows[(i + 1) % around]
+        for k in range(across):
+            n = (k + 1) % across
+            mesh.faces.new((a[k], b[k], b[n], a[n]))
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    data = bpy.data.meshes.new("ring")
+    mesh.to_mesh(data)
+    mesh.free()
+    data.shade_smooth()
+
+    def inside(p):
+        angle = np.arctan2(p[:, 1] / ry, p[:, 0] / rx)
+        far = np.hypot(np.hypot(p[:, 0] - rx * np.cos(angle), p[:, 1] - ry * np.sin(angle)), p[:, 2] - z + 0.07 * np.sin(-angle))
+        return far < thick * 0.86
+
+    return link("ring", data), inside
 
 
 def sew(piece, paint, length=0.030, comb=(0, 0, -0.35), trim=None, hides=True):
@@ -484,6 +526,21 @@ def body(name):
         sew(shell((0.66, 0.28, -1.30), (0.13, 0.13, 0.30), (0, 0.7, 0)), flat(deep))
 
 
+def scarf(name):
+    """줄무늬 목도리. 매듭 하나와 앞으로 늘어진 두 자락"""
+    one, two = (linear(color) for color in SCARF[name])
+    knit = lambda way: lambda p, n: over(flat(one)(p, n), soft((np.sin(way(p)) - 0.25) / 0.3), two)
+    round_ = knit(lambda p: np.arctan2(p[:, 1], p[:, 0]) * 9)
+    sew(ring(-0.80, 0.50, 0.46, 0.155), round_, 0.016)
+    for x, z, lean, tall in ((0.36, -1.20, -0.16, 0.36), (0.17, -1.13, 0.12, 0.29)):
+        tail = shell((x, -0.66, z), (0.135, 0.060, tall), (0.10, lean, 0), 3.2)
+        sew(tail, knit(lambda p, x=x: p[:, 2] * 27 + 1.2), 0.016)
+        low = z - tall * 0.98
+        for k in range(5):
+            sew(shell((x - math.sin(lean) * tall + (k - 2) * 0.054, -0.665, low - 0.03), (0.026, 0.026, 0.075), (0.1, lean, 0)), flat(one), 0.012)
+    sew(shell((0.27, -0.66, -0.84), (0.135, 0.10, 0.125), (0, 0.3, 0), 2.4), flat(one), 0.016)
+
+
 def strands(name, tufts):
     """심은 털을 한 덩어리의 가닥 데이터로 묶는다"""
     points, radii, tints = (np.concatenate(column) for column in zip(*tufts))
@@ -497,7 +554,7 @@ def strands(name, tufts):
     return fur
 
 
-def figure(name, pose="idle", whole=True, density=30000, thick=1.0):
+def figure(name, pose="idle", whole=True, density=30000, thick=1.0, dressed=False):
     """인형 하나를 (몸, 털) 데이터로 만든다. 여러 번 놓아도 데이터는 하나다"""
     sheets.clear()
     trims.clear()
@@ -505,6 +562,8 @@ def figure(name, pose="idle", whole=True, density=30000, thick=1.0):
     head(name, pose)
     if whole:
         body(name)
+    if dressed:
+        scarf(name)
     tufts = [
         grow(sheet, [other[1] for other in sheets if other is not sheet and other[6]], density, thick) for sheet in sheets
     ]

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Art, type ArtName } from "./ArtIcon";
-import { joyImg } from "./art";
-import type { Animal } from "./engine";
+import { ANIMALS, type Animal } from "./engine";
+import { doll } from "./wardrobe";
 import "./prize.css";
 
 export interface Prize {
@@ -16,7 +16,7 @@ const FLYING = 7;
 export function PrizePop({ prize, onDone }: { prize: Prize; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const { art, text } = prize;
-  const animal = art in joyImg ? (art as Animal) : null;
+  const animal = (ANIMALS as readonly string[]).includes(art) ? (art as Animal) : null;
 
   useEffect(() => {
     const timer = window.setTimeout(onDone, 1700);
@@ -54,7 +54,11 @@ export function PrizePop({ prize, onDone }: { prize: Prize; onDone: () => void }
     <div ref={box} className="prize" aria-hidden="true">
       <i className="prize-rays" />
       <div className="prize-body">
-        {animal ? <img src={joyImg[animal]} alt="" /> : <Art name={art as ArtName} size={120} />}
+        {animal ? (
+          <img src={doll("joy", animal)} alt="" />
+        ) : (
+          <Art name={art as ArtName} size={120} />
+        )}
         <strong className="num">{text}</strong>
       </div>
       {art === "star" &&

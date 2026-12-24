@@ -18,7 +18,28 @@ interface VersusOpponent {
   isBot: boolean;
 }
 
+/** 연습 상대의 세기. 내 최근 점수에 rate를 곱한 만큼 낸다 */
+export type RivalLevel = "easy" | "normal" | "hard";
+const LEVELS: Record<
+  RivalLevel,
+  { rate: number; win: number; lose: number; stars: number; label: string }
+> = {
+  easy: { rate: 0.85, win: 14, lose: -12, stars: 6, label: "쉬움" },
+  normal: { rate: 1, win: 24, lose: -14, stars: 12, label: "보통" },
+  hard: { rate: 1.15, win: 38, lose: -14, stars: 20, label: "어려움" },
+};
+
+export interface Rival {
+  level: RivalLevel;
+  label: string;
+  opponent: VersusOpponent;
+  /** 이기면 받는 것 */
+  win: { rp: number; stars: number };
+}
+
 export interface VersusQueueResult {
+  /** 연습 상대와 겨룰 때만 있다 */
+  level?: RivalLevel;
   match: MatchStartResult;
   opponent: VersusOpponent;
   startsAtMs: number;
@@ -39,32 +60,62 @@ export interface VersusFinishResult {
 }
 
 interface StoredVersusSession {
+  level?: RivalLevel;
   matchId: string;
   opponent: VersusOpponent;
   startedAtMs: number;
   startsAtMs: number;
 }
 
-const localBots: VersusOpponent[] = [
-  { id: "bot-momo", nickname: "모모", animal: "rabbit", rp: 980, scoreTarget: 14500, isBot: true },
-  {
-    id: "bot-pang",
-    nickname: "판다킹",
-    animal: "panda",
-    rp: 1120,
-    scoreTarget: 19000,
-    isBot: true,
-  },
-  {
-    id: "bot-bear",
-    nickname: "곰돌장인",
-    animal: "bear",
-    rp: 1320,
-    scoreTarget: 26000,
-    isBot: true,
-  },
-  { id: "bot-chick", nickname: "삐약", animal: "chick", rp: 860, scoreTarget: 10500, isBot: true },
-];
+const RECENT_PREFIX = "ani-pang-recent-scores";
+const RECENT_COUNT = 10;
+/** 아직 한 판도 하지 않은 사람에게 맞춘 점수 */
+const FIRST_SCORE = 40000;
+
+const localBots: Record<RivalLevel, Omit<VersusOpponent, "scoreTarget">> = {
+  easy: { id: "bot-chick", nickname: "삐약", animal: "chick", rp: 860, isBot: true },
+  normal: { id: "bot-momo", nickname: "모모", animal: "rabbit", rp: 1120, isBot: true },
+  hard: { id: "bot-pang", nickname: "판다킹", animal: "panda", rp: 1320, isBot: true },
+};
+
+const recentKey = (profile: PlayerProfile) => `${RECENT_PREFIX}:${profile.uid}`;
+
+function recentScores(profile: PlayerProfile): number[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(recentKey(profile)) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((score) => Number.isFinite(score) && score > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 연습 상대의 세기를 맞출 때 쓰는 최근 점수. 규칙이 다른 월드 판은 넣지 않는다. */
+export function recordRecentScore(profile: PlayerProfile, score: number) {
+  const next = [...recentScores(profile), score].slice(-RECENT_COUNT);
+  localStorage.setItem(recentKey(profile), JSON.stringify(next));
+}
+
+/** 내 실력. 최근 판의 가운데 값이라 한 번 잘한 판에 휘둘리지 않는다. */
+function usualScore(profile: PlayerProfile) {
+  const scores = recentScores(profile).sort((a, b) => a - b);
+  if (scores.length) return (scores[(scores.length - 1) >> 1] + scores[scores.length >> 1]) / 2;
+  return profile.totalPlays ? profile.totalScore / profile.totalPlays : FIRST_SCORE;
+}
+
+/** 고를 수 있는 연습 상대 셋. */
+export function localRivals(profile: PlayerProfile): Rival[] {
+  const usual = usualScore(profile);
+  return (Object.keys(LEVELS) as RivalLevel[]).map((level) => {
+    const { rate, win, stars, label } = LEVELS[level];
+    const scoreTarget = Math.max(3000, Math.round((usual * rate) / 1000) * 1000);
+    return {
+      level,
+      label,
+      opponent: { ...localBots[level], scoreTarget },
+      win: { rp: win, stars },
+    };
+  });
+}
 
 async function callVersusFunction<Input, Output>(name: string, data: Input) {
   if (!isFirebaseConfigured || !useFirebaseFunctions) return null;
@@ -126,22 +177,10 @@ function randomId(prefix: string) {
   return `${prefix}-${id}`;
 }
 
-function localOpponentFor(profile: PlayerProfile): VersusOpponent {
-  const sorted = [...localBots].sort(
-    (a, b) => Math.abs(a.rp - profile.rp) - Math.abs(b.rp - profile.rp),
-  );
-  const bot = sorted[Math.floor(Math.random() * Math.min(3, sorted.length))] || sorted[0];
-  const variance = Math.round((Math.random() - 0.42) * 3600);
-  const scoreTarget = clampInt(
-    Math.max(bot.scoreTarget, profile.bestScore * 0.84) + variance,
-    bot.scoreTarget,
-    3000,
-    9999999,
-  );
-  return { ...bot, scoreTarget };
-}
-
-export async function queueVersus(profile: PlayerProfile): Promise<VersusQueueResult> {
+export async function queueVersus(
+  profile: PlayerProfile,
+  level: RivalLevel = "normal",
+): Promise<VersusQueueResult> {
   if (profile.authMode === "firebase") {
     const result = await callVersusFunction<Record<string, never>, VersusQueueResult>(
       "queueVersus",
@@ -152,8 +191,12 @@ export async function queueVersus(profile: PlayerProfile): Promise<VersusQueueRe
 
   const matchId = randomId("local-versus");
   const startedAtMs = Date.now();
-  const opponent = localOpponentFor(profile);
+  const rival = localRivals(profile).find((item) => item.level === level)!.opponent;
+  // 알려 준 점수에서 조금 흔들려야 끝까지 모른다
+  const scoreTarget = Math.round(rival.scoreTarget * (0.94 + Math.random() * 0.12));
+  const opponent = { ...rival, scoreTarget };
   const session: StoredVersusSession = {
+    level,
     matchId,
     opponent,
     startedAtMs,
@@ -162,6 +205,7 @@ export async function queueVersus(profile: PlayerProfile): Promise<VersusQueueRe
   writeLocalSession(session);
 
   return {
+    level,
     match: {
       matchId,
       mode: "versus",
@@ -193,8 +237,9 @@ export async function finishVersus(
   const score = clampInt(playerScore, 0, 0, 9999999);
   const opponentScore = clampInt(session.opponent.scoreTarget, 0, 0, 9999999);
   const result: VersusOutcome = score >= opponentScore ? "win" : "lose";
-  const rpDelta = result === "win" ? 24 : -14;
-  const stars = result === "win" ? 12 : 3;
+  const prize = LEVELS[session.level ?? "normal"];
+  const rpDelta = prize[result];
+  const stars = result === "win" ? prize.stars : 3;
   const rp = clampInt(profile.rp + rpDelta, profile.rp, 0, 999999);
   const nextProfile: PlayerProfile = {
     ...profile,

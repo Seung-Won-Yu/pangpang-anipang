@@ -1,4 +1,6 @@
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import type { CharacterDexEntry } from "@/lib/liveOps";
+import type { MatchMode } from "@/lib/matchSession";
 import type { Animal } from "./engine";
 import {
   MAX_CHARACTER_LEVEL,
@@ -9,7 +11,15 @@ import {
 
 export const GAME_SECONDS = 60;
 const FEVER_DURATION_MS = 5000;
-export const FEVER_TRIGGER_COMBO = 4;
+/** 피버 칸 수. 셋을 이으면 반 칸, 넷 이상이나 두 줄을 한꺼번에 이으면 두 칸이 찬다 */
+export const FEVER_CELLS = 5;
+export const FEVER_STEP = 0.5;
+export const FEVER_GOOD_STEP = 2;
+/** 잘 고른 매치 하나의 점수. 콤보가 길수록 커진다 */
+export const SKILL_BASE = 900;
+export const SKILL_RATE = 380;
+/** 온라인이 꺼져 있으면 60초 판은 마음껏 한다. 하트는 월드와 대전에만 쓴다 */
+export const needsHeart = (mode: MatchMode) => isFirebaseConfigured || mode !== "rush";
 export const CLAW_GAUGE_PER_CELL = 5;
 export const CLAW_GAUGE_SPECIAL_BONUS = 10;
 export const MAX_CLAWS = 3;
@@ -47,8 +57,7 @@ export function comboPower(combo: number) {
 
 export function comboMilestone(comboValue: number) {
   if (comboValue === 3) return { label: "GOOD COMBO", bonus: 700, color: "#ff7a3d" };
-  if (comboValue === FEVER_TRIGGER_COMBO)
-    return { label: "FEVER BONUS", bonus: 1400, color: "#f2c94c" };
+  if (comboValue === 5) return { label: "NICE COMBO", bonus: 1400, color: "#f2c94c" };
   if (comboValue === 8) return { label: "MEGA COMBO", bonus: 2600, color: "#e64b8a" };
   if (comboValue > 8 && comboValue % 3 === 0)
     return { label: "COMBO BONUS", bonus: 1800, color: "#e64b8a" };
@@ -186,7 +195,7 @@ const missionPool: Mission[] = [
     id: "fever-2",
     label: "FEVER",
     title: "피버 2회 발동",
-    detail: "4콤보를 채워 피버를 두 번 켜보세요.",
+    detail: "네 마리 이상 이어 피버를 두 번 켜보세요.",
     metric: "feverCount",
     goal: 2,
     bonus: 4000,
@@ -253,9 +262,10 @@ export const onboardingSteps: OnboardingStep[] = [
     tips: ["다른 블록이 터지는 동안에도 계속 밀 수 있어요"],
   },
   {
-    title: "콤보를 이어 가세요",
-    detail: "4콤보가 되면 5초 동안 피버예요. 점수가 두 배가 되고 둘레 블록까지 함께 터져요.",
-    tips: ["콤보 막대가 다 줄기 전에 다음 매치를 만드세요"],
+    title: "길게 이을 곳을 찾으세요",
+    detail:
+      "넷 이상 이으면 점수가 크고 피버도 네 배 빨리 차요. 피버 동안은 점수가 두 배, 둘레 블록까지 함께 터져요.",
+    tips: ["콤보 막대가 다 줄기 전에 이으면 점수가 점점 커져요"],
   },
   {
     title: "특수 블록을 만드세요",
@@ -302,9 +312,9 @@ export interface RunPerk {
   /** 집게 게이지가 차는 배수 */
   clawCharge: number;
   feverMs: number;
-  /** 콤보 하나에 차는 피버 */
+  /** 피버가 차는 배수 */
   feverCharge: number;
-  /** 콤보 하나에 피버가 한 번 더 찰 확률 */
+  /** 매치 하나에 피버가 한 번 더 찰 확률 */
   feverLuck: number;
   /** 코인 블록 하나의 점수 */
   coinValue: number;
@@ -348,7 +358,7 @@ const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
   cat: {
     label: "콤보를 잇는 시간",
     value: (step) => percent(1 + 0.01 * step),
-    perk: (step) => ({ note: "콤보가 2부터 시작해요", startCombo: 1, comboSpan: 1 + 0.01 * step }),
+    perk: (step) => ({ note: "콤보가 3부터 시작해요", startCombo: 2, comboSpan: 1 + 0.01 * step }),
   },
   rabbit: {
     label: "4개를 이으면 캡슐",
@@ -362,10 +372,10 @@ const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
   },
   panda: {
     label: "피버 시간",
-    value: (step) => seconds(FEVER_DURATION_MS + 2000 + 100 * step),
+    value: (step) => seconds(FEVER_DURATION_MS + 1500 + 100 * step),
     perk: (step) => ({
       note: "피버가 더 오래 이어져요",
-      feverMs: FEVER_DURATION_MS + 2000 + 100 * step,
+      feverMs: FEVER_DURATION_MS + 1500 + 100 * step,
     }),
   },
   chick: {
@@ -373,7 +383,7 @@ const PERK_GROWTH: Record<CharacterId, PerkGrowth> = {
     value: (step) => percent(0.03 * step),
     perk: (step) => ({
       note: "피버가 더 빨리 차요",
-      feverCharge: 1.5,
+      feverCharge: 1.35,
       feverLuck: 0.03 * step,
     }),
   },

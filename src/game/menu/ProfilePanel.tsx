@@ -1,3 +1,4 @@
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import type { PlayerProfile, PlayerStats } from "@/lib/player";
 import { Item, Pose, Layout, Group, Fact, Meter } from "./parts";
 import { submit } from "./submit";
@@ -51,7 +52,7 @@ export function ProfilePanel({
           calm
           animal={stats.mainCharacter}
           title={stats.nickname}
-          note={`${accountProviderLabels[stats.authProvider] ?? "게스트"} · ${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
+          note={`${isFirebaseConfigured ? `${accountProviderLabels[stats.authProvider] ?? "게스트"} · ` : ""}${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
         />
       }
     >

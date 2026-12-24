@@ -37,6 +37,10 @@
 .tabs button:active .art {
   transform: scale(0.88);
 }
+.tabs .dot {
+  top: 0;
+  right: calc(50% - 28px);
+}
 /* 지금 화면: 산호색 방석이 솟고 그림이 그 위로 올라온다 */
 .tabs [aria-current] {
   color: #fff;

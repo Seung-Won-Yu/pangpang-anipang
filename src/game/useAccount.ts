@@ -64,7 +64,7 @@ export function useAccount({
   /** 끝나면 job이 돌려준 말로 알린다. 하는 동안 다른 단추는 잠근다. */
   const run = async (job: (player: PlayerProfile) => Promise<string>, failed: string) => {
     if (!player) {
-      setMessage("계정 정보를 준비 중이에요.");
+      setMessage("기록을 불러오고 있어요.");
       return;
     }
     setBusy(true);
@@ -144,13 +144,13 @@ export function useAccount({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      return "계정 데이터 내보내기를 준비했어요.";
-    }, "계정 데이터 내보내기에 실패했어요.");
+      return "기록 파일을 내려받았어요.";
+    }, "기록 파일을 만들지 못했어요.");
 
   const remove = () => {
     if (!deleteArmed) {
       setDeleteArmed(true);
-      setMessage("계정과 저장 데이터를 삭제하려면 한 번 더 눌러주세요.");
+      setMessage("별, 레벨, 인형, 최고 기록이 모두 지워져요. 지우려면 한 번 더 눌러 주세요.");
       return;
     }
     void run(async (me) => {

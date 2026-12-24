@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { canClaimDoll } from "@/lib/dolls";
 import { sanitizeNickname } from "@/lib/leaderboard";
-import { openCharacters } from "@/lib/liveOps";
+import { needsStageHelp, openCharacters, recordStageTry } from "@/lib/liveOps";
 import {
   createSeededRandom,
   startMatch,
@@ -25,9 +26,15 @@ import {
   type PlayerStats,
 } from "@/lib/player";
 import { logTelemetryEvent } from "@/lib/telemetry";
-import { queueVersus, type VersusFinishResult, type VersusQueueResult } from "@/lib/versus";
+import {
+  localRivals,
+  queueVersus,
+  type RivalLevel,
+  type VersusFinishResult,
+  type VersusQueueResult,
+} from "@/lib/versus";
 import emptyClaw from "@/assets/claw/empty.webp";
-import { TILE_SIZES, bodyImg, clawImg, tileImg } from "./art";
+import { TILE_SIZES, tileImg } from "./art";
 import { FRAME_SET, FRAME_SIZES } from "./Board";
 import { Drapes } from "./Drapes";
 import { ANIMALS, type Animal } from "./engine";
@@ -51,6 +58,7 @@ import {
   levelProgressPercent,
   loadPace,
   loadProgress,
+  needsHeart,
   normalizeProgress,
   onboardingSteps,
   pickDailyQuest,
@@ -73,6 +81,7 @@ import { useBack } from "./useBack";
 import { useRanking } from "./useRanking";
 import { useRewards } from "./useRewards";
 import { useSocial } from "./useSocial";
+import { doll } from "./wardrobe";
 
 const loadPanels = () => import("./panels");
 const LobbyMetaScreen = lazy(() => loadPanels().then((m) => ({ default: m.LobbyMetaScreen })));
@@ -91,19 +100,21 @@ interface Finished {
   stage: StageResult | null;
   /** 이 판으로 새로 만난 동물의 이름 */
   opened: string[];
+  /** 이 판으로 모으기 선물을 받을 수 있게 된 동물 */
+  gathered: Animal[];
 }
 
 /** 첫 화면을 띄운 뒤 한가할 때 보드 그림과 메뉴 화면을 받아 둔다. */
 function warmUp(buddy: Animal) {
   // 못 받아도 게임은 되고, 화면을 열 때 다시 받는다
   void Promise.allSettled([loadPanels(), loadSheets()]);
-  new Image().src = bodyImg[buddy];
+  new Image().src = doll("body", buddy);
   const frame = new Image();
   frame.sizes = FRAME_SIZES;
   frame.srcset = FRAME_SET;
   new Image().src = emptyClaw;
   for (const animal of ANIMALS) {
-    new Image().src = clawImg[animal];
+    new Image().src = doll("claw", animal);
     const image = new Image();
     image.sizes = TILE_SIZES;
     image.srcset = tileImg[animal].srcSet;
@@ -334,7 +345,8 @@ export default function Game() {
         const fresh = await ensurePlayer(nickname);
         applyProfile(fresh);
         setBest(fresh.bestScore);
-        setHeartMessage("새 게스트 계정을 준비했어요.");
+        localStorage.removeItem(BEST_KEY);
+        setHeartMessage("처음부터 새로 시작해요.");
       } finally {
         setPlayerLoading(false);
       }
@@ -371,17 +383,21 @@ export default function Game() {
     });
   };
 
-  const startGame = async (mode: MatchMode = "rush", stage: number | null = null) => {
+  const startGame = async (
+    mode: MatchMode = "rush",
+    stage: number | null = null,
+    level?: RivalLevel,
+  ) => {
     if (startingRef.current) return;
     if (playerLoading) {
-      setHeartMessage("계정 정보를 준비 중이에요.");
+      setHeartMessage("기록을 불러오고 있어요.");
       return;
     }
     unlockSound();
     startingRef.current = true;
     setStarting(true);
     try {
-      const next = await prepareRun(mode, stage);
+      const next = await prepareRun(mode, stage, level);
       if (!next) return;
       run?.rush.destroy();
       setRun(next);
@@ -395,11 +411,15 @@ export default function Game() {
     }
   };
 
-  /** 하트를 쓰고 매치를 연다. 시작하지 못하면 이유를 남기고 null을 돌려준다. */
-  const prepareRun = async (mode: MatchMode, stage: number | null): Promise<Run | null> => {
+  /** 하트가 드는 판이면 하트를 쓰고 매치를 연다. 시작하지 못하면 이유를 남기고 null을 돌려준다. */
+  const prepareRun = async (
+    mode: MatchMode,
+    stage: number | null,
+    level?: RivalLevel,
+  ): Promise<Run | null> => {
     const cleanName = savePlayerName();
     if (!player) {
-      setHeartMessage("계정 정보를 다시 불러오는 중이에요.");
+      setHeartMessage("기록을 다시 불러오고 있어요.");
       setPlayerLoading(true);
       setPlayer(await ensurePlayer(cleanName));
       setPlayerLoading(false);
@@ -408,7 +428,8 @@ export default function Game() {
 
     let paid: Awaited<ReturnType<typeof spendHeart>>;
     try {
-      paid = await spendHeart(recoverHearts({ ...player, nickname: cleanName }));
+      const ready = recoverHearts({ ...player, nickname: cleanName });
+      paid = needsHeart(mode) ? await spendHeart(ready) : { spent: true, profile: ready };
     } catch (error) {
       setHeartMessage(error instanceof Error ? error.message : "하트를 사용할 수 없어요.");
       return null;
@@ -423,7 +444,7 @@ export default function Game() {
     let match: MatchStartResult;
     try {
       if (mode === "versus") {
-        versus = await queueVersus(paid.profile);
+        versus = await queueVersus(paid.profile, level);
         match = versus.match;
       } else {
         match = await startMatch({
@@ -433,7 +454,7 @@ export default function Game() {
         });
       }
     } catch (error) {
-      setPlayer(await refundHeart(paid.profile).catch(() => paid.profile));
+      if (needsHeart(mode)) setPlayer(await refundHeart(paid.profile).catch(() => paid.profile));
       setHeartMessage(error instanceof Error ? error.message : "매치를 시작하지 못했어요.");
       return null;
     }
@@ -443,6 +464,7 @@ export default function Game() {
     setHeartMessage("");
     const replay: ReplayMove[] = [];
     const target = versus?.opponent.scoreTarget ?? null;
+    const help = Boolean(stage && needsStageHelp(paid.profile, stage));
     const rush = new Rush({
       random: createSeededRandom(match.seed),
       mission: pickMission(progress),
@@ -460,11 +482,13 @@ export default function Game() {
       onMove: ([r, c], dir) =>
         replay.push({ r, c, dir, t: Math.max(0, Date.now() - match.startedAtMs) }),
       onEnd: (result) => liveRef.current.finish(result),
-      ...stageSetup(stage, runPerk(mainAnimal, paid.profile.characterLevels[mainAnimal])),
+      ...stageSetup(stage, runPerk(mainAnimal, paid.profile.characterLevels[mainAnimal]), help),
+      // 처음 몇 판은 밀 곳을 일찍 알려 준다
+      hintMs: paid.profile.totalPlays < 3 ? 3200 : undefined,
       owned: paid.profile.inventory,
       onSpend: (kind) => liveRef.current.spend(kind),
     });
-    return { rush, match, versus, stage, replay };
+    return { rush, match, versus, stage, help, replay };
   };
 
   /** 가진 도움 아이템을 썼다. 판을 그만두거나 새로고침해도 되돌아오지 않게 바로 저장한다. */
@@ -511,12 +535,14 @@ export default function Game() {
       previousBest: best,
       reward: reward.summary,
       opened: [],
+      gathered: [],
       stage: stage
         ? {
             stage,
             stars,
             before: rewards.stages?.stars[String(stage)] ?? 0,
             next: stars > 0 ? Math.min(STAGE_COUNT, stage + 1) : stage,
+            help: Boolean(player && score > 0 && recordStageTry(player, stage, stars > 0)),
           }
         : null,
     });
@@ -549,6 +575,7 @@ export default function Game() {
           versus: setVersusResult,
           stages: rewards.setStages,
           opened: (opened) => setFinished((last) => last && { ...last, opened }),
+          gathered: (gathered) => setFinished((last) => last && { ...last, gathered }),
         },
       );
       setRankingMessage(message);
@@ -567,13 +594,14 @@ export default function Game() {
   const share = async () => {
     if (!finished) return;
     const { score, maxCombo } = finished.result;
-    const text = `말랑에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요!`;
+    const text = `말랑에서 ${formatNumber(score)}점, 최대 ${maxCombo}콤보를 냈어요! 같이 뽑아요.`;
+    const url = `${window.location.origin}${window.location.pathname}`;
     if (navigator.share) {
-      await navigator.share({ title: "말랑", text }).catch(() => {});
+      await navigator.share({ title: "말랑", text, url }).catch(() => {});
       return;
     }
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(`${text}\n${url}`);
       setRankingMessage("결과를 복사했어요. 원하는 곳에 붙여 넣으세요.");
     } catch {
       setRankingMessage("이 브라우저에서는 공유할 수 없어요.");
@@ -584,7 +612,10 @@ export default function Game() {
   const nextHeartAt = activePlayer ? getNextHeartAt(activePlayer) : null;
   const heartWait = nextHeartAt ? formatHeartWait(nextHeartAt - heartTick) : null;
   const hearts = activePlayer?.hearts ?? 0;
-  const canStart = !playerLoading && !starting && !saving && hearts > 0;
+  const idle = !playerLoading && !starting && !saving;
+  const canStart = idle && hearts > 0;
+  const canPlay = (mode: MatchMode) => (needsHeart(mode) ? canStart : idle);
+  const rivals = useMemo(() => (player ? localRivals(player) : []), [player]);
 
   const rankingSheet = ranking.open && (
     <Suspense>
@@ -619,6 +650,18 @@ export default function Game() {
     },
   );
 
+  /** 받을 보상이 있는 화면 */
+  const alerts = {
+    daily:
+      rewards.checkin?.claimedToday === false ||
+      rewards.weekly?.missions.some((item) => item.completed && !item.claimed),
+    pass: rewards.pass?.tiers.some(
+      (tier) =>
+        tier.unlocked && (!tier.claimed.free || (rewards.pass?.premium && !tier.claimed.premium)),
+    ),
+    collection: ANIMALS.some((animal) => rewards.dolls && canClaimDoll(rewards.dolls, animal)),
+  };
+
   const drapes = scenes > 0 && <Drapes key={scenes} />;
 
   if (phase === "playing" && run) {
@@ -630,6 +673,7 @@ export default function Game() {
           buddy={mainCharacter}
           best={best}
           stage={run.stage}
+          help={run.help}
           rival={run.versus?.opponent.nickname ?? null}
           onQuit={showStart}
         />
@@ -646,17 +690,19 @@ export default function Game() {
           previousBest={finished.previousBest}
           reward={finished.reward}
           opened={finished.opened}
+          gathered={finished.gathered}
           progress={progress}
           mainCharacter={mainCharacter}
           hearts={hearts}
           heartWait={heartWait}
-          canReplay={canStart}
+          costsHeart={needsHeart(run?.match.mode ?? "rush")}
+          canReplay={canPlay(run?.match.mode ?? "rush")}
           saving={saving}
           stage={finished.stage}
           versus={run?.versus ?? null}
           versusResult={versusResult}
           rankingMessage={heartMessage || rankingMessage}
-          onReplay={() => void startGame(run?.match.mode, finished.stage?.next)}
+          onReplay={() => void startGame(run?.match.mode, finished.stage?.next, run?.versus?.level)}
           onLobby={showStart}
           onRanking={ranking.show}
           onShare={() => void share()}
@@ -685,20 +731,11 @@ export default function Game() {
             stars: dailyQuest.rewardStars,
             streak: progress.streak,
           }}
-          alerts={{
-            daily:
-              rewards.checkin?.claimedToday === false ||
-              rewards.weekly?.missions.some((item) => item.completed && !item.claimed),
-            pass: rewards.pass?.tiers.some(
-              (tier) =>
-                tier.unlocked &&
-                (!tier.claimed.free || (rewards.pass?.premium && !tier.claimed.premium)),
-            ),
-          }}
+          alerts={alerts}
           message={heartMessage}
           focusOn={lobbyFocus}
           loading={playerLoading}
-          canStart={canStart}
+          canStart={canPlay("rush")}
           onStart={() => void startGame()}
           onOpen={openRoute}
           onRanking={ranking.show}
@@ -726,6 +763,7 @@ export default function Game() {
               profileStats={profileStats ?? (activePlayer && buildPlayerStats(activePlayer))}
               profileStatsLoading={profileStatsLoading}
               social={social}
+              rivals={rivals}
               versusStarting={starting}
               canStart={canStart}
               onBack={closeMeta}
@@ -734,10 +772,10 @@ export default function Game() {
               onNicknameChange={setNickname}
               onSaveNickname={handleSaveNickname}
               onOpenShop={() => openRoute("shop")}
-              onStartVersus={() => void startGame("versus")}
+              onStartVersus={(level) => void startGame("versus", null, level)}
             />
           </Suspense>
-          <TabBar current={lobbyRoute} onOpen={openRoute} />
+          <TabBar current={lobbyRoute} alerts={alerts} onOpen={openRoute} />
         </main>
       )}
       {prize && <PrizePop key={prize.id} prize={prize} onDone={hidePrize} />}

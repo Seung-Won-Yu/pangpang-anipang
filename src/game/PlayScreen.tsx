@@ -5,19 +5,19 @@ import ivoryButton from "@/assets/button/ivory.webp";
 import redButton from "@/assets/button/red.webp";
 import yellowButton from "@/assets/button/yellow.webp";
 import { Art, type ArtName } from "./ArtIcon";
-import { bodyImg, joyImg, sadImg } from "./art";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
 import { stageGoals, stageOf } from "./goals";
 import { Icon } from "./icons";
 import type { Rush } from "./rush";
-import { type BoosterKey, FEVER_TRIGGER_COMBO, MAX_CLAWS, formatNumber, josa } from "./rules";
+import { type BoosterKey, FEVER_CELLS, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
 import { playMusic } from "./music";
 import { PrefSwitches } from "./PrefSwitches";
 import { usePref } from "./prefs";
 import { sfx, unlockSound } from "./sound";
 import { useHud } from "./useHud";
+import { doll } from "./wardrobe";
 import "./play.css";
 
 const boosters: { key: BoosterKey; art: ArtName; label: string; push: string }[] = [
@@ -32,6 +32,7 @@ export const PlayScreen = memo(function PlayScreen({
   rush,
   best,
   stage,
+  help,
   rival,
   buddy,
   onQuit,
@@ -41,6 +42,8 @@ export const PlayScreen = memo(function PlayScreen({
   best: number;
   /** 도전 중인 월드 스테이지 */
   stage: number | null;
+  /** 여러 번 놓쳐서 캡슐 하나를 더 넣은 판인지 */
+  help: boolean;
   /** 대전 상대의 이름 */
   rival: string | null;
   onQuit: () => void;
@@ -103,7 +106,7 @@ export const PlayScreen = memo(function PlayScreen({
         <div className="play-board">
           <Buddy rush={rush} animal={buddy} />
           <Board rush={rush} />
-          {stage && <StageCard rush={rush} stage={stage} />}
+          {stage && <StageCard rush={rush} stage={stage} help={help} />}
           <Announcer rush={rush} rival={rival} />
           <PauseSheet rush={rush} back={stage ? "월드" : "로비"} onQuit={onQuit} />
         </div>
@@ -281,9 +284,9 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
   return (
     <div className={`buddy ${fever ? "dance" : ""}`} aria-hidden="true">
       <div ref={ref} data-mood={fever ? "joy" : mood}>
-        <img src={bodyImg[animal]} alt="" draggable={false} />
-        <img src={joyImg[animal]} alt="" draggable={false} />
-        <img src={sadImg[animal]} alt="" draggable={false} />
+        <img src={doll("body", animal)} alt="" draggable={false} />
+        <img src={doll("joy", animal)} alt="" draggable={false} />
+        <img src={doll("sad", animal)} alt="" draggable={false} />
       </div>
     </div>
   );
@@ -365,10 +368,11 @@ function ComboRow({ rush }: { rush: Rush }) {
         ) : (
           <div
             className="pips"
-            aria-label={`피버까지 ${Math.ceil((FEVER_TRIGGER_COMBO - charge) / rush.perk.feverCharge)}콤보`}
+            role="img"
+            aria-label={`피버 ${FEVER_CELLS}칸 중 ${Math.floor(charge)}칸`}
           >
-            {Array.from({ length: FEVER_TRIGGER_COMBO }, (_, i) => (
-              <i key={i} className={i < charge ? "on" : ""} />
+            {Array.from({ length: FEVER_CELLS }, (_, i) => (
+              <i key={i} className={i + 1 <= charge ? "on" : i < charge ? "half" : ""} />
             ))}
           </div>
         )}
@@ -444,12 +448,12 @@ function Boosters({ rush }: { rush: Rush }) {
 }
 
 /** 판이 열리는 동안 이 기계가 어떻게 다른지 알려 준다. */
-function StageCard({ rush, stage }: { rush: Rush; stage: number }) {
+function StageCard({ rush, stage, help }: { rush: Rush; stage: number; help: boolean }) {
   const waiting = useHud(rush, (hud) => hud.phase === "ready");
   return (
     <p className="stage-card cushion" data-on={waiting}>
       <b className="num">스테이지 {stage}</b>
-      {stageOf(stage).note}
+      {help ? "캡슐 하나를 더 넣어 뒀어요" : stageOf(stage).note}
     </p>
   );
 }

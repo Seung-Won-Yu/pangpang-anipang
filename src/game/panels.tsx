@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
+import { ownedCloths } from "@/lib/dolls";
 import type { PlayerProfile, PlayerStats } from "@/lib/player";
+import type { Rival, RivalLevel } from "@/lib/versus";
 import { Art } from "./ArtIcon";
 import { RollingNumber } from "./PlayScreen";
 import type { Animal } from "./engine";
@@ -13,6 +15,7 @@ import { SocialPanel } from "./menu/SocialPanel";
 import { WorldPanel } from "./menu/WorldPanel";
 import { type Notice, Toast } from "./menu/parts";
 import { formatNumber, type LobbyRoute } from "./rules";
+import { SOCIAL_LABEL } from "./tabs";
 import type { Rewards } from "./useRewards";
 import type { Social } from "./useSocial";
 import "./panels.css";
@@ -24,7 +27,7 @@ const TITLE: Record<Exclude<LobbyRoute, "home">, string> = {
   pass: "패스",
   shop: "상점",
   collection: "도감",
-  social: "친구",
+  social: SOCIAL_LABEL,
 };
 
 export function LobbyMetaScreen({
@@ -38,6 +41,7 @@ export function LobbyMetaScreen({
   profileStats,
   profileStatsLoading,
   social,
+  rivals,
   versusStarting,
   notice,
   canStart,
@@ -59,6 +63,7 @@ export function LobbyMetaScreen({
   profileStats: PlayerStats | null;
   profileStatsLoading: boolean;
   social: Social;
+  rivals: Rival[];
   versusStarting: boolean;
   notice: Notice;
   canStart: boolean;
@@ -68,7 +73,7 @@ export function LobbyMetaScreen({
   onNicknameChange: (value: string) => void;
   onSaveNickname: () => void;
   onOpenShop: () => void;
-  onStartVersus: () => void;
+  onStartVersus: (level?: RivalLevel) => void;
 }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -149,6 +154,7 @@ export function LobbyMetaScreen({
           {route === "social" && (
             <SocialPanel
               social={social}
+              rivals={rivals}
               currentUserId={player?.uid ?? ""}
               mainCharacter={mainCharacter}
               hearts={hearts}
@@ -158,14 +164,20 @@ export function LobbyMetaScreen({
               onStartVersus={onStartVersus}
             />
           )}
-          {route === "collection" && rewards.dex.length > 0 && (
+          {route === "collection" && player && rewards.dolls && rewards.dex.length > 0 && (
             <CollectionPanel
+              dolls={rewards.dolls}
+              cloths={ownedCloths(rewards.dolls, player)}
               characters={rewards.dex}
               pass={rewards.pass}
               mainCharacter={mainCharacter}
               stars={stars}
               onSetMainCharacter={(animal) => void rewards.chooseMain(animal)}
               onLevelUpCharacter={(character) => void rewards.levelUp(character)}
+              onClaimGathered={(animal) => void rewards.claimGathered(animal)}
+              onPickCloth={rewards.pickCloth}
+              onChangeOutfit={rewards.changeOutfit}
+              onNotify={onNotify}
             />
           )}
         </div>

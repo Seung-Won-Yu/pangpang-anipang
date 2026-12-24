@@ -1,11 +1,23 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import {
+  canClaimDoll,
+  dollStep,
+  hasOutfit,
+  todayDoll,
+  type ClothId,
+  type DollShelf,
+} from "@/lib/dolls";
+import { isFirebaseConfigured } from "@/lib/firebaseConfig";
 import type { CharacterDexEntry, SeasonPassStatus } from "@/lib/liveOps";
 import { MAX_CHARACTER_LEVEL, type CharacterId } from "@/lib/player";
-import { bodyImg, capsuleImg, tileImg } from "../art";
-import type { Animal } from "../engine";
+import { capsuleImg, tileImg } from "../art";
+import { ANIMALS, type Animal } from "../engine";
 import { Icon } from "../icons";
-import { Stars, Layout, Meter } from "./parts";
+import { Group, Item, Stars, Layout, Meter } from "./parts";
 import { characterLevelCost, formatNumber, perkGrowth } from "../rules";
+import { doll, patchImg, scarfImg } from "../wardrobe";
+
+const CLOTHS: ClothId[] = ["plain", ...ANIMALS, "gold"];
 
 const RARITY: Record<CharacterDexEntry["rarity"], string> = {
   COMMON: "일반",
@@ -20,6 +32,12 @@ export function CollectionPanel({
   stars,
   onSetMainCharacter,
   onLevelUpCharacter,
+  dolls,
+  cloths,
+  onClaimGathered,
+  onPickCloth,
+  onChangeOutfit,
+  onNotify,
 }: {
   characters: CharacterDexEntry[];
   pass: SeasonPassStatus | null;
@@ -27,6 +45,13 @@ export function CollectionPanel({
   stars: number;
   onSetMainCharacter: (animal: CharacterId) => void;
   onLevelUpCharacter: (character: CharacterDexEntry) => void;
+  dolls: DollShelf;
+  /** 가진 판 천 */
+  cloths: ClothId[];
+  onClaimGathered: (animal: CharacterId) => void;
+  onPickCloth: (cloth: ClothId) => void;
+  onChangeOutfit: (animal: CharacterId) => void;
+  onNotify: (text: string) => void;
 }) {
   const [index, setIndex] = useState(() =>
     Math.max(
@@ -69,7 +94,19 @@ export function CollectionPanel({
   const growth = perkGrowth(character.animal, character.level);
   const topLevel = character.level >= MAX_CHARACTER_LEVEL;
   const { unlock } = character;
-  const passTier = pass?.tiers.find((tier) => tier.premium.character === character.animal);
+  const passTier =
+    isFirebaseConfigured &&
+    pass?.tiers.find((tier) => tier.premium?.character === character.animal);
+  const { animal, name } = character;
+  const lucky = todayDoll();
+  const count = dolls.counts[animal];
+  const step = dollStep(dolls.claimed[animal]);
+  const nameOf = (cloth: ClothId) =>
+    cloth === "plain"
+      ? "바다 천"
+      : cloth === "gold"
+        ? "금빛 천"
+        : `${characters.find((item) => item.animal === cloth)?.name} 천`;
 
   return (
     <Layout
@@ -88,7 +125,7 @@ export function CollectionPanel({
             {characters.map((item) => (
               <div key={item.animal} className={item.unlocked ? "" : "locked"}>
                 <img
-                  src={(item.unlocked ? bodyImg : capsuleImg)[item.animal]}
+                  src={item.unlocked ? doll("body", item.animal) : capsuleImg[item.animal]}
                   alt=""
                   loading={item === character ? "eager" : "lazy"}
                   draggable={false}
@@ -112,10 +149,55 @@ export function CollectionPanel({
             >
               <img {...tileImg[item.animal]} sizes="64px" alt="" draggable={false} />
               {!item.unlocked && <Icon name="lock" size={16} />}
+              {canClaimDoll(dolls, item.animal) && (
+                <i className="dot" role="img" aria-label="받을 선물 있음" />
+              )}
             </button>
           </li>
         ))}
       </ul>
+
+      <Group
+        title={`뽑은 ${name}`}
+        note={animal === lucky ? "오늘은 두 배로 세요" : `${formatNumber(count)}개`}
+      >
+        <div className="row">
+          {step.stars ? (
+            <Item kind="star" />
+          ) : (
+            <img
+              className={step.cloth ? "patch" : "patch bare"}
+              src={step.cloth ? patchImg(animal) : scarfImg(animal)}
+              alt=""
+              draggable={false}
+            />
+          )}
+          <div className="row-text">
+            <strong>
+              {step.stars ? `별 ${step.stars}개` : step.cloth ? `${name} 천` : `${name} 목도리`}
+            </strong>
+            <Meter value={count / step.goal} label={`${formatNumber(step.goal)}개 모으기`} />
+            <small className="num">
+              {formatNumber(count)} / {formatNumber(step.goal)}
+            </small>
+          </div>
+          {canClaimDoll(dolls, animal) && (
+            <button type="button" className="btn-small" onClick={() => onClaimGathered(animal)}>
+              받기
+            </button>
+          )}
+        </div>
+        {hasOutfit(dolls, animal) && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onChangeOutfit(animal)}
+            aria-pressed={dolls.dressed.includes(animal)}
+          >
+            {dolls.dressed.includes(animal) ? "목도리 벗기" : "목도리 두르기"}
+          </button>
+        )}
+      </Group>
 
       <div className={`group collection-card ${character.unlocked ? "" : "locked"}`}>
         <div className="group-head">
@@ -183,6 +265,36 @@ export function CollectionPanel({
           )}
         </div>
       )}
+
+      <Group title="판에 까는 천" note={nameOf(dolls.cloth)}>
+        <ul className="cloths">
+          {CLOTHS.map((cloth) => {
+            const owned = cloths.includes(cloth);
+            return (
+              <li key={cloth}>
+                <button
+                  type="button"
+                  className={owned ? "" : "locked"}
+                  aria-label={`${nameOf(cloth)}${owned ? "" : ", 잠김"}`}
+                  aria-pressed={cloth === dolls.cloth}
+                  onClick={() =>
+                    owned
+                      ? onPickCloth(cloth)
+                      : onNotify(
+                          cloth === "gold"
+                            ? "시즌 패스 30단계에서 얻어요."
+                            : `${nameOf(cloth).slice(0, -2)} 500개를 모으면 얻어요.`,
+                        )
+                  }
+                >
+                  <img src={patchImg(cloth)} alt="" draggable={false} />
+                  {!owned && <Icon name="lock" size={16} />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Group>
     </Layout>
   );
 }

@@ -11,7 +11,7 @@ import {
 import frame1140 from "@/assets/machine/frame-1140.webp";
 import frame1600 from "@/assets/machine/frame-1600.webp";
 import emptyClaw from "@/assets/claw/empty.webp";
-import { TILE_SIZES, clawImg, tileImg } from "./art";
+import { TILE_SIZES, tileImg } from "./art";
 import { Bulbs } from "./Bulbs";
 import { Burst } from "./burst";
 import { type Animal, COLS, ROWS, type Special } from "./engine";
@@ -29,6 +29,7 @@ import { formatNumber } from "./rules";
 import { vibrate } from "./prefs";
 import { sfx } from "./sound";
 import { useHud } from "./useHud";
+import { doll, matImg, useLook } from "./wardrobe";
 
 const SWAP_EASE = "cubic-bezier(0.25, 0.8, 0.35, 1)";
 /** y = x² 를 그대로 옮긴 곡선. 엔진의 낙하식과 같아야 도중에 목적지가 바뀌어도 이어진다. */
@@ -63,6 +64,7 @@ export function Board({ rush }: { rush: Rush }) {
   const hint = useHud(rush, (hud) => hud.hint);
   const fever = useHud(rush, (hud) => hud.fever);
   const aiming = useHud(rush, (hud) => hud.aiming);
+  const mat = matImg(useLook().cloth);
   const [cursor, setCursor] = useState<{ r: number; c: number; held: boolean } | null>(null);
 
   const boardRef = useRef<HTMLDivElement>(null);
@@ -107,7 +109,7 @@ export function Board({ rush }: { rush: Rush }) {
         { duration: SWEEP_MS * ROWS, delay, easing: "linear", fill: "both" },
       );
       down.onfinish = () => {
-        image.src = clawImg[catches];
+        image.src = doll("claw", catches);
         arm.animate(
           [{ transform: "translate(-50%, 0)" }, { transform: "translate(-50%, -104%)" }],
           { duration: 520, delay: 70, easing: "cubic-bezier(0.5, 0, 0.7, 0.6)", fill: "both" },
@@ -304,8 +306,8 @@ export function Board({ rush }: { rush: Rush }) {
     <div className={`board-frame ${fever ? "fever" : ""} ${aiming ? "aiming" : ""}`}>
       <img
         className="board-art"
-        src={frame1140}
-        srcSet={FRAME_SET}
+        src={mat ?? frame1140}
+        srcSet={mat ? undefined : FRAME_SET}
         sizes={FRAME_SIZES}
         alt=""
         draggable={false}

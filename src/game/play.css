@@ -146,7 +146,7 @@
 .fever-meter .bar i {
   transform-origin: 100% 50%;
 }
-/* 피버까지 남은 콤보도 전구로 센다 */
+/* 피버까지 남은 칸도 전구로 센다. 셋을 이으면 반쪽, 길게 이으면 두 개가 켜진다 */
 .pips {
   display: flex;
   justify-content: flex-end;
@@ -158,6 +158,9 @@
   border-radius: 50%;
   background: rgb(29 86 116 / 0.35);
   transition: background 0.15s;
+}
+.pips i.half {
+  background-image: linear-gradient(90deg, #ffc94f 50%, transparent 50%);
 }
 .pips i.on {
   background: radial-gradient(circle at 42% 36%, #fffbe2, #ffe07a 50%, #ffb936);

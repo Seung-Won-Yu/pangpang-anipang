@@ -630,6 +630,9 @@ export async function deletePlayerAccount(profile: PlayerProfile) {
 
   localStorage.removeItem(LOCAL_PLAYER_KEY);
   localStorage.removeItem(LOCAL_UID_KEY);
+  // 모은 인형, 미션, 시즌처럼 이 사람 이름표가 붙은 기록도 함께 지운다
+  for (const key of Object.keys(localStorage))
+    if (key.endsWith(`:${profile.uid}`)) localStorage.removeItem(key);
   return true;
 }
 

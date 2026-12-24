@@ -14,7 +14,9 @@ const LOCAL_MISSION_PREFIX = "ani-pang-daily-mission";
 const LOCAL_WEEKLY_MISSION_PREFIX = "ani-pang-weekly-mission";
 const LOCAL_STAGE_PREFIX = "ani-pang-stage-progress";
 const LOCAL_PASS_PREFIX = "ani-pang-season-pass";
-const PASS_XP_PER_LEVEL = 500;
+const PASS_XP_PER_LEVEL = 1500;
+/** 달마다 시즌이 바뀌기 전에 쓰던 패스. 그때 못 받은 보상을 셈할 때만 쓴다 */
+const OLD_PASS = { levels: 8, xpPerLevel: 500 };
 
 let firebaseUnavailable = false;
 let liveOpsConfigPromise: Promise<LiveOpsConfig | null> | null = null;
@@ -78,7 +80,8 @@ export interface DailyMissionStatus {
   resetAt: string;
 }
 
-interface WeeklyMission extends DailyMission {
+interface WeeklyMission extends Omit<DailyMission, "metric"> {
+  metric: DailyMissionMetric | "dolls";
   aggregate: MissionAggregate;
 }
 
@@ -133,7 +136,8 @@ export interface SeasonPassReward {
 export interface SeasonPassTier {
   level: number;
   free: SeasonPassReward;
-  premium: SeasonPassReward;
+  /** 결제가 열린 곳에서만 보인다 */
+  premium?: SeasonPassReward;
   unlocked: boolean;
   claimed: Record<SeasonPassTrack, boolean>;
 }
@@ -199,13 +203,18 @@ interface IapVerifyResult {
   };
 }
 
-const fallbackSeason: SeasonCurrent = {
-  id: "color-rush-s2",
-  title: "시즌 2 · 컬러 러시",
-  theme: "COLOR_RUSH",
-  startsAt: "2026-05-01T00:00:00+09:00",
-  endsAt: "2026-06-01T00:00:00+09:00",
-};
+/** 서버가 정한 시즌이 없으면 달마다 새 시즌이 저절로 열린다. */
+function monthlySeason(): SeasonCurrent {
+  const [year, month] = getTodayKey().split("-").map(Number);
+  const first = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}-01T00:00:00+09:00`;
+  return {
+    id: `month-${year}-${month}`,
+    title: `${month}월 시즌`,
+    theme: "MONTHLY",
+    startsAt: first(year, month),
+    endsAt: month === 12 ? first(year + 1, 1) : first(year, month + 1),
+  };
+}
 
 const fallbackShopItems: ShopItem[] = [
   {
@@ -348,6 +357,37 @@ const weeklyMissions: WeeklyMission[] = [
   },
 ];
 
+/** 기기에만 저장할 때의 주간 미션. 한 주에 열 판 안팎이면 채워지게 잡았다. */
+const localWeeklyMissions: WeeklyMission[] = [
+  {
+    id: "weekly-dolls",
+    label: "WEEKLY",
+    title: "인형 3,000개 뽑기",
+    metric: "dolls",
+    goal: 3000,
+    rewardStars: 120,
+    aggregate: "sum",
+  },
+  {
+    id: "weekly-special",
+    label: "WEEKLY",
+    title: "특수 블록 150번 터뜨리기",
+    metric: "specialTriggers",
+    goal: 150,
+    rewardStars: 90,
+    aggregate: "sum",
+  },
+  {
+    id: "weekly-combo",
+    label: "WEEKLY",
+    title: "한 판에 20콤보",
+    metric: "maxCombo",
+    goal: 20,
+    rewardStars: 80,
+    aggregate: "max",
+  },
+];
+
 const passTiers: Array<Omit<SeasonPassTier, "unlocked" | "claimed">> = [
   {
     level: 1,
@@ -389,6 +429,28 @@ const passTiers: Array<Omit<SeasonPassTier, "unlocked" | "claimed">> = [
     free: { label: "섞기 x1", inventory: { shuffle: 1 } },
     premium: { label: "황금 보드", cosmetic: "gold-board" },
   },
+  { level: 9, free: { label: "별 40", stars: 40 } },
+  { level: 10, free: { label: "별 100", stars: 100 } },
+  { level: 11, free: { label: "힌트 x2", inventory: { hint: 2 } } },
+  { level: 12, free: { label: "별 50", stars: 50 } },
+  { level: 13, free: { label: "3초 더 x1", inventory: { timePlus: 1 } } },
+  { level: 14, free: { label: "별 50", stars: 50 } },
+  { level: 15, free: { label: "별 150", stars: 150 } },
+  { level: 16, free: { label: "해머 x2", inventory: { hammer: 2 } } },
+  { level: 17, free: { label: "별 60", stars: 60 } },
+  { level: 18, free: { label: "하트 2", hearts: 2 } },
+  { level: 19, free: { label: "별 60", stars: 60 } },
+  { level: 20, free: { label: "별 200", stars: 200 } },
+  { level: 21, free: { label: "섞기 x2", inventory: { shuffle: 2 } } },
+  { level: 22, free: { label: "별 70", stars: 70 } },
+  { level: 23, free: { label: "3초 더 x2", inventory: { timePlus: 2 } } },
+  { level: 24, free: { label: "별 70", stars: 70 } },
+  { level: 25, free: { label: "별 250", stars: 250 } },
+  { level: 26, free: { label: "힌트 x3", inventory: { hint: 3 } } },
+  { level: 27, free: { label: "별 80", stars: 80 } },
+  { level: 28, free: { label: "해머 x3", inventory: { hammer: 3 } } },
+  { level: 29, free: { label: "별 80", stars: 80 } },
+  { level: 30, free: { label: "금빛 천", cosmetic: "gold-board" } },
 ];
 
 const characterDex = [
@@ -405,7 +467,7 @@ const characterDex = [
     name: "나비",
     role: "콤보 스타터",
     rarity: "COMMON",
-    skill: "시작 콤보가 1 올라가요.",
+    skill: "시작 콤보가 2 올라가요.",
     skillId: "cat.combo_start_plus_1",
   },
   {
@@ -429,7 +491,7 @@ const characterDex = [
     name: "판다",
     role: "피버 지속",
     rarity: "EPIC",
-    skill: "피버 시간이 2초 늘어나요.",
+    skill: "피버 시간이 1.5초 늘어나요.",
     skillId: "panda.fever_duration_plus_2s",
   },
   {
@@ -437,7 +499,7 @@ const characterDex = [
     name: "삐약이",
     role: "피버 충전",
     rarity: "EPIC",
-    skill: "피버 충전량이 1.5배가 돼요.",
+    skill: "피버가 1.35배 빨리 차요.",
     skillId: "chick.fever_charge_1_5x",
   },
 ] satisfies Omit<CharacterDexEntry, "unlocked" | "level" | "affinity" | "plays" | "unlock">[];
@@ -446,6 +508,9 @@ const characterDex = [
  * 동물을 만나는 조건. 모두 프로필에 이미 쌓이는 기록이라 예전 기록도 그대로 인정된다.
  * 하트를 다 써 가며 하루 두세 번 하면 나비는 첫날, 판다는 사나흘째에 만나는 정도로 잡았다.
  */
+export const characterName = (animal: CharacterId) =>
+  characterDex.find((item) => item.animal === animal)?.name ?? "인형";
+
 const characterUnlocks: Partial<
   Record<
     CharacterId,
@@ -602,13 +667,14 @@ function normalizeWeeklyMissionStatus(
     weekKey?: string;
     missions?: Array<Partial<WeeklyMissionItemStatus> & { missionId?: string }>;
   } = {},
+  list = weeklyMissions,
 ): WeeklyMissionStatus {
   const currentWeek = getWeekKey();
   const sameWeek = raw.weekKey === currentWeek;
   const rawMissions = Array.isArray(raw.missions) && sameWeek ? raw.missions : [];
   return {
     weekKey: currentWeek,
-    missions: weeklyMissions.map((mission) => {
+    missions: list.map((mission) => {
       const rawItem = rawMissions.find(
         (item) => item.mission?.id === mission.id || item.missionId === mission.id,
       );
@@ -644,6 +710,39 @@ function passLevelFromXp(xp: number) {
   return Math.min(passTiers.length, Math.floor(Math.max(0, xp) / PASS_XP_PER_LEVEL) + 1);
 }
 
+interface PassRecord extends Record<SeasonPassTrack, number[]> {
+  seasonId: string;
+  /** 시즌이 열릴 때의 경험치. 여기서부터 모은 만큼만 이번 패스에 쌓인다 */
+  startXp: number;
+}
+
+function readPass(profile: PlayerProfile): PassRecord | null {
+  const raw = parseJson<Partial<PassRecord> | null>(
+    localStorage.getItem(localKey(LOCAL_PASS_PREFIX, profile.uid)),
+    null,
+  );
+  if (!raw || typeof raw.seasonId !== "string") return null;
+  return {
+    seasonId: raw.seasonId,
+    startXp: Math.max(0, Number(raw.startXp) || 0),
+    free: normalizePassClaimed(raw.free),
+    premium: normalizePassClaimed(raw.premium),
+  };
+}
+
+function writePass(profile: PlayerProfile, record: PassRecord) {
+  localStorage.setItem(localKey(LOCAL_PASS_PREFIX, profile.uid), JSON.stringify(record));
+}
+
+/** 이번 시즌의 패스 기록. 처음 보는 시즌이면 지금 경험치에서 새로 시작한다. */
+function passOf(profile: PlayerProfile, season: SeasonCurrent): PassRecord {
+  const record = readPass(profile);
+  if (record?.seasonId === season.id) return record;
+  const fresh = { seasonId: season.id, startXp: profile.xp, free: [], premium: [] };
+  writePass(profile, fresh);
+  return fresh;
+}
+
 function normalizePassClaimed(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value
@@ -654,24 +753,14 @@ function normalizePassClaimed(value: unknown) {
     .sort((a, b) => a - b);
 }
 
-function normalizePassClaims(
-  raw: Partial<Record<SeasonPassTrack | "seasonId", unknown>> | null,
-  seasonId: string,
-): Record<SeasonPassTrack, number[]> {
-  if (!raw || raw.seasonId !== seasonId) return { free: [], premium: [] };
-  return {
-    free: normalizePassClaimed(raw.free),
-    premium: normalizePassClaimed(raw.premium),
-  };
-}
-
 function buildSeasonPassStatus(
   profile: PlayerProfile,
-  claims: Record<SeasonPassTrack, number[]>,
+  record: PassRecord,
   season: SeasonCurrent,
 ): SeasonPassStatus {
-  const currentLevel = passLevelFromXp(profile.xp);
-  const xp = currentLevel >= passTiers.length ? PASS_XP_PER_LEVEL : profile.xp % PASS_XP_PER_LEVEL;
+  const gained = Math.max(0, profile.xp - record.startXp);
+  const currentLevel = passLevelFromXp(gained);
+  const xp = currentLevel >= passTiers.length ? PASS_XP_PER_LEVEL : gained % PASS_XP_PER_LEVEL;
   return {
     season,
     endsAt: season.endsAt,
@@ -683,8 +772,8 @@ function buildSeasonPassStatus(
       ...tier,
       unlocked: tier.level <= currentLevel,
       claimed: {
-        free: claims.free.includes(tier.level),
-        premium: claims.premium.includes(tier.level),
+        free: record.free.includes(tier.level),
+        premium: record.premium.includes(tier.level),
       },
     })),
   };
@@ -721,7 +810,12 @@ function applyPassReward(profile: PlayerProfile, reward: SeasonPassReward): Play
   };
 }
 
+/** 시즌이 끝날 때까지 남은 날. 마지막 날은 1이다. */
+export const seasonDaysLeft = (endsAt: string) =>
+  Math.max(0, Math.ceil((Date.parse(endsAt) - Date.now()) / 86_400_000));
+
 async function getSeasonCurrent(): Promise<SeasonCurrent> {
+  const fallbackSeason = monthlySeason();
   try {
     const config = await getLiveOpsConfigCached();
     if (config?.season) return { ...fallbackSeason, ...config.season };
@@ -900,6 +994,7 @@ export async function claimDailyMission(profile: PlayerProfile): Promise<DailyMi
 export async function getWeeklyMissionStatus(profile: PlayerProfile): Promise<WeeklyMissionStatus> {
   const fallback = normalizeWeeklyMissionStatus(
     parseJson(localStorage.getItem(localKey(LOCAL_WEEKLY_MISSION_PREFIX, profile.uid)), {}),
+    profile.authMode === "firebase" ? weeklyMissions : localWeeklyMissions,
   );
   try {
     if (profile.authMode !== "firebase") return fallback;
@@ -912,6 +1007,25 @@ export async function getWeeklyMissionStatus(profile: PlayerProfile): Promise<We
     firebaseUnavailable = true;
     return fallback;
   }
+}
+
+/** 끝난 판을 이번 주 미션에 쌓는다. 온라인 계정의 진행은 서버가 센다. */
+export async function recordWeeklyRun(
+  profile: PlayerProfile,
+  run: Record<WeeklyMission["metric"], number>,
+) {
+  if (profile.authMode === "firebase") return;
+  const status = await getWeeklyMissionStatus(profile);
+  const missions = status.missions.map((item) => {
+    const { metric, aggregate, goal } = item.mission;
+    const value = aggregate === "sum" ? item.progress + run[metric] : run[metric];
+    const progress = Math.min(goal, Math.max(item.progress, value));
+    return { ...item, progress, completed: item.claimed || progress >= goal };
+  });
+  localStorage.setItem(
+    localKey(LOCAL_WEEKLY_MISSION_PREFIX, profile.uid),
+    JSON.stringify({ ...status, missions }),
+  );
 }
 
 export async function claimWeeklyMission(
@@ -984,6 +1098,29 @@ export async function getStageProgress(profile: PlayerProfile): Promise<StagePro
   }
 }
 
+const LOCAL_STAGE_MISS_PREFIX = "ani-pang-stage-misses";
+/** 같은 스테이지에서 이만큼 이어서 놓치면 다음 판을 도와준다 */
+const MISSES_FOR_HELP = 2;
+
+function readStageMisses(profile: PlayerProfile): Record<string, number> {
+  const raw: unknown = parseJson(
+    localStorage.getItem(localKey(LOCAL_STAGE_MISS_PREFIX, profile.uid)),
+    null,
+  );
+  return raw && typeof raw === "object" ? (raw as Record<string, number>) : {};
+}
+
+export const needsStageHelp = (profile: PlayerProfile, stage: number) =>
+  (Number(readStageMisses(profile)[stage]) || 0) >= MISSES_FOR_HELP;
+
+/** 통과하면 다시 0부터 센다. 다음 판에 도움이 붙는지 돌려준다. */
+export function recordStageTry(profile: PlayerProfile, stage: number, passed: boolean) {
+  const misses = readStageMisses(profile);
+  misses[stage] = passed ? 0 : (Number(misses[stage]) || 0) + 1;
+  localStorage.setItem(localKey(LOCAL_STAGE_MISS_PREFIX, profile.uid), JSON.stringify(misses));
+  return misses[stage] >= MISSES_FOR_HELP;
+}
+
 /** 스테이지 별 하나에 주는 별(재화). */
 export const STAGE_STAR_REWARD = 25;
 
@@ -1024,16 +1161,32 @@ export async function clearStage(
   return { progress: nextProgress, profile: nextProfile, rewards: { stars: rewardStars } };
 }
 
+/**
+ * 시즌이 바뀌었으면 지난 시즌에 열어 두고 안 받은 무료 보상을 넣어 준다.
+ * 받을 것이 없으면 null.
+ */
+export async function settleLastSeason(profile: PlayerProfile): Promise<PlayerProfile | null> {
+  if (profile.authMode === "firebase") return null;
+  const season = await getSeasonCurrent();
+  const last = readPass(profile);
+  if (last?.seasonId === season.id) return null;
+  passOf(profile, season);
+  if (!last && !profile.xp) return null;
+
+  const monthly = last?.seasonId.startsWith("month-");
+  const reached = monthly
+    ? passLevelFromXp(profile.xp - last!.startXp)
+    : Math.min(OLD_PASS.levels, Math.floor(profile.xp / OLD_PASS.xpPerLevel) + 1);
+  const left = passTiers.filter(({ level }) => level <= reached && !last?.free.includes(level));
+  if (!left.length) return null;
+  const next = left.reduce((now, tier) => applyPassReward(now, tier.free), profile);
+  await persistPlayerProfile(next);
+  return next;
+}
+
 export async function getSeasonPassStatus(profile: PlayerProfile): Promise<SeasonPassStatus> {
   const season = await getSeasonCurrent();
-  const fallback = buildSeasonPassStatus(
-    profile,
-    normalizePassClaims(
-      parseJson(localStorage.getItem(localKey(LOCAL_PASS_PREFIX, profile.uid)), null),
-      season.id,
-    ),
-    season,
-  );
+  const fallback = buildSeasonPassStatus(profile, passOf(profile, season), season);
 
   try {
     if (profile.authMode !== "firebase") return fallback;
@@ -1061,13 +1214,11 @@ export async function claimSeasonPassReward(
   }
 
   const season = await getSeasonCurrent();
-  const rawClaims = normalizePassClaims(
-    parseJson(localStorage.getItem(localKey(LOCAL_PASS_PREFIX, profile.uid)), null),
-    season.id,
-  );
+  const record = passOf(profile, season);
+  const status = buildSeasonPassStatus(profile, record, season);
   const tier = passTiers.find((item) => item.level === input.level);
-  if (!tier || input.level > passLevelFromXp(profile.xp)) {
-    const status = buildSeasonPassStatus(profile, rawClaims, season);
+  const reward = tier?.[input.track];
+  if (!tier || !reward || input.level > status.currentLevel) {
     return {
       profile,
       status,
@@ -1077,44 +1228,39 @@ export async function claimSeasonPassReward(
     };
   }
   if (input.track === "premium" && !profile.seasonPassPremium) {
-    const status = buildSeasonPassStatus(profile, rawClaims, season);
     return {
       profile,
       status,
       granted: false,
-      rewards: tier.premium,
+      rewards: reward,
       message: "프리미엄 패스가 필요해요.",
     };
   }
-  if (rawClaims[input.track].includes(tier.level)) {
-    const status = buildSeasonPassStatus(profile, rawClaims, season);
+  if (record[input.track].includes(tier.level)) {
     return {
       profile,
       status,
       granted: false,
-      rewards: tier[input.track],
+      rewards: reward,
       message: "이미 받은 패스 보상이에요.",
     };
   }
 
-  const nextClaims = {
-    ...rawClaims,
-    [input.track]: [...rawClaims[input.track], tier.level].sort((a, b) => a - b),
+  const nextRecord = {
+    ...record,
+    [input.track]: [...record[input.track], tier.level].sort((a, b) => a - b),
   };
-  const nextProfile = applyPassReward(profile, tier[input.track]);
-  const nextStatus = buildSeasonPassStatus(nextProfile, nextClaims, season);
-  localStorage.setItem(
-    localKey(LOCAL_PASS_PREFIX, profile.uid),
-    JSON.stringify({ seasonId: season.id, ...nextClaims }),
-  );
+  const nextProfile = applyPassReward(profile, reward);
+  const nextStatus = buildSeasonPassStatus(nextProfile, nextRecord, season);
+  writePass(profile, nextRecord);
   await persistPlayerProfile(nextProfile);
 
   return {
     profile: nextProfile,
     status: nextStatus,
     granted: true,
-    rewards: tier[input.track],
-    message: `${tier[input.track].label} 수령 완료`,
+    rewards: reward,
+    message: `${reward.label} 수령 완료`,
   };
 }
 

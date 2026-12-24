@@ -25,13 +25,17 @@ import {
 } from "./engine";
 import type { Mark } from "./goals";
 import {
-  FEVER_TRIGGER_COMBO,
+  FEVER_CELLS,
+  FEVER_GOOD_STEP,
+  FEVER_STEP,
   FREE_BOOSTERS,
   GAME_SECONDS,
   MAX_CLAWS,
   MAX_LUCKY_TIMES,
   NO_PERK,
   OWNED_PER_RUN,
+  SKILL_BASE,
+  SKILL_RATE,
   CLAW_GAUGE_PER_CELL,
   CLAW_GAUGE_SPECIAL_BONUS,
   type BoosterKey,
@@ -56,8 +60,8 @@ const MAX_RIPPLE_MS = 230;
 export const SWEEP_MS = 22;
 /** 합쳐지기 직전에 숨을 고르는 시간 */
 export const FUSE_MS = 130;
-const HINT_MS = 3200;
-const COMBO_HINT_MS = 1500;
+/** 이만큼 멈춰 있으면 밀 곳을 알려 준다. 그 전에는 스스로 고르게 둔다 */
+const HINT_MS = 5000;
 const QUEUE_MS = 420;
 const MAX_SECONDS = GAME_SECONDS + 10;
 
@@ -175,6 +179,8 @@ interface RushOptions {
   /** 가진 도움 아이템. 공짜로 주는 것을 다 쓴 뒤에 쓰고, 쓸 때마다 onSpend로 알린다. */
   owned?: Partial<RunBoosters>;
   onSpend?: (kind: BoosterKey) => void;
+  /** 멈춘 지 얼마 만에 밀 곳을 알려 줄지 */
+  hintMs?: number;
   onMove: (from: Pos, dir: "up" | "down" | "left" | "right") => void;
   onEnd: (result: RushResult) => void;
   now?: () => number;
@@ -738,7 +744,7 @@ export class Rush {
     if (this.hud.phase !== "play") return;
     if (this.shuffleRequested) this.reshuffle(false);
     else if (!findBestMove(this.view(true)) && !this.tappable()) this.reshuffle(true);
-    else this.armHint(this.hud.combo > 0 ? COMBO_HINT_MS : HINT_MS);
+    else this.armHint(this.options.hintMs ?? HINT_MS);
   }
 
   private clearGroups(groups: { cells: Pos[]; animal: Animal }[], moved: number[]) {
@@ -857,13 +863,14 @@ export class Rush {
     const combo = this.hud.combo + 1 + (this.hud.combo ? 0 : this.perk.startCombo);
     const milestone = comboMilestone(combo);
     const base = cells * blast.perCell;
-    const skill =
-      blast.created.length * 600 + (blast.groups >= 2 ? 800 : 0) + (blast.depth >= 3 ? 500 : 0);
+    // 길게 잇거나 두 줄을 한꺼번에 이은 매치. 아무 데나 셋씩 잇는 것보다 크게 쳐 준다
+    const good = blast.created.length + (blast.groups >= 2 ? 1 : 0);
+    const skill = good * (SKILL_BASE + SKILL_RATE * comboPower(combo));
     const gained =
       (base +
         Math.floor(base * comboPower(combo) * blast.comboRate) +
         coinHits * this.perk.coinValue +
-        (blast.groups ? skill : 0) +
+        skill +
         (milestone?.bonus ?? 0)) *
       (fever ? 2 : 1);
 
@@ -872,7 +879,7 @@ export class Rush {
       matchedCells: this.stats.matchedCells + cells,
       specialTriggers: this.stats.specialTriggers + specialsTriggered,
     };
-    this.bumpCombo(combo, gained);
+    this.bumpCombo(combo, gained, good > 0);
 
     const seeds: Pos[] = [];
     seed.forEach((row, r) => row.forEach((on, c) => on && seeds.push([r, c])));
@@ -979,12 +986,12 @@ export class Rush {
     this.emit({ type: "pop", cells, at, gained, combo, fever, power, milestone, created, drops });
   }
 
-  private bumpCombo(combo: number, gained: number) {
+  private bumpCombo(combo: number, gained: number, good: boolean) {
     const span = comboWindowMs(combo) * this.perk.comboSpan;
     const comboUntil = this.time() + span;
     const again = this.perk.feverLuck > 0 && this.options.random() < this.perk.feverLuck;
-    const steps = (combo - this.hud.combo) * this.perk.feverCharge * (again ? 2 : 1);
-    const charge = this.hud.fever ? 0 : this.hud.feverCharge + steps;
+    const step = (good ? FEVER_GOOD_STEP : FEVER_STEP) * this.perk.feverCharge * (again ? 2 : 1);
+    const charge = this.hud.fever ? 0 : this.hud.feverCharge + step;
     this.set({
       score: this.hud.score + gained,
       combo,
@@ -995,7 +1002,7 @@ export class Rush {
     });
     this.watchCombo(comboUntil);
 
-    if (charge < FEVER_TRIGGER_COMBO) return;
+    if (charge < FEVER_CELLS) return;
     const feverUntil = this.time() + this.perk.feverMs;
     this.set({
       fever: true,
