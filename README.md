@@ -2,8 +2,6 @@
 
 말랑한 동물 인형을 60초 동안 맞춰 뽑는 React 기반 매치 퍼즐 프로토타입입니다. 60초 러시, 스테이지, 대전 모드와 로비·캐릭터·미션·랭킹 흐름을 구현했으며, Firebase가 없어도 로컬 모드로 플레이할 수 있습니다.
 
-플레이: <https://pangpang-anipang.pages.dev>
-
 **React 19** · **TypeScript** · **Vite** · **Tailwind CSS** · **Firebase**
 
 ![말랑 로비](docs/images/pangpang-anipang-home.png)
