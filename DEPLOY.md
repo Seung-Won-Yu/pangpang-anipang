@@ -39,14 +39,15 @@ Cloudflare Pages copies files from `public/` into `dist/` during the Vite build.
 
 ### Manual deploy
 
-`pangpang-anipang.pages.dev` is uploaded from a local build with Wrangler. Pushing to GitHub does not
-update it.
+There is no Cloudflare site right now. The old `pangpang-anipang.pages.dev` project was deleted on
+2026-12-25. To use Cloudflare again, create a Pages project named `pangpang-anipang` first. It is uploaded
+from a local build with Wrangler, so pushing to GitHub does not update it.
 
 ```bash
 npm run deploy:cloudflare:firebase
 ```
 
-That site runs in online mode, so the local build needs every `VITE_FIREBASE_*` value below, in
+This command builds the online mode, so the local build needs every `VITE_FIREBASE_*` value below, in
 `.env.local` or exported in the shell. Values saved in the Cloudflare dashboard are not used for a local
 build. Without them the build still succeeds, but the site falls back to local-only mode and players lose
 access to their online profile and ranking. `npm run deploy:cloudflare` does not turn online mode on by
