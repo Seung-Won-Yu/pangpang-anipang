@@ -1,208 +1,91 @@
-# Deploy
+# 배포
 
-## GitHub Pages (default)
+기본은 GitHub Pages입니다. 서버도 비밀값도 필요 없습니다. [온라인 켜기](#온라인-켜기)부터는 계정과 랭킹이 필요할 때만 봅니다.
 
-The public site is <https://seung-won-yu.github.io/pangpang-anipang/>. Every push to `main` runs
-`.github/workflows/pages.yml`, which lints, type-checks, builds and deploys `dist`. To redeploy without a
-new commit, run the workflow from the Actions tab.
+## GitHub Pages
 
-The workflow builds with `VITE_FIREBASE_ENABLED=false`, so no server or secret is needed. Progress and
-rankings are saved in the player's browser (`localStorage`). They do not move between devices or between
-site addresses, and clearing the browser data erases them.
+`main`에 올리면 `.github/workflows/pages.yml`이 린트, 타입, 시험, 빌드를 거쳐 <https://seung-won-yu.github.io/pangpang-anipang/>에 올립니다. 1~2분 걸립니다.
 
-Asset paths are relative (`base: "./"` in `vite.config.ts`), so the same build works under a sub-path or at
-the root of a domain.
+- **다시 올리기** Actions 탭에서 `GitHub Pages 배포`를 골라 Run workflow를 누릅니다.
+- **되돌리기** `main`에서 문제가 된 커밋을 `git revert`해 올리거나, 잘 됐던 실행을 다시 돌립니다.
+- **다른 곳에 올리기** `npm run build`로 만든 `dist/`를 그대로 올립니다. 경로가 상대 주소라 하위 폴더에서도 됩니다.
 
-To undo a deploy, revert the commit on `main`, or re-run the last good workflow run.
+진행 기록은 플레이한 브라우저에 남습니다. 주소나 기기가 바뀌면 이어지지 않고, 브라우저 데이터를 지우면 사라집니다.
 
-Everything below is only needed for the optional online mode.
+## 온라인 켜기
 
-## Cloudflare Pages deploy
+익명 계정, 기기 옮기기, 친구, 길드, 랭킹, 대전이 켜집니다. Functions를 쓰므로 Firebase 요금제가 Blaze(쓴 만큼 내는 요금제)여야 합니다.
 
-Use Cloudflare Pages for the static app build. The free MVP uses Firebase
-Anonymous Auth, Firestore, and Firestore Rules. Callable Cloud Functions are
-optional later when server-side score validation, anti-cheat, purchases, or
-trusted economy checks become necessary.
+### 1. Firebase 준비
 
-- Framework preset: `Vite`
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Node version: `20.20.2` or newer
+1. 프로젝트에 웹 앱을 등록합니다.
+2. Authentication에서 익명 로그인을 켭니다. 계정 잇기를 쓰려면 Google, Apple, Kakao(OpenID Connect, 공급자 ID `oidc.kakao`)도 켭니다.
+3. Authentication 설정의 승인된 도메인에 사이트 주소를 넣습니다.
+4. Firestore 데이터베이스를 프로덕션 모드로 만듭니다. 위치는 함수와 같은 `asia-northeast3`(서울)이 좋습니다.
 
-If the Pages project is using an older build image, add this environment variable:
+### 2. 서버 올리기
 
-```bash
-NODE_VERSION=20.20.2
-```
+`functions/.env`에 쓸 값만 적습니다. 이 파일은 git에 들어가지 않습니다. 아무 값이 없어도 게임은 됩니다.
 
-Cloudflare Pages copies files from `public/` into `dist/` during the Vite build. The committed `public/_headers` file adds basic browser security headers and long-term caching for hashed Vite assets.
-
-### Manual deploy
-
-There is no Cloudflare site right now. The old `pangpang-anipang.pages.dev` project was deleted on
-2026-12-25. To use Cloudflare again, create a Pages project named `pangpang-anipang` first. It is uploaded
-from a local build with Wrangler, so pushing to GitHub does not update it.
+| 이름                                                                                      | 언제 필요한가                                                                                     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `LIVEOPS_ADMIN_UIDS`                                                                      | 알림 발송과 주간 정산을 손으로 돌릴 사람의 계정 ID. 쉼표로 나눈다                                 |
+| `AD_UNIT_IDS`                                                                             | 광고 보상을 줄 광고 자리. 비우면 모두 거절한다                                                    |
+| `UNITY_ADS_SSV_SECRET`, `UNITY_LEVELPLAY_SSV_SECRET`                                      | Unity 광고의 서명 확인                                                                            |
+| `GOOGLE_PLAY_PACKAGE_NAME`                                                                | Google Play 결제 확인. 함수의 서비스 계정에 Play Console 권한도 준다                              |
+| `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_BUNDLE_ID`, `APPLE_IAP_PRIVATE_KEY` | App Store 결제 확인                                                                               |
+| `ALLOW_TEST_PURCHASES`                                                                    | `true`면 시험 결제에도 상품을 준다. App Store 심사 동안에도 켜 둔다                               |
+| `ENFORCE_APP_CHECK`                                                                       | `true`면 App Check를 통과한 요청만 받는다. 화면에는 아직 App Check가 없어서 지금 켜면 모두 막힌다 |
 
 ```bash
-npm run deploy:cloudflare:firebase
+npm --prefix functions ci
 ```
-
-This command builds the online mode, so the local build needs every `VITE_FIREBASE_*` value below, in
-`.env.local` or exported in the shell. Values saved in the Cloudflare dashboard are not used for a local
-build. Without them the build still succeeds, but the site falls back to local-only mode and players lose
-access to their online profile and ranking. `npm run deploy:cloudflare` does not turn online mode on by
-itself.
-
-To undo a deploy, open Cloudflare Pages > the project > Deployments and roll back to the previous one.
-
-## Cloudflare environment variables
-
-Add these under Cloudflare Pages > your project > Settings > Environment variables.
 
 ```bash
-VITE_FIREBASE_ENABLED=true
-VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=...
-VITE_FIREBASE_PROJECT_ID=...
-VITE_FIREBASE_STORAGE_BUCKET=...
-VITE_FIREBASE_MESSAGING_SENDER_ID=...
-VITE_FIREBASE_APP_ID=...
-VITE_FIREBASE_USE_FUNCTIONS=false
+npm run deploy:firebase
 ```
 
-Set them for Production. Add Preview values too if preview deployments should use the same Firebase project.
+`package.json`에 적힌 프로젝트로 Firestore 규칙, 색인, 함수를 올립니다. 다른 프로젝트에 올릴 때는 `--project` 값을 바꿉니다. 색인과 기한 지난 기록 지우기(TTL)도 `firestore.indexes.json`에 있어서 따로 만들 것이 없습니다.
 
-The Firebase web config is public in the browser build. Security comes from Firebase Authentication and Firestore Rules, not from hiding these values.
+광고사에 넣을 콜백 주소는 배포가 끝나면 나오는 `adCallback` 주소 뒤에 `/admob` 또는 `/unity`를 붙인 것입니다.
 
-## Local Firebase mode
+### 3. 화면 켜기
 
-Use `.env.local` for local development. To force local-only guest mode while Firebase is not ready:
+`.env.example`을 `.env.local`로 복사해 웹 앱 설정값을 넣고 `VITE_FIREBASE_ENABLED=true`로 둡니다. Pages에 올리는 빌드는 `pages.yml`의 빌드 단계에 같은 값을 넣어야 켜집니다. 이 값들은 브라우저에 그대로 보이는 공개 설정이라 숨길 것이 아닙니다.
+
+켜고 나면 처음 온 사람은 새 계정으로 시작합니다. 기기에 있던 기록은 지우지 않지만 온라인 기록으로 옮기지도 않습니다.
+
+## 서버가 막는 것과 막지 못하는 것
+
+- 브라우저는 Firestore를 직접 읽거나 쓰지 못합니다. 모든 일은 함수가 합니다.
+- 하트, 보상, 미션, 상점은 서버가 셈합니다. 결제와 광고 보상은 거래 하나에 한 번만 줍니다.
+- 판의 점수는 **그럴듯한지만** 봅니다. 걸린 시간, 뽑은 칸에 견준 점수·콤보·인형 수를 확인합니다. 한 수씩 다시 돌려 보지는 않으므로, 그 안에서 부풀린 점수는 걸러 내지 못합니다.
+
+## 이 컴퓨터에서 시험하기
+
+Firebase 에뮬레이터를 쓰고 진짜 프로젝트에는 닿지 않습니다. Java가 필요합니다.
 
 ```bash
-VITE_FIREBASE_ENABLED=false
+npm run test:server
 ```
 
-When Firebase is ready locally, set `VITE_FIREBASE_ENABLED=true` or remove the flag and provide all `VITE_FIREBASE_*` values.
-
-## Firebase checklist
-
-1. Firebase Console > Project settings > General > Your apps: create or confirm the Web app.
-2. Copy the Web SDK config fields into Cloudflare Pages environment variables.
-3. Authentication > Sign-in method: enable Anonymous.
-4. Authentication > Sign-in method: enable Google and Apple if account linking should be available.
-5. For Kakao linking, configure a Firebase OIDC provider with provider ID `oidc.kakao`.
-6. Authentication > Settings > Authorized domains: add the Cloudflare Pages domain and any custom domain.
-7. Firestore Database: create a database in production mode.
-8. Cloud Functions: keep `VITE_FIREBASE_USE_FUNCTIONS=false` for the free MVP. Upgrade the project to a plan that supports Cloud Functions only when trusted server validation is needed.
-9. For Google Play IAP verification, grant the Functions service account access to the Play Console app and set:
+화면까지 붙여 보려면 아래 두 명령으로 에뮬레이터를 켜고 `npm run dev`를 실행합니다. `.env.local`에는 `VITE_FIREBASE_ENABLED=true`, `VITE_FIREBASE_EMULATORS=true`, `VITE_FIREBASE_PROJECT_ID=demo-malang`을 넣고 나머지 설정값은 아무 글자나 채웁니다.
 
 ```bash
-GOOGLE_PLAY_PACKAGE_NAME=com.yourcompany.pangpang
+npm run functions:build
 ```
-
-10. For App Store IAP verification, create an App Store Server API key and set these Functions environment variables or secrets:
 
 ```bash
-APPLE_IAP_ISSUER_ID=...
-APPLE_IAP_KEY_ID=...
-APPLE_IAP_BUNDLE_ID=com.yourcompany.pangpang
-APPLE_IAP_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
-APPLE_IAP_ENVIRONMENT=production
+npx firebase-tools emulators:start --only auth,functions,firestore --project demo-malang
 ```
 
-11. Install dependencies and run local gates:
+## 잘 안 될 때
 
-```bash
-npm install
-npm install --prefix functions
-npm run verify
-```
-
-12. Deploy Firestore rules for the free MVP:
-
-```bash
-npm install -g firebase-tools
-firebase login
-firebase use --add
-firebase deploy --only firestore:rules
-```
-
-Deploy callable functions separately only after enabling a billing plan:
-
-```bash
-firebase deploy --only functions
-```
-
-The committed `firestore.rules` for the free MVP allows public leaderboard reads, owner-only profile reads, owner-only profile writes under `users/{uid}`, and authenticated score writes under `scores/{runId}`. This keeps the deployment on Firebase Auth + Firestore only. Economy and score values are client-submitted in this mode, so it is meant for playability validation before trusted anti-cheat or purchase logic.
-
-## Optional trusted backend mode
-
-The callable Functions architecture below is the paid/trusted upgrade path. Enable it only after setting `VITE_FIREBASE_USE_FUNCTIONS=true` and deploying Functions on a Firebase plan that supports them.
-
-Guest accounts are created with Firebase Anonymous Auth in the web app. For clients that need the REST shape from `BACKEND_TASKS.md`, the `api` HTTP function exposes `POST /auth/login`, `POST /auth/refresh`, `POST /auth/link`, `POST /auth/restore`, `GET /auth/me`, and `DELETE /auth/me`. Set `JWT_SESSION_SECRET` to a 32+ character secret; access JWTs expire in 24 hours and refresh tokens expire in 30 days, are stored only as hashes under `authRefreshTokens`, and rotate on every refresh. The lobby account panel can link the current anonymous user to Google, Apple, or Kakao so the same Firebase UID keeps its profile, stage progress, inventory, and ranking history. After a successful link, the `syncAccountProviders` callable writes the provider list back to the user profile. For temporary device migration, `createRestoreCode` creates a 10-minute one-time restore code and `restorePlayerProfile` or `POST /auth/restore` copies that profile into the currently signed-in user; direct client access to `restoreCodes` and `authRefreshTokens` is denied. `deletePlayerAccount` and `DELETE /auth/me` remove the user profile, known progress/reward rows, friend links, score/match rows, restore/friend codes, refresh tokens, and then delete the Firebase Auth user.
-
-The same `api` HTTP function also exposes the P0 gameplay/account endpoints from the backend spec: `GET/PATCH /me/profile`, `GET /me/stats`, `POST /me/heart/consume`, `POST /me/heart/refill`, `POST /me/heart/timer-claim`, `POST /match/start`, `POST /match/finish`, `GET /shop/items`, and `POST /iap/verify`. These REST routes reuse the same Firestore/Admin SDK authority model as the callable APIs. `POST /match/finish` verifies the match and, when accepted for the first time, grants progress rewards and writes the leaderboard row idempotently.
-
-Privacy export is served by `exportPlayerData`, which returns the signed-in user's profile, stats, progress, social rows, gameplay rows, commerce history, season reward grants, notification preferences/token hashes, and moderation/report rows with Firestore timestamps converted to ISO strings. Raw push tokens are not included in the export payload. The account panel downloads this payload as JSON.
-
-In-app purchases are verified server-side through the `verifyIapPurchase` callable. Android purchases are checked with the Google Play Developer API `purchases.products.get` endpoint. iOS purchases are checked with Apple App Store Server API `Get Transaction Info`. The client must send the store `productId` plus the Google `purchaseToken` or Apple `transactionId`; Functions records each verified transaction under `iapTransactions` and grants rewards only once. The built-in IAP grants include `starter_pack`, `season_pass_s2`, and `vip_monthly`; VIP entitlement is stored as `vipUntil` on the user profile.
-
-Season pass state is served by `getSeasonPassStatus` and claimed through `claimSeasonPassReward`. REST equivalents are available at `GET /pass/current`, `POST /pass/claim`, and `POST /pass/purchase-premium`. Claims are stored under `seasonPassClaims/{uid}` by Admin SDK only; the client can read its own pass state but cannot write claim rows directly. The premium track opens only when the server-side IAP grant sets `seasonPassPremium` on the user profile.
-
-Daily check-in state is served by `getDailyCheckinStatus` and claimed through `claimDailyCheckin`. Today mission state is served by `getDailyMissionStatus` and can be claimed through `claimDailyMission`. Weekly mission state is served by `getWeeklyMissionStatus` and claimed through `claimWeeklyMission`; `recordRunProgress` accumulates weekly progress from accepted match metrics. REST equivalents are available at `GET/POST /daily/checkin/*`, `GET /missions/today`, `GET /missions/week`, and `POST /missions/{id}/claim`. Check-in and mission rows live under `dailyCheckins/{uid}`, `dailyMissions/{uid}`, and `weeklyMissions/{uid}` and are Admin SDK write-only.
-
-Match sessions are created by `startMatchSession` and closed by `finishMatchSession`; direct client writes to `matches` are denied. `finishMatchSession` checks the server-issued seed, ownership, duration, replay size/timing, adjacent board moves, coarse score plausibility, and player level/history anomaly caps before marking a match accepted. Player progress rewards and leaderboard submissions are tied to accepted matches: `recordRunProgress` marks `rewardsClaimed` once, and `submitLeaderboardScore` writes `scores/{matchId}` only for accepted matches.
-
-Async versus starts with `queueVersus` or `POST /versus/queue`, which creates a server-owned `matches/{matchId}` row plus a matching `versusMatches/{matchId}` row with the selected opponent target. After `finishMatchSession` accepts the run and `recordRunProgress` claims the normal run reward, `finishVersus` or `POST /versus/finish` settles win/loss, RP, and bonus stars exactly once. Direct client writes to `versusMatches` are denied.
-
-Friend codes are served by `getFriendCode` or `GET /friends/code`, friend lists by `getFriends` or `GET /friends`, and mutual friend links by `inviteFriend`, `acceptFriend`, `removeFriend`, `POST /friends/invite`, `POST /friends/accept`, and `DELETE /friends/{id}`. Contact matching uses explicit-consent hashed contacts through `updateContactHashes`, `getContactMatches`, and `GET/POST /friends/contacts`. Friend code, friendship, request, contact hash, block, report, and ban documents are Admin SDK controlled; clients can read only their own friend rows and cannot write them directly.
-
-Moderation is handled by `blockUser`, `unblockUser`, `getBlockedUsers`, `reportPlayer`, and `getModerationStatus`. Blocks remove existing friend links and prevent new invites between the two users. Bans are controlled by server/admin-owned `moderationBans/{uid}` rows; gameplay, social, guild, ad reward, and economy-changing callables reject active bans.
-
-Stage progress is served by `getStageProgress` and written only by `clearStage`, with REST equivalents at `GET /stages/progress` and `POST /stages/clear`. Character collection state is served by `getCharacterDex`, while `setMainCharacter` and `levelUpCharacter` own character changes and costs; REST equivalents are `GET /characters/dex`, `POST /characters/main`, and `POST /characters/level-up`. Direct client writes to stage and character economy fields are denied.
-
-Guild state is served by `getGuild` or `GET /guilds/me`. `createGuild`, `joinGuild`, `leaveGuild`, `kickGuildMember`, `POST /guilds`, `POST /guilds/{id}/join`, `POST /guilds/{id}/leave`, and `POST /guilds/{id}/kick` own membership writes under `guilds`, `guildMembers`, and `userGuilds`; kicks are restricted to the guild owner. `GET /guilds/{id}/members` and `GET /guilds/{id}/boss` are restricted to members of that guild. Accepted match rewards automatically add weekly boss damage during `recordRunProgress`; `hitGuildBoss` and `POST /guilds/{id}/boss/hit` exist for accepted matches that still need a guild boss claim. Direct client writes to guild collections are denied.
-
-Live operations config is served by `getLiveOpsConfig` or `GET /liveops/config`, combining `liveConfig/seasonCurrent`, `liveConfig/shopItems`, `liveConfig/eventBanners`, and deterministic per-user experiment variants for shop price, reward amount, and tutorial flow tests. `getSeasonCurrent` and `getShopItems` are also exposed as narrower callable APIs for the design's season and shop screens. Direct live config reads are still allowed for non-sensitive display metadata; writes are denied.
-
-Notification settings are served by `getNotificationPreferences` or `GET /notifications/topics` and updated through `updateNotificationTopics` or `PATCH /notifications/topics`. `registerNotificationToken` and `POST /notifications/register` store FCM/APNs/web push tokens server-side with token hashes, platform, and topic list. `sendPushCampaign` is restricted to UIDs listed in `LIVEOPS_ADMIN_UIDS` and can dry-run or send a topic campaign through Firebase Cloud Messaging. Direct client access to notification token, campaign, and preference documents is denied.
-
-Rewarded ads are granted through `claimAdReward` or `POST /ads/reward`, with per-user daily counters and idempotent reward IDs stored server-side. Set `AD_REWARD_SSV_SECRET` to require HMAC-SHA256 SSV signatures over `uid:rewardId:rewardType:timestamp:nonce`; without that secret, the callable remains in `client_verified` development mode for local testing. Production provider callbacks are exposed at `GET /ads/ssv/admob` and `GET /ads/ssv/unity`: AdMob callbacks verify ECDSA signatures against the Google key server and cache public keys for under 24 hours, Unity LevelPlay callbacks verify `md5(timestamp + eventId + userId + rewards + UNITY_LEVELPLAY_SSV_SECRET)`, and legacy Unity Ads callbacks verify the sorted-parameter `hmac` with `UNITY_ADS_SSV_SECRET`. Configure the ad network callback `user_id`/`userid` to the Firebase UID and map the ad reward item name to `heart`, `coins`, `timePlus`, or `booster`.
-
-High-frequency backend actions use server-side rate limit rows under `rateLimits`, including match start, async versus queueing, weekly mission claims, friend invites, guild create/join/kick, and rewarded ad claims. Direct client access to these rows is denied.
-
-Telemetry events are accepted through `logTelemetryEvent` or `POST /telemetry/events` for the whitelisted event names in `BACKEND_TASKS.md`; payloads are shallow-sanitized before writing to `telemetryEvents`.
-
-Leaderboard reads can use the `getLeaderboard` callable or `GET /ranking?range=today|weekly|all&scope=global|friends`. The friends scope filters scores to the current user plus their server-stored friend links. `GET /season/current` serves the current season meta for D-day displays. Weekly season rewards are settled idempotently by the scheduled `settleWeeklySeasonRewards` function every Monday 00:10 KST, and operators listed in `LIVEOPS_ADMIN_UIDS` can run `settleSeasonRewards` manually for weekly or all-time ranges.
-
-For local rules parsing, the Firestore emulator requires Java:
-
-```bash
-java -version
-npx firebase-tools emulators:exec --only firestore --project demo-pangpang-anipang "echo rules-ok"
-```
-
-If Java is missing, install a current JDK before relying on emulator-based rules checks.
-
-## Common Firebase errors
-
-- `CONFIGURATION_NOT_FOUND`: the Web app config does not match an enabled Firebase project, or the API key/app ID/project ID came from the wrong project.
-- Auth works locally but fails on Cloudflare: add the Pages/custom domain under Firebase Authentication authorized domains.
-- Auth works but profile reads fail: confirm `firestore.rules` has been published after the latest rules change.
-- Meta actions fail with `functions/not-found`: keep `VITE_FIREBASE_USE_FUNCTIONS=false` for the free MVP, or deploy Cloud Functions before turning it on.
-- Meta actions fail with `functions/unauthenticated`: confirm Anonymous Auth is enabled and the browser session signed in successfully.
-- Account linking fails after the provider popup: enable that provider in Firebase Authentication and confirm the domain is listed under authorized domains.
-- Kakao linking fails immediately: confirm the OIDC provider ID is exactly `oidc.kakao`.
-- IAP verification fails with a Functions precondition error: confirm the Google package name or Apple key/bundle environment variables are configured in the deployed Functions runtime.
-- IAP verification returns already granted: the transaction was accepted earlier and is intentionally idempotent.
-- Pass rewards fail with `functions/not-found`: deploy the latest Functions so `getSeasonPassStatus` and `claimSeasonPassReward` exist in the active Firebase project.
-- Today or weekly mission does not complete after a valid run: deploy the latest `recordRunProgress`, `getDailyMissionStatus`, `claimDailyMission`, `getWeeklyMissionStatus`, and `claimWeeklyMission` Functions and confirm the browser is using the same Firebase project as the deployed functions.
-- Match rewards, versus, or rankings fail after a game: deploy `startMatchSession`, `finishMatchSession`, `queueVersus`, `finishVersus`, `recordRunProgress`, and `submitLeaderboardScore` together; Firestore direct writes to `matches`, `versusMatches`, and `scores` are intentionally denied.
-- Guild panel fails to load, a kick fails, or boss damage stays unchanged: deploy `getGuild`, `createGuild`, `joinGuild`, `leaveGuild`, `kickGuildMember`, `hitGuildBoss`, and the latest `recordRunProgress`; direct client writes to guild collections are intentionally denied.
-- Push/ad/telemetry calls fail with `functions/not-found`: deploy `getNotificationPreferences`, `updateNotificationTopics`, `registerNotificationToken`, `claimAdReward`, and `logTelemetryEvent`.
-- Rankings stay local: confirm Anonymous Auth is enabled, `VITE_FIREBASE_ENABLED` is not `false`, and the latest Firestore rules are deployed.
-- Firestore writes are denied after enabling Firebase: confirm `firebase deploy --only firestore:rules` succeeded and the build uses the same Firebase project ID.
-
-## Notes
-
-The old `netlify.toml` is not used by Cloudflare Pages. It can stay harmlessly in the repo, but Cloudflare settings should follow this document.
+| 보이는 것                              | 볼 곳                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 온라인을 켰는데 기기 기록으로 시작한다 | 익명 로그인을 켰는지, 웹 앱 설정값이 같은 프로젝트의 것인지                                        |
+| 계정 잇기 창이 바로 닫힌다             | 승인된 도메인과 그 로그인 방법을 켰는지. Kakao는 공급자 ID가 `oidc.kakao`인지                      |
+| 모든 요청이 거절된다                   | `ENFORCE_APP_CHECK`를 켜지 않았는지                                                                |
+| 결제가 준비되지 않았다고 나온다        | 마켓별 환경값을 넣고 함수를 다시 올렸는지                                                          |
+| 광고를 봐도 하트가 오르지 않는다       | `AD_UNIT_IDS`에 그 광고 자리가 있는지. 하루 한도를 넘었거나 하트가 가득 차도 오르지 않는다         |
+| 주간 보상이 빠졌다                     | 함수 기록에서 `settleWeekOnMonday`를 보고, `settleWeek`를 다시 부른다. 여러 번 불러도 한 번만 준다 |
