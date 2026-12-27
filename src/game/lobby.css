@@ -204,6 +204,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  gap: 6px;
   height: 36px;
   margin-left: 12px;
   padding: 0 10px 0 28px;
@@ -247,13 +248,20 @@
   .logo {
     --logo: 58vw;
   }
+  .lobby-top {
+    grid-template-columns: auto auto minmax(0, 1fr) 44px;
+    gap: 6px;
+  }
+  .purse {
+    padding-right: 8px;
+  }
   .purse .plus {
     display: none;
   }
 }
 .gear .art {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
 }
 .me,
 .purse,
@@ -271,13 +279,13 @@ button.purse:active,
 .rail {
   position: absolute;
   bottom: calc(312px + env(safe-area-inset-bottom));
-  left: 10px;
+  left: var(--gutter);
   z-index: 2;
   display: grid;
   gap: 22px;
 }
 .rail.right {
-  right: 10px;
+  right: var(--gutter);
   left: auto;
 }
 .rail button {
@@ -896,11 +904,7 @@ button.purse:active,
   }
   .rail {
     bottom: calc(262px + env(safe-area-inset-bottom));
-    left: 6px;
     gap: 20px;
-  }
-  .rail.right {
-    right: 6px;
   }
   .rail button {
     width: 58px;
@@ -963,7 +967,7 @@ button.purse:active,
   }
   .rail {
     bottom: 12px;
-    left: max(12px, env(safe-area-inset-left));
+    left: max(var(--gutter), env(safe-area-inset-left));
     gap: 16px;
   }
   .rail.right {

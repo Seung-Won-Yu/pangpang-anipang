@@ -52,7 +52,7 @@
   align-items: center;
   gap: 10px;
   margin: -1px calc(var(--gutter) * -1 - 1px) 0;
-  padding: 28px 12px 4px calc(var(--gutter) + 1px);
+  padding: 28px 8px 4px calc(var(--gutter) + 1px);
   border: 1px solid transparent;
   border-bottom: 0;
   border-image: var(--sewn-cream) 120 fill / 48px 48px 0 / 0 var(--seam) round;
