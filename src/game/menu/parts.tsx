@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Art } from "../ArtIcon";
-import { capsuleImg } from "../art";
 import type { Animal } from "../engine";
 import { ITEM_ART, type ItemKind } from "../items";
+import { isStill } from "../motion";
 import { formatNumber } from "../rules";
 import { doll } from "../wardrobe";
 
@@ -18,7 +18,7 @@ export function Item({ kind, count }: { kind: ItemKind; count?: number }) {
 
 export function Stars({ value }: { value: number }) {
   return (
-    <span className="price num" aria-label={`별 ${formatNumber(value)}개`}>
+    <span className="price num" role="img" aria-label={`별 ${formatNumber(value)}개`}>
       <Art name="star" size={22} />
       {formatNumber(value)}
     </span>
@@ -31,27 +31,15 @@ export function Pose({
   title,
   note,
   calm,
-  prize,
 }: {
   animal: Animal;
   title: string;
   note?: string;
   calm?: boolean;
-  /** 옆에 놓인 캡슐 속 동물 */
-  prize?: Animal;
 }) {
   return (
-    <div className={`pose ${prize ? "with-prize" : ""}`}>
+    <div className="pose">
       <img key={animal} src={doll(calm ? "body" : "joy", animal)} alt="" draggable={false} />
-      {prize && (
-        <img
-          className="pose-prize"
-          src={capsuleImg[prize]}
-          alt=""
-          loading="lazy"
-          draggable={false}
-        />
-      )}
       <div>
         <strong className={`pose-title num ${title.length > 6 ? "long" : ""}`}>{title}</strong>
         {note && <p className="num">{note}</p>}
@@ -89,15 +77,6 @@ export function Group({
   );
 }
 
-export function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <span>{label}</span>
-      <strong className="num">{value}</strong>
-    </div>
-  );
-}
-
 export function Meter({ value, label }: { value: number; label: string }) {
   return (
     <div
@@ -122,7 +101,8 @@ export function Toast({ notice }: { notice: Notice }) {
   const [seen, setSeen] = useState(0);
   useEffect(() => {
     if (!notice.text) return;
-    ref.current?.animate({ scale: ["0.94", "1"] }, { duration: 180, easing: "ease-out" });
+    if (!isStill())
+      ref.current?.animate({ scale: ["0.94", "1"] }, { duration: 180, easing: "ease-out" });
     const timer = window.setTimeout(() => setSeen(notice.id), 2600);
     return () => window.clearTimeout(timer);
   }, [notice]);

@@ -939,6 +939,12 @@
       50% 100% / cover;
     filter: blur(3px);
   }
+  /* 넓은 화면은 로비가 이미 받은 큰 그림을 그대로 쓴다 */
+  @media (min-width: 1441px) {
+    .play > .scene.curtain {
+      background-image: url("../assets/machine/pile-wide.webp");
+    }
+  }
   /* 쌓인 인형은 제 색 그대로 두고 그 뒤의 막만 물든다 */
   .play .fever-sky {
     mask-image: linear-gradient(#000 34%, transparent 66%);

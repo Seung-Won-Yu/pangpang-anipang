@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { ClothId, DollShelf } from "@/lib/dolls";
+import type { ClothId, DollShelf } from "@shared/dolls";
 import { bodyImg, clawImg, joyImg, sadImg } from "./art";
 import type { Animal } from "./engine";
 

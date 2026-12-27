@@ -641,6 +641,7 @@ button.purse:active,
 }
 .haul li {
   display: grid;
+  align-content: start;
   justify-items: center;
   line-height: 1.2;
 }

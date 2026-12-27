@@ -1,46 +1,43 @@
-import { useEffect, useState } from "react";
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import type { Rival, RivalLevel } from "@/lib/versus";
+import { useEffect, useMemo, useState } from "react";
+import type { Player } from "@shared/records";
+import { rivalsFor, type RivalLevel } from "@shared/versus";
+import { isOnline } from "@/lib/firebaseConfig";
 import { tileImg } from "../art";
-import type { Animal } from "../engine";
+import { useHeartWait } from "../clock";
 import { Icon } from "../icons";
-import { Item, Layout, Group, Meter, Stars } from "./parts";
-import { submit } from "./submit";
-import { formatNumber } from "../rules";
+import { FRIEND_CODE_LENGTH, formatNumber } from "../rules";
 import type { Social } from "../useSocial";
 import { doll } from "../wardrobe";
+import { Group, Item, Layout, Meter, Stars } from "./parts";
+import { submit } from "../submit";
 
 export function SocialPanel({
+  player,
   social,
-  rivals,
-  currentUserId,
-  mainCharacter,
   hearts,
-  heartWait,
-  onOpenShop,
   canStart,
-  versusStarting,
+  onOpenShop,
   onNotify,
   onStartVersus,
 }: {
+  player: Player;
   social: Social;
-  /** 온라인이 꺼져 있을 때 겨루는 연습 상대 */
-  rivals: Rival[];
-  currentUserId: string;
-  mainCharacter: Animal;
   hearts: number;
-  heartWait: string | null;
-  onOpenShop: () => void;
   canStart: boolean;
-  versusStarting: boolean;
+  onOpenShop: () => void;
   onNotify: (text: string) => void;
   onStartVersus: (level?: RivalLevel) => void;
 }) {
-  const { code, friends, loading } = social;
+  const { code, friends, blocked, loading } = social;
+  const { profile, records } = player;
+  const { mainCharacter } = profile;
+  const online = isOnline(profile);
+  const heartWait = useHeartWait(profile);
   const [managing, setManaging] = useState("");
-  // 온라인이 꺼져 있으면 아래 목록에 있는 상대를 보여 준다
-  const rival =
-    rivals.map((item) => item.opponent.animal).find((animal) => animal !== mainCharacter) ??
+  /** 기기에 저장하는 판에서 겨루는 연습 상대 */
+  const rivals = useMemo(() => rivalsFor(profile, records.recent), [profile, records.recent]);
+  const facing =
+    rivals.map(({ animal }) => animal).find((animal) => animal !== mainCharacter) ??
     (mainCharacter === "cat" ? "puppy" : "cat");
   const copy = async () => {
     try {
@@ -57,12 +54,12 @@ export function SocialPanel({
         <div className="versus-stage" aria-hidden="true">
           <img src={doll("body", mainCharacter)} alt="" draggable={false} />
           <strong>VS</strong>
-          <img src={doll("body", rival)} alt="" draggable={false} />
+          <img src={doll("body", facing)} alt="" draggable={false} />
         </div>
       }
     >
-      {isFirebaseConfigured ? (
-        <div className="group versus-entry-card">
+      {online ? (
+        <div className="group">
           <div className="group-head">
             <h2>라이벌 대전</h2>
             <span>이기면 RP가 올라요</span>
@@ -70,10 +67,10 @@ export function SocialPanel({
           <button
             type="button"
             className="btn-primary"
-            onClick={() => onStartVersus()}
-            disabled={!canStart || versusStarting}
+            onClick={() => (hearts > 0 ? onStartVersus() : onOpenShop())}
+            disabled={hearts > 0 && !canStart}
           >
-            {versusStarting ? "상대를 찾는 중" : hearts > 0 ? "대전 찾기" : "하트 없음"}
+            {hearts > 0 ? "대전 찾기" : "하트 채우기"}
           </button>
         </div>
       ) : (
@@ -88,17 +85,17 @@ export function SocialPanel({
             </button>
           )}
           <ul className="rows">
-            {rivals.map(({ level, label, opponent, win }) => (
+            {rivals.map(({ level, label, nickname, animal, score, win }) => (
               <li className="row rival-row" key={level}>
                 <span className="avatar">
-                  <img {...tileImg[opponent.animal]} sizes="64px" alt="" draggable={false} />
+                  <img {...tileImg[animal]} sizes="64px" alt="" draggable={false} />
                 </span>
                 <div className="row-text">
                   <strong>
-                    {opponent.nickname}
+                    {nickname}
                     <em>{label}</em>
                   </strong>
-                  <small className="num">{formatNumber(opponent.scoreTarget)}점쯤 내요</small>
+                  <small className="num">{formatNumber(score)}점쯤 내요</small>
                   <small className="num rival-win">
                     이기면 <Stars value={win.stars} /> <span>RP {win.rp}</span>
                   </small>
@@ -107,8 +104,8 @@ export function SocialPanel({
                   type="button"
                   className="btn-small"
                   onClick={() => onStartVersus(level)}
-                  disabled={!canStart || versusStarting}
-                  aria-label={`${opponent.nickname}, ${label} 상대와 대전`}
+                  disabled={!canStart}
+                  aria-label={`${nickname}, ${label} 상대와 대전`}
                 >
                   대전
                 </button>
@@ -118,7 +115,7 @@ export function SocialPanel({
         </Group>
       )}
 
-      {isFirebaseConfigured && (
+      {online && (
         <>
           <Group title="친구" note={loading ? "확인 중" : `${friends.length}명`}>
             <div className="my-code">
@@ -137,7 +134,7 @@ export function SocialPanel({
             <form className="field-row" onSubmit={submit(social.invite)}>
               <input
                 value={social.friendInput}
-                maxLength={6}
+                maxLength={FRIEND_CODE_LENGTH}
                 onChange={(event) => social.setFriendInput(event.target.value)}
                 placeholder="친구 코드 6자리"
                 aria-label="친구 코드"
@@ -147,17 +144,20 @@ export function SocialPanel({
                 spellCheck={false}
                 enterKeyHint="done"
               />
-              <button type="submit" disabled={loading || social.friendInput.length !== 6}>
+              <button
+                type="submit"
+                disabled={loading || social.friendInput.length !== FRIEND_CODE_LENGTH}
+              >
                 추가
               </button>
             </form>
             {friends.length > 0 && (
               <ul className="rows">
                 {friends.map((friend) => (
-                  <li className="row friend-row" key={friend.id}>
+                  <li className="row" key={friend.id}>
                     <span className="avatar">
                       <img {...tileImg[friend.animal]} sizes="48px" alt="" draggable={false} />
-                      {friend.isOnline && <i aria-label="접속 중" />}
+                      {friend.online && <i role="img" aria-label="접속 중" />}
                     </span>
                     <div className="row-text">
                       <strong>{friend.nickname}</strong>
@@ -199,9 +199,31 @@ export function SocialPanel({
                 ))}
               </ul>
             )}
+            {blocked.length > 0 && (
+              <details className="blocked">
+                <summary>차단한 사람 {blocked.length}명</summary>
+                <ul className="rows">
+                  {blocked.map(({ id, nickname }) => (
+                    <li className="row" key={id}>
+                      <div className="row-text">
+                        <strong>{nickname}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-small soft"
+                        onClick={() => void social.unblock(id)}
+                        disabled={loading}
+                      >
+                        차단 풀기
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </Group>
 
-          <GuildGroup social={social} currentUserId={currentUserId} />
+          <GuildGroup social={social} myId={profile.uid} />
         </>
       )}
     </Layout>
@@ -243,14 +265,8 @@ function AskAgain({
   );
 }
 
-function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: string }) {
-  const { guild: state, loading } = social;
-  const guild = state?.guild ?? null;
-  const boss = state?.boss ?? guild?.boss ?? null;
-  const canManageMembers = Boolean(guild && currentUserId && guild.ownerId === currentUserId);
-  const bossProgress = boss
-    ? Math.min(100, Math.round(((boss.hpMax - boss.hp) / boss.hpMax) * 100))
-    : 0;
+function GuildGroup({ social, myId }: { social: Social; myId: string }) {
+  const { guild, loading } = social;
 
   if (!guild) {
     return (
@@ -290,8 +306,11 @@ function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: 
     );
   }
 
+  const { boss, members } = guild;
+  const hit = Math.min(100, Math.round(((boss.hpMax - boss.hp) / boss.hpMax) * 100));
+
   return (
-    <Group title={guild.name} note={`레벨 ${guild.level} · ${guild.memberCount}명`}>
+    <Group title={guild.name} note={`레벨 ${guild.level}, ${members.length}명`}>
       <div className="my-code small">
         <span>길드 ID</span>
         <strong>{guild.id}</strong>
@@ -307,15 +326,15 @@ function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: 
         <Item kind="crown" />
         <div className="row-text">
           <strong>레인보우 드래곤</strong>
-          <Meter value={bossProgress / 100} label="보스 공격 진행" />
+          <Meter value={hit / 100} label="보스 공격 진행" />
           <small className="num">
-            이번 주 {formatNumber(guild.weeklyScore)} · 남은 HP {formatNumber(boss?.hp ?? 0)}
+            이번 주 {formatNumber(guild.weeklyScore)} · 남은 HP {formatNumber(boss.hp)}
           </small>
         </div>
-        <span className="num">{bossProgress}%</span>
+        <span className="num">{hit}%</span>
       </div>
       <ul className="rows">
-        {(state?.members ?? []).slice(0, 4).map((member) => (
+        {members.map((member) => (
           <li className="row" key={member.id}>
             <span className="avatar">
               <img {...tileImg[member.animal]} sizes="48px" alt="" draggable={false} />
@@ -323,11 +342,10 @@ function GuildGroup({ social, currentUserId }: { social: Social; currentUserId: 
             <div className="row-text">
               <strong>{member.nickname}</strong>
               <small className="num">
-                {member.role === "leader" ? "길드장" : "멤버"} · 기여{" "}
-                {formatNumber(member.weeklyContribution)}
+                {member.leader ? "길드장" : "멤버"} · 기여 {formatNumber(member.weekly)}
               </small>
             </div>
-            {canManageMembers && member.id !== currentUserId && (
+            {guild.leading && member.id !== myId && (
               <AskAgain
                 className="btn-small soft"
                 label="내보내기"

@@ -1,8 +1,8 @@
 import { type MouseEvent, type PointerEvent, type ReactNode, useLayoutEffect, useRef } from "react";
 import { Icon } from "./icons";
+import { isStill } from "./motion";
 
 const isWide = () => window.matchMedia("(min-width: 900px)").matches;
-const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CURVE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 /**

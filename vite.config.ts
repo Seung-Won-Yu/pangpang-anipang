@@ -6,16 +6,21 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
 
+/** 화면에 나오는 문구가 적힌 폴더. 규칙과 상품 이름은 서버와 함께 쓰는 폴더에 있다 */
+const WORDS = ["src", "functions/src/shared"];
+
 /** 소스에 적힌 글자만 담은 Jua를 요청한다. 문구를 고치면 다음 빌드에 저절로 맞춰진다. */
 function uiFont(): Plugin {
   return {
     name: "ui-font",
     transformIndexHtml() {
       const used = new Set(Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)));
-      for (const file of readdirSync("src", { recursive: true, encoding: "utf8" })) {
-        if (!/\.tsx?$/.test(file)) continue;
-        const code = readFileSync(`src/${file}`, "utf8").replace(COMMENT, "");
-        for (const char of code) if (char > "~") used.add(char);
+      for (const folder of WORDS) {
+        for (const file of readdirSync(folder, { recursive: true, encoding: "utf8" })) {
+          if (!/\.tsx?$/.test(file)) continue;
+          const code = readFileSync(`${folder}/${file}`, "utf8").replace(COMMENT, "");
+          for (const char of code) if (char > "~") used.add(char);
+        }
       }
       const text = encodeURIComponent([...used].sort().join(""));
       return [

@@ -1,3 +1,4 @@
+import { stageGoals, stageOf } from "@shared/stages";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import blueButton from "@/assets/button/blue.webp";
 import greenButton from "@/assets/button/green.webp";
@@ -7,15 +8,16 @@ import yellowButton from "@/assets/button/yellow.webp";
 import { Art, type ArtName } from "./ArtIcon";
 import { Board } from "./Board";
 import type { Animal } from "./engine";
-import { stageGoals, stageOf } from "./goals";
 import { Icon } from "./icons";
 import type { Rush } from "./rush";
 import { type BoosterKey, FEVER_CELLS, MAX_CLAWS, formatNumber, josa } from "./rules";
 import { Scene } from "./Scene";
+import { RollingNumber } from "./numbers";
 import { playMusic } from "./music";
 import { PrefSwitches } from "./PrefSwitches";
 import { usePref } from "./prefs";
 import { sfx, unlockSound } from "./sound";
+import { isStill } from "./motion";
 import { useHud } from "./useHud";
 import { doll } from "./wardrobe";
 import "./play.css";
@@ -55,7 +57,7 @@ export const PlayScreen = memo(function PlayScreen({
       if (document.hidden) rush.pause();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.repeat) return;
       if (rush.hud.paused) rush.resume();
       else rush.pause();
     };
@@ -137,7 +139,6 @@ function SoundButton() {
     <button
       type="button"
       className="icon-button"
-      aria-pressed={on}
       aria-label={on ? "소리 끄기" : "소리 켜기"}
       onClick={() => {
         toggle();
@@ -147,36 +148,6 @@ function SoundButton() {
       <Icon name={on ? "soundOn" : "soundOff"} />
     </button>
   );
-}
-
-/** 목표 값까지 짧게 굴러 올라가는 숫자. */
-export function RollingNumber({
-  value,
-  ms = 240,
-  from = 0,
-}: {
-  value: number;
-  ms?: number;
-  from?: number;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const shown = useRef(from);
-  useEffect(() => {
-    const from = shown.current;
-    if (from === value) {
-      ref.current!.textContent = formatNumber(value);
-      return;
-    }
-    const begin = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const t = Math.min(1, Math.max(0, (now - begin) / ms));
-      shown.current = Math.round(from + (value - from) * (1 - (1 - t) ** 3));
-      if (ref.current) ref.current.textContent = formatNumber(shown.current);
-      if (t < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [value, ms]);
-  return <span ref={ref} />;
 }
 
 function Score({
@@ -240,8 +211,9 @@ function Buddy({ rush, animal }: { rush: Rush; animal: Animal }) {
       setMood(next);
       timer = window.setTimeout(() => setMood("calm"), ms);
     };
-    const act = (frames: Keyframe[], duration: number) =>
-      ref.current?.animate(frames, { duration, easing: "ease-out" });
+    const act = (frames: Keyframe[], duration: number) => {
+      if (!isStill()) ref.current?.animate(frames, { duration, easing: "ease-out" });
+    };
     const off = rush.subscribeFx((fx) => {
       if (fx.type === "pop") {
         if (fx.combo >= 3 || fx.power > 0) feel("joy", 1100);
@@ -532,7 +504,7 @@ function Announcer({ rush, rival }: { rush: Rush; rival: string | null }) {
   );
 }
 
-const BEHIND = ".board-frame, .play-foot";
+const BEHIND = ".play-top, .board-frame, .play-foot";
 
 function PauseSheet({
   rush,
@@ -549,19 +521,26 @@ function PauseSheet({
   const paused = useHud(rush, (hud) => hud.paused);
   const resuming = useHud(rush, (hud) => hud.resuming);
   const sheet = useRef<HTMLDivElement>(null);
-  // 멈춘 동안 뒤에 있는 보드와 도움 아이템은 키보드로도 닿지 않게 한다
+  // 멈춘 동안 창 뒤에 있는 것은 키보드로도 닿지 않게 한다
   useEffect(() => {
     if (!paused) return;
     const behind = [...sheet.current!.closest(".play-grid")!.querySelectorAll<HTMLElement>(BEHIND)];
     for (const node of behind) node.inert = true;
     return () => {
       for (const node of behind) node.inert = false;
-      behind[0]?.querySelector<HTMLElement>(".game-board")?.focus({ preventScroll: true });
+      const board = behind.find((node) => node.matches(".board-frame"));
+      board?.querySelector<HTMLElement>(".game-board")?.focus({ preventScroll: true });
     };
   }, [paused]);
   if (!paused) return null;
   return (
-    <div ref={sheet} className="pause-sheet cushion" role="dialog" aria-label="잠시 멈춤">
+    <div
+      ref={sheet}
+      className="pause-sheet cushion"
+      role="dialog"
+      aria-modal="true"
+      aria-label="잠시 멈춤"
+    >
       {resuming ? (
         <strong className="pause-ready">준비</strong>
       ) : (
@@ -574,7 +553,7 @@ function PauseSheet({
             그만하고 {back}로
           </button>
           {cost && <p>{cost}</p>}
-          <PrefSwitches only={["music", "haptic"]} />
+          <PrefSwitches />
         </>
       )}
     </div>

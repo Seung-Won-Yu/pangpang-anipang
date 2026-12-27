@@ -1,22 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  MAX_CHARACTER_LEVEL,
+  characterName,
+  levelCost,
+  type CharacterDexEntry,
+} from "@shared/characters";
 import {
   canClaimDoll,
+  dollRate,
   dollStep,
   hasOutfit,
-  dollRate,
+  ownedCloths,
   type ClothId,
-  type DollShelf,
-} from "@/lib/dolls";
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import { levelCost, type CharacterDexEntry } from "@/lib/liveOps/characters";
-import type { SeasonPassStatus } from "@/lib/liveOps/season";
-import { MAX_CHARACTER_LEVEL, type CharacterId } from "@/lib/player";
+} from "@shared/dolls";
+import type { CharacterId } from "@shared/player";
+import type { Player } from "@shared/records";
+import { isOnline } from "@/lib/firebaseConfig";
 import { capsuleImg, tileImg } from "../art";
-import { ANIMALS, type Animal } from "../engine";
+import { ANIMALS } from "../engine";
 import { Icon } from "../icons";
-import { Group, Item, Stars, Layout, Meter } from "./parts";
+import { isStill } from "../motion";
 import { formatNumber, perkGrowth } from "../rules";
+import type { RewardStatus } from "../useRewards";
 import { doll, patchImg, scarfImg } from "../wardrobe";
+import { Group, Item, Layout, Meter, Stars } from "./parts";
 
 const CLOTHS: ClothId[] = ["plain", ...ANIMALS, "gold"];
 
@@ -26,50 +33,40 @@ const RARITY: Record<CharacterDexEntry["rarity"], string> = {
   EPIC: "특급",
 };
 
+const clothName = (cloth: ClothId) =>
+  cloth === "plain" ? "바다 천" : cloth === "gold" ? "금빛 천" : `${characterName(cloth)} 천`;
+
 export function CollectionPanel({
-  characters,
-  pass,
-  mainCharacter,
-  stars,
-  onSetMainCharacter,
-  onLevelUpCharacter,
-  dolls,
-  cloths,
+  player: { profile, records },
+  status: { dex, pass },
+  today,
+  onSetMain,
+  onLevelUp,
   onClaimGathered,
   onPickCloth,
   onChangeOutfit,
   onNotify,
 }: {
-  characters: CharacterDexEntry[];
-  pass: SeasonPassStatus | null;
-  mainCharacter: Animal;
-  stars: number;
-  onSetMainCharacter: (animal: CharacterId) => void;
-  onLevelUpCharacter: (character: CharacterDexEntry) => void;
-  dolls: DollShelf;
-  /** 가진 판 천 */
-  cloths: ClothId[];
+  player: Player;
+  status: RewardStatus;
+  today: string;
+  onSetMain: (animal: CharacterId) => void;
+  onLevelUp: (character: CharacterDexEntry) => void;
   onClaimGathered: (animal: CharacterId) => void;
   onPickCloth: (cloth: ClothId) => void;
   onChangeOutfit: (animal: CharacterId) => void;
   onNotify: (text: string) => void;
 }) {
+  const { mainCharacter, stars } = profile;
+  const { dolls } = records;
+  const cloths = ownedCloths(dolls, profile);
   const [index, setIndex] = useState(() =>
     Math.max(
       0,
-      characters.findIndex((item) => item.animal === mainCharacter),
+      dex.findIndex((item) => item.animal === mainCharacter),
     ),
   );
   const track = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  // 받고 나면 단추가 사라지므로, 키보드로 보던 자리를 고른 동물로 옮긴다
-  const claiming = useRef(false);
-  useEffect(() => {
-    if (!claiming.current) return;
-    claiming.current = false;
-    if (document.activeElement === document.body)
-      list.current!.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  }, [dolls]);
   /** 아래 그림을 눌러 넘기는 동안에는 지나치는 동물을 고르지 않는다 */
   const heading = useRef<number | null>(null);
 
@@ -86,37 +83,29 @@ export function CollectionPanel({
       if (heading.current === at) heading.current = null;
       return;
     }
-    if (at !== index && characters[at]) setIndex(at);
+    if (at !== index && dex[at]) setIndex(at);
   };
   const pick = (next: number) => {
     heading.current = next === index ? null : next;
     setIndex(next);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     track.current!.scrollTo({
       left: next * track.current!.clientWidth,
-      behavior: still ? "auto" : "smooth",
+      behavior: isStill() ? "auto" : "smooth",
     });
   };
 
-  const character = characters[index];
+  const character = dex[index];
   const isMain = character.animal === mainCharacter;
   const cost = levelCost(character.level);
   const growth = perkGrowth(character.animal, character.level);
   const topLevel = character.level >= MAX_CHARACTER_LEVEL;
   const { unlock } = character;
   const passTier =
-    isFirebaseConfigured &&
-    pass?.tiers.find((tier) => tier.premium?.character === character.animal);
+    isOnline(profile) && pass.tiers.find((tier) => tier.premium?.character === character.animal);
   const { animal, name } = character;
-  const rate = dollRate(animal, mainCharacter);
+  const rate = dollRate(animal, mainCharacter, today);
   const count = dolls.counts[animal];
   const step = dollStep(dolls.claimed[animal]);
-  const nameOf = (cloth: ClothId) =>
-    cloth === "plain"
-      ? "바다 천"
-      : cloth === "gold"
-        ? "금빛 천"
-        : `${characters.find((item) => item.animal === cloth)?.name} 천`;
 
   return (
     <Layout
@@ -132,7 +121,7 @@ export function CollectionPanel({
             tabIndex={-1}
             aria-hidden="true"
           >
-            {characters.map((item) => (
+            {dex.map((item) => (
               <div key={item.animal} className={item.unlocked ? "" : "locked"}>
                 <img
                   src={item.unlocked ? doll("body", item.animal) : capsuleImg[item.animal]}
@@ -147,8 +136,8 @@ export function CollectionPanel({
         </>
       }
     >
-      <ul ref={list} className="dex-list" aria-label="동물 고르기">
-        {characters.map((item, at) => (
+      <ul className="dex-list" aria-label="동물 고르기">
+        {dex.map((item, at) => (
           <li key={item.animal}>
             <button
               type="button"
@@ -198,14 +187,7 @@ export function CollectionPanel({
             </small>
           </div>
           {canClaimDoll(dolls, animal) && (
-            <button
-              type="button"
-              className="btn-small"
-              onClick={() => {
-                claiming.current = true;
-                onClaimGathered(animal);
-              }}
-            >
+            <button type="button" className="btn-small" onClick={() => onClaimGathered(animal)}>
               받기
             </button>
           )}
@@ -247,7 +229,7 @@ export function CollectionPanel({
           <button
             type="button"
             className="btn-primary"
-            onClick={() => onSetMainCharacter(character.animal)}
+            onClick={() => onSetMain(animal)}
             disabled={isMain}
           >
             {isMain ? "함께하는 중" : "대표로"}
@@ -255,7 +237,7 @@ export function CollectionPanel({
           <button
             type="button"
             className={`btn-secondary ${stars >= cost || topLevel ? "" : "short"}`}
-            onClick={() => onLevelUpCharacter(character)}
+            onClick={() => onLevelUp(character)}
             disabled={topLevel}
           >
             {topLevel ? (
@@ -284,7 +266,7 @@ export function CollectionPanel({
         </div>
       )}
 
-      <Group title="판에 까는 천" note={nameOf(dolls.cloth)}>
+      <Group title="판에 까는 천" note={clothName(dolls.cloth)}>
         <ul className="cloths">
           {CLOTHS.map((cloth) => {
             const owned = cloths.includes(cloth);
@@ -293,7 +275,7 @@ export function CollectionPanel({
                 <button
                   type="button"
                   className={owned ? "" : "locked"}
-                  aria-label={`${nameOf(cloth)}${owned ? "" : ", 잠김"}`}
+                  aria-label={`${clothName(cloth)}${owned ? "" : ", 잠김"}`}
                   aria-pressed={cloth === dolls.cloth}
                   onClick={() =>
                     owned
@@ -301,7 +283,7 @@ export function CollectionPanel({
                       : onNotify(
                           cloth === "gold"
                             ? "시즌 패스 30단계에서 얻어요."
-                            : `${nameOf(cloth).slice(0, -2)} 500개를 모으면 얻어요.`,
+                            : `${characterName(cloth as CharacterId)} 500개를 모으면 얻어요.`,
                         )
                   }
                 >

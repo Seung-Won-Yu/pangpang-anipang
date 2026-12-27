@@ -64,6 +64,28 @@
   gap: 24px;
   padding: 36px max(var(--gutter), calc(50% - 244px)) max(24px, env(safe-area-inset-bottom));
 }
+/* 접어 둔 목록 */
+.blocked summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-soft);
+  font-size: var(--t-14);
+  cursor: pointer;
+}
+.blocked summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+  transition: rotate 0.16s var(--out);
+}
+.blocked[open] summary::before {
+  rotate: 45deg;
+}
 /* 양 끝은 화면 밖에 두고 위쪽 솔기만 보인다 */
 .meta-sheet::before {
   content: "";
@@ -193,9 +215,6 @@
   border-left: 0;
 }
 
-.pose-prize {
-  display: none;
-}
 /* 상점은 인형이 쌓인 진열창 */
 .meta-panel.shop .meta-stage {
   width: 100%;
@@ -688,7 +707,7 @@
   opacity: 0.86;
 }
 .days .done strong {
-  opacity: 0.45;
+  color: var(--ink-soft);
 }
 
 /* ---- 패스 ---- */
@@ -1261,23 +1280,6 @@
   }
   .pose p {
     font-size: var(--t-16);
-  }
-  .pose.with-prize {
-    grid-template-columns: 1.7fr 1fr;
-    padding-inline: 7%;
-  }
-  .pose.with-prize > div {
-    grid-column: 1 / -1;
-  }
-  .pose .pose-prize {
-    display: block;
-    grid-column: 2;
-    height: 56%;
-    margin-bottom: 12px;
-  }
-  .pose.with-prize::after {
-    grid-column: 1 / -1;
-    margin-inline: -9%;
   }
   .shop-window .pose-title {
     padding-top: 13dvh;

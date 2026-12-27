@@ -1,5 +1,5 @@
-import type { SeasonPassReward } from "@/lib/liveOps/season";
-import type { ShopItem } from "@/lib/liveOps/shop";
+import type { SeasonPassReward } from "@shared/season";
+import type { ShopItem } from "@shared/shop";
 import type { ArtName } from "./ArtIcon";
 
 /** 주고받는 것의 종류. 도움 아이템은 저장된 이름을 그대로 쓴다. */

@@ -20,3 +20,13 @@ export function getWeekKey(now = Date.now()) {
   const week = Math.floor((thursday - Date.UTC(year, 0, 1)) / (7 * DAY_MS)) + 1;
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
+
+/** 다음 날과 다음 월요일이 시작되는 시각 */
+export const nextDayIso = (dayKey: string) =>
+  new Date(Date.parse(dayKey) + DAY_MS - KST_MS).toISOString();
+
+export function nextWeekIso(dayKey: string) {
+  const day = Date.parse(dayKey);
+  const daysLeft = 8 - (new Date(day).getUTCDay() || 7);
+  return new Date(day + daysLeft * DAY_MS - KST_MS).toISOString();
+}

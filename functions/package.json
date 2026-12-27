@@ -4,11 +4,11 @@
   "type": "module",
   "main": "lib/index.js",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "scripts": {
     "build": "tsc",
-    "lint": "tsc --noEmit"
+    "test": "npm run build && node --test test/rules.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.10.0",

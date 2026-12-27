@@ -1,35 +1,51 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { PlayerProfile } from "@shared/player";
 import logo640 from "@/assets/logo-640.webp";
 import logo960 from "@/assets/logo-960.webp";
 import pileTall from "@/assets/machine/pile-tall.webp";
 import pileTall780 from "@/assets/machine/pile-tall-780.webp";
 import pileWide from "@/assets/machine/pile-wide.webp";
 import pileWide1440 from "@/assets/machine/pile-wide-1440.webp";
+import { isOnline } from "@/lib/firebaseConfig";
 import { Art, type ArtName } from "./ArtIcon";
 import { TabBar } from "./TabBar";
 import { tileImg } from "./art";
 import { ANIMALS, type Animal } from "./engine";
-import { type LobbyRoute, formatNumber, needsHeart, shortNumber } from "./rules";
+import {
+  type LobbyRoute,
+  formatNumber,
+  levelPercent,
+  liveStreak,
+  needsHeart,
+  shortNumber,
+} from "./rules";
 import { useBarColor } from "./barColor";
+import { useHeartWait, useHearts } from "./clock";
+import { isStill } from "./motion";
 import { sfx, unlockSound } from "./sound";
+import type { RewardStatus } from "./useRewards";
 import { doll } from "./wardrobe";
 import "./lobby.css";
+
+/** 기록을 불러오는 동안 보여 줄 값 */
+const NEWCOMER = {
+  nickname: "준비 중",
+  level: 1,
+  xp: 0,
+  stars: 0,
+  bestScore: 0,
+  mainCharacter: "puppy",
+} as const;
 
 interface LobbyHomeProps {
   /** 화면이 열릴 때 초점을 둘 곳. 비어 있으면 옮기지 않는다. */
   focusOn: RefObject<LobbyRoute | null>;
-  nickname: string;
-  mainCharacter: Animal;
-  level: number;
-  levelPercent: number;
-  hearts: number;
-  heartWait: string | null;
-  stars: number;
-  best: number;
-  daily: { title: string; done: boolean; stars: number; streak: number };
+  /** 아직 불러오는 중이면 null */
+  profile: PlayerProfile | null;
+  today: string;
+  quest: RewardStatus["daily"] | null;
   alerts: Partial<Record<LobbyRoute, boolean>>;
   message: string;
-  loading: boolean;
   canStart: boolean;
   onStart: () => void;
   onOpen: (route: LobbyRoute) => void;
@@ -39,9 +55,11 @@ interface LobbyHomeProps {
 }
 
 export function LobbyHome(props: LobbyHomeProps) {
-  const { nickname, level, hearts, heartWait, stars, best, daily, alerts, loading } = props;
+  const { profile, quest, alerts } = props;
   const stage = useRef<HTMLElement>(null);
-  const playable = hearts > 0 || loading || !needsHeart("rush");
+  const hearts = useHearts(profile);
+  const playable = hearts > 0 || !profile || !needsHeart("rush", isOnline(profile));
+  const { nickname, level, xp, stars, bestScore, mainCharacter } = profile ?? NEWCOMER;
   useBarColor("curtain");
 
   useEffect(() => {
@@ -58,36 +76,37 @@ export function LobbyHome(props: LobbyHomeProps) {
         <header className="lobby-top">
           <button
             type="button"
-            className="me"
+            className="me reach"
             data-opens="profile"
             onClick={() => props.onOpen("profile")}
+            aria-label={`${nickname}, 레벨 ${level}. 내 정보 열기`}
           >
             <span className="me-face">
-              <img {...tileImg[props.mainCharacter]} sizes="48px" alt="" draggable={false} />
+              <img {...tileImg[mainCharacter]} sizes="48px" alt="" draggable={false} />
             </span>
             <span className="me-text">
-              <strong>{loading ? "준비 중" : nickname || "게스트"}</strong>
+              <strong>{nickname}</strong>
               <span className="bar level" aria-hidden="true">
-                <i style={{ transform: `scaleX(${props.levelPercent / 100})` }} />
+                <i style={{ transform: `scaleX(${levelPercent(xp) / 100})` }} />
               </span>
             </span>
-            <b className="me-level num" aria-label={`레벨 ${level}`}>
-              Lv.{level}
-            </b>
+            <b className="me-level num">Lv.{level}</b>
           </button>
-          <button
-            type="button"
-            className="purse"
-            onClick={() => props.onOpen("shop")}
-            aria-label={`하트 ${hearts}개, ${heartWait ? `다음 하트 ${heartWait}` : "가득"}. 상점 열기`}
-          >
+          <button type="button" className="purse reach" onClick={() => props.onOpen("shop")}>
             <Art name="heart" size={36} />
-            <b className="num">{hearts}</b>
-            <small className="num">{heartWait ?? "가득"}</small>
+            <b className="num">
+              <span className="sr-only">하트 </span>
+              {hearts}
+            </b>
+            <small className="num">
+              <span className="sr-only">개, 다음 하트 </span>
+              <HeartWait profile={profile} full="가득" />
+              <span className="sr-only">. 상점 열기</span>
+            </small>
           </button>
           <button
             type="button"
-            className="purse"
+            className="purse reach"
             onClick={() => props.onOpen("shop")}
             aria-label={`별 ${formatNumber(stars)}개. 상점 열기`}
           >
@@ -95,7 +114,7 @@ export function LobbyHome(props: LobbyHomeProps) {
             <b className="num">{shortNumber(stars)}</b>
             <i className="plus" />
           </button>
-          <button type="button" className="gear" onClick={props.onAccount} aria-label="설정">
+          <button type="button" className="gear reach" onClick={props.onAccount} aria-label="설정">
             <Art name="gear" />
           </button>
         </header>
@@ -117,7 +136,7 @@ export function LobbyHome(props: LobbyHomeProps) {
               fetchPriority="high"
             />
           </picture>
-          <Claw first={props.mainCharacter} />
+          <Claw first={mainCharacter} />
           <h1 className="logo">
             <img
               src={logo640}
@@ -157,21 +176,29 @@ export function LobbyHome(props: LobbyHomeProps) {
           </p>
           <button
             type="button"
-            className={`quest cushion ${daily.done ? "done" : ""}`}
+            className={`quest cushion ${quest?.done ? "done" : ""}`}
             onClick={() => props.onOpen("daily")}
           >
             <Art name="target" size={44} />
             <span className="quest-text">
               <small>오늘의 도전</small>
-              <span>{daily.done ? `${daily.streak}일째 해냈어요` : daily.title}</span>
+              <span>
+                {!quest || !profile
+                  ? "불러오는 중"
+                  : quest.done
+                    ? `${liveStreak(profile, props.today)}일째 해냈어요`
+                    : quest.title}
+              </span>
             </span>
-            {daily.done ? (
+            {quest?.done ? (
               <b>완료</b>
             ) : (
-              <b className="num" aria-label={`보상 별 ${daily.stars}개`}>
-                <Art name="star" size={28} />
-                {daily.stars}
-              </b>
+              quest && (
+                <b className="num" role="img" aria-label={`보상 별 ${quest.rewardStars}개`}>
+                  <Art name="star" size={28} />
+                  {quest.rewardStars}
+                </b>
+              )
             )}
           </button>
           <button
@@ -181,11 +208,19 @@ export function LobbyHome(props: LobbyHomeProps) {
             onClick={props.onStart}
             disabled={!props.canStart}
           >
-            <span>{playable ? "시작" : `하트 ${heartWait ?? ""}`}</span>
+            <span>
+              {playable ? (
+                "시작"
+              ) : (
+                <>
+                  하트 <HeartWait profile={profile} full="" />
+                </>
+              )}
+            </span>
             <small className="num">
               {playable
-                ? best > 0
-                  ? `최고 ${formatNumber(best)}`
+                ? bestScore > 0
+                  ? `최고 ${formatNumber(bestScore)}`
                   : "60초 동안 뽑아요"
                 : "채워지면 할 수 있어요"}
             </small>
@@ -196,6 +231,11 @@ export function LobbyHome(props: LobbyHomeProps) {
       </div>
     </main>
   );
+}
+
+/** 다음 하트까지 남은 시간. 1초마다 이 글자만 다시 그린다. */
+function HeartWait({ profile, full }: { profile: PlayerProfile | null; full: string }) {
+  return useHeartWait(profile) ?? full;
 }
 
 function RailButton({
@@ -245,11 +285,10 @@ function Claw({ first }: { first: Animal }) {
     const image = new Image();
     image.src = doll("claw", next);
     const depth = Math.round(arm.current!.parentElement!.clientHeight * 0.52);
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const move = (from: number, to: number, duration: number, easing: string) =>
       arm.current?.animate(
         [{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }],
-        { duration: calm ? 0 : duration, easing, fill: "forwards" },
+        { duration: isStill() ? 0 : duration, easing, fill: "forwards" },
       ).finished;
     try {
       await move(0, depth, 620, "cubic-bezier(0.5, 0, 0.7, 1)");

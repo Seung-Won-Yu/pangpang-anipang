@@ -1,8 +1,11 @@
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import type { PlayerProfile, PlayerStats } from "@/lib/player";
-import { Item, Pose, Layout, Group, Fact, Meter } from "./parts";
-import { submit } from "./submit";
-import { XP_PER_LEVEL, accountProviderLabels, formatNumber, vipStatusLabel } from "../rules";
+import { useState } from "react";
+import { buildPlayerStats, type PlayerProfile, type PlayerStats } from "@shared/player";
+import { XP_PER_LEVEL } from "@shared/runs";
+import { isOnline } from "@/lib/firebaseConfig";
+import { Fact } from "../numbers";
+import { accountProviderLabels, formatNumber, vipStatusLabel } from "../rules";
+import { Group, Item, Layout, Meter, Pose } from "./parts";
+import { submit } from "../submit";
 
 const TIER: Record<PlayerStats["tier"], string> = {
   BRONZE: "브론즈",
@@ -13,29 +16,19 @@ const TIER: Record<PlayerStats["tier"], string> = {
 };
 
 export function ProfilePanel({
-  player,
-  stats,
-  loading,
-  nickname,
-  onNicknameChange,
-  onSaveNickname,
+  profile,
+  onRename,
 }: {
-  player: PlayerProfile | null;
-  stats: PlayerStats | null;
-  loading: boolean;
-  nickname: string;
-  onNicknameChange: (value: string) => void;
-  onSaveNickname: () => void;
+  profile: PlayerProfile;
+  onRename: (nickname: string) => Promise<boolean>;
 }) {
-  if (!stats) {
-    return (
-      <Layout stage={<Pose animal="puppy" title="잠깐만요" />}>
-        <p className="quiet">
-          {loading || player ? "기록을 불러오고 있어요." : "플레이어 정보를 준비하고 있어요."}
-        </p>
-      </Layout>
-    );
-  }
+  const stats = buildPlayerStats(profile);
+  /** 쓰고 있는 새 이름. 단추를 눌러야 바뀐다 */
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? stats.nickname;
+  const rename = async () => {
+    if (await onRename(name)) setDraft(null);
+  };
 
   const xpInLevel = stats.xp % XP_PER_LEVEL;
   const badges = [
@@ -43,7 +36,7 @@ export function ProfilePanel({
     { name: "콤보 장인", kind: "trophy", value: stats.maxCombo, goal: 8 },
     { name: "특수 인형 20번", kind: "crown", value: stats.totalSpecials, goal: 20 },
   ] as const;
-  const vip = (player?.vipUntil ?? 0) > Date.now();
+  const vip = profile.vipUntil > Date.now();
 
   return (
     <Layout
@@ -52,7 +45,7 @@ export function ProfilePanel({
           calm
           animal={stats.mainCharacter}
           title={stats.nickname}
-          note={`${isFirebaseConfigured ? `${accountProviderLabels[stats.authProvider] ?? "게스트"} · ` : ""}${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
+          note={`${isOnline(profile) ? `${accountProviderLabels[stats.authProvider] ?? "게스트"} · ` : ""}${TIER[stats.tier]} · RP\u00a0${formatNumber(stats.rp)}`}
         />
       }
     >
@@ -63,18 +56,17 @@ export function ProfilePanel({
         <Meter value={xpInLevel / XP_PER_LEVEL} label="다음 레벨까지" />
       </Group>
 
-      <form className="field-row" onSubmit={submit(onSaveNickname)}>
+      <form className="field-row" onSubmit={submit(() => void rename())}>
         <input
-          className="nickname-input"
-          value={nickname}
+          value={name}
           maxLength={12}
-          onChange={(event) => onNicknameChange(event.target.value)}
+          onChange={(event) => setDraft(event.target.value)}
           aria-label="플레이어 이름"
           placeholder="이름을 입력하세요"
           autoComplete="nickname"
           enterKeyHint="done"
         />
-        <button type="submit" disabled={!nickname.trim() || nickname.trim() === stats.nickname}>
+        <button type="submit" disabled={!name.trim() || name.trim() === stats.nickname}>
           이름 바꾸기
         </button>
       </form>
@@ -90,7 +82,7 @@ export function ProfilePanel({
         </div>
       </Group>
 
-      <Group title="업적" note={vip ? vipStatusLabel(player?.vipUntil) : undefined}>
+      <Group title="업적" note={vip ? vipStatusLabel(profile.vipUntil) : undefined}>
         <ul className="badges">
           {badges.map(({ name, kind, value, goal }) => (
             <li key={name} className={value >= goal ? "" : "locked"}>

@@ -87,8 +87,9 @@
   input {
     font-size: var(--t-16);
   }
-  /* 화면이 열릴 때 읽어 줄 자리일 뿐, 누르는 것이 아니다 */
-  h1:focus {
+  /* 화면이 열리거나 단추가 사라질 때 이어서 읽을 자리일 뿐, 누르는 것이 아니다 */
+  h1:focus,
+  [tabindex="-1"]:focus {
     outline: none;
   }
   :focus-visible {
@@ -97,6 +98,27 @@
   }
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* 그림은 작아도 손가락이 닿는 넓이는 44px을 지킨다 */
+.reach:not(.stop) {
+  position: relative;
+}
+.reach::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
+}
 .num {
   font-variant-numeric: tabular-nums;
 }

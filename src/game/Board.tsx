@@ -8,13 +8,12 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import frame1140 from "@/assets/machine/frame-1140.webp";
-import frame1600 from "@/assets/machine/frame-1600.webp";
 import emptyClaw from "@/assets/claw/empty.webp";
 import { TILE_SIZES, tileImg } from "./art";
 import { Bulbs } from "./Bulbs";
 import { Burst } from "./burst";
-import { type Animal, COLS, ROWS, type Special } from "./engine";
+import { type Animal, COLS, ROWS } from "./engine";
+import { FRAME, FRAME_SET, FRAME_SIZES } from "./frame";
 import {
   type Rush,
   type RushFx,
@@ -25,9 +24,11 @@ import {
   SWAP_MS,
   SWEEP_MS,
 } from "./rush";
+import { isStill } from "./motion";
 import { formatNumber } from "./rules";
 import { vibrate } from "./prefs";
 import { sfx } from "./sound";
+import { SpecialMark } from "./SpecialMark";
 import { useHud } from "./useHud";
 import { doll, matImg, useLook } from "./wardrobe";
 
@@ -44,10 +45,6 @@ const ANIMAL_NAME = {
   panda: "판다",
   chick: "병아리",
 };
-
-/** 인형이 앉는 판과 전구 테두리. */
-export const FRAME_SET = `${frame1140} 1140w, ${frame1600} 1600w`;
-export const FRAME_SIZES = "(min-width: 900px) 760px, 100vw";
 
 interface Drag {
   id: number;
@@ -88,7 +85,7 @@ export function Board({ rush }: { rush: Rush }) {
       );
     };
 
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = isStill();
     /** 가운데를 0으로 본 세로줄의 좌우 위치. 소리가 나는 쪽을 정한다 */
     const side = (c: number) => (c / (COLS - 1)) * 1.2 - 0.6;
 
@@ -233,7 +230,7 @@ export function Board({ rush }: { rush: Rush }) {
       dx: 0,
       dy: 0,
     });
-    if (cursor) setCursor(null);
+    if (cursor && !cursor.held) setCursor(null);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -263,6 +260,7 @@ export function Board({ rush }: { rush: Rush }) {
 
     if (drag.other && Math.abs(raw) >= Math.max(11, size * 0.28)) {
       release(drag);
+      setCursor(null);
       rush.move(drag.id, dy, dx);
     }
   };
@@ -275,7 +273,18 @@ export function Board({ rush }: { rush: Rush }) {
     if (!drag) return;
     release(drag);
     const moved = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-    if (event.type === "pointerup" && moved < 10) rush.tap(drag.id);
+    if (event.type !== "pointerup" || moved >= 10) return;
+    const tile = rush.tiles.find((item) => item.id === drag.id);
+    if (rush.tap(drag.id) || !tile) return setCursor(null);
+    // 밀기 어려운 사람은 하나를 고르고 그 옆을 눌러도 된다
+    const picked = cursor?.held ? cursor : null;
+    const dr = picked ? tile.r - picked.r : 0;
+    const dc = picked ? tile.c - picked.c : 0;
+    const first = picked && rush.tileAt(picked.r, picked.c);
+    if (first && Math.abs(dr) + Math.abs(dc) === 1) {
+      rush.move(first.id, dr, dc);
+      setCursor(null);
+    } else setCursor(picked && !dr && !dc ? null : { r: tile.r, c: tile.c, held: true });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -307,7 +316,7 @@ export function Board({ rush }: { rush: Rush }) {
     <div className={`board-frame ${fever ? "fever" : ""} ${aiming ? "aiming" : ""}`}>
       <img
         className="board-art"
-        src={mat ?? frame1140}
+        src={mat ?? FRAME}
         srcSet={mat ? undefined : FRAME_SET}
         sizes={FRAME_SIZES}
         alt=""
@@ -319,7 +328,7 @@ export function Board({ rush }: { rush: Rush }) {
         className="game-board"
         tabIndex={0}
         role="application"
-        aria-label="인형 판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 밀어요."
+        aria-label="인형 판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 밀어요. 하나를 누르고 그 옆을 눌러도 돼요."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -345,11 +354,21 @@ export function Board({ rush }: { rush: Rush }) {
             />
           )}
         </div>
+        <span className="sr-only" aria-live="polite">
+          {cursor && cursorLabel(rush, cursor)}
+        </span>
         <div ref={clawsRef} className="board-claws" aria-hidden="true" />
         <canvas ref={canvasRef} className="board-fx" aria-hidden="true" />
       </div>
     </div>
   );
+}
+
+/** 낭독기가 읽어 줄 고른 자리. */
+function cursorLabel(rush: Rush, { r, c, held }: { r: number; c: number; held: boolean }) {
+  const tile = rush.tileAt(r, c);
+  const name = tile ? ANIMAL_NAME[tile.animal] : "빈칸";
+  return `${r + 1}줄 ${c + 1}칸 ${name}${held ? ", 골랐어요" : ""}`;
 }
 
 /** 남은 시간을 보여 주는 전구. 판이 열리는 동안 차례로 켜진다. */
@@ -393,7 +412,7 @@ const TileView = memo(function TileView({
         fill: "backwards",
       },
     );
-    if (!falling) return;
+    if (!falling || isStill()) return;
     const weight = Math.min(1, (tile.r - tile.fromR) / 4) * 0.5 + 0.5;
     inner.current!.animate(
       [
@@ -439,23 +458,3 @@ const TileView = memo(function TileView({
     </div>
   );
 });
-
-/** 특수 블록이 무엇을 터뜨리는지 모양으로 알려 준다. */
-export function SpecialMark({ special }: { special: Special }) {
-  if (special === "none") return null;
-  return (
-    <span className={`mark ${special}`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {special === "smile" && (
-          <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7" />
-        )}
-        {special === "rainbow" && <circle cx="12" cy="12" r="6" />}
-        {special === "claw" && (
-          <path d="M12 2.5v6M12 8.5C6 8.5 4 13 6.5 19M12 8.5c6 0 8 4.5 5.5 10.5M12 8.5V18" />
-        )}
-        {special === "coin" && <path d="M12 6v12M6 12h12" />}
-        {special === "time" && <path d="M12 6v6.5l4 2.5" />}
-      </svg>
-    </span>
-  );
-}

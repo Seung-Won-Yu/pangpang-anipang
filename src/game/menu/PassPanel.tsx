@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef } from "react";
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
+import { isOnline } from "@/lib/firebaseConfig";
+import type { PlayerProfile } from "@shared/player";
 import {
   seasonDaysLeft,
   type SeasonPassReward,
   type SeasonPassStatus,
   type SeasonPassTier,
   type SeasonPassTrack,
-} from "@/lib/liveOps/season";
+} from "@shared/season";
 import { passRewardKind } from "../items";
 import { tileImg } from "../art";
-import type { Animal } from "../engine";
 import { Icon } from "../icons";
 import { Item, Pose, Layout, Group, Meter } from "./parts";
 import { formatNumber } from "../rules";
@@ -17,29 +17,20 @@ import { patchImg } from "../wardrobe";
 
 export function PassPanel({
   status,
-  mainCharacter,
-  ready,
+  profile,
   onClaimReward,
   onOpenShop,
 }: {
-  status: SeasonPassStatus | null;
-  mainCharacter: Animal;
-  ready: boolean;
+  status: SeasonPassStatus;
+  profile: PlayerProfile;
   onClaimReward: (level: number, track: SeasonPassTrack) => void;
   onOpenShop: () => void;
 }) {
+  /** 프리미엄 패스는 앱 마켓에서 사므로 온라인일 때만 보인다 */
+  const paid = isOnline(profile);
   // 받을 것이 있으면 그 자리, 없으면 지금 레벨이 보이는 데까지만 내린다
   const here = useRef<HTMLLIElement>(null);
-  const loaded = Boolean(status);
-  useLayoutEffect(() => here.current?.scrollIntoView({ block: "nearest" }), [loaded]);
-
-  if (!status) {
-    return (
-      <Layout stage={<Pose animal={mainCharacter} title="패스" />}>
-        <p className="quiet">패스를 불러오고 있어요.</p>
-      </Layout>
-    );
-  }
+  useLayoutEffect(() => here.current?.scrollIntoView({ block: "nearest" }), []);
   const last = status.currentLevel >= status.tiers.length;
   const focus =
     status.tiers.find((tier) => tier.unlocked && !tier.claimed.free)?.level ?? status.currentLevel;
@@ -48,7 +39,7 @@ export function PassPanel({
     <Layout
       stage={
         <Pose
-          animal={mainCharacter}
+          animal={profile.mainCharacter}
           title={`레벨 ${status.currentLevel}`}
           note={`${status.season.title}, ${seasonDaysLeft(status.season.endsAt)}일 남았어요`}
         />
@@ -61,7 +52,7 @@ export function PassPanel({
         <Meter value={status.xp / status.xpToNext} label="패스 경험치" />
       </Group>
 
-      {!isFirebaseConfigured && (
+      {!paid && (
         <ol className="pass-grid">
           {status.tiers.map((tier) => (
             <li
@@ -69,21 +60,20 @@ export function PassPanel({
               ref={tier.level === focus ? here : undefined}
               className={tier.unlocked ? "reached" : ""}
             >
-              <b className="num" aria-label={`레벨 ${tier.level}`}>
+              <b className="num" role="img" aria-label={`레벨 ${tier.level}`}>
                 {tier.level}
               </b>
               <PassReward
                 tier={tier}
                 track="free"
                 open={tier.unlocked}
-                ready={ready}
                 onClaim={() => onClaimReward(tier.level, "free")}
               />
             </li>
           ))}
         </ol>
       )}
-      {isFirebaseConfigured && (
+      {paid && (
         <div className="pass">
           <div className="pass-head">
             <h2>무료</h2>
@@ -102,7 +92,7 @@ export function PassPanel({
                 }`}
                 key={tier.level}
               >
-                <b className="num" aria-label={`레벨 ${tier.level}`}>
+                <b className="num" role="img" aria-label={`레벨 ${tier.level}`}>
                   {tier.level}
                 </b>
                 {(["free", "premium"] as const).map((track) => (
@@ -111,7 +101,6 @@ export function PassPanel({
                     tier={tier}
                     track={track}
                     open={tier.unlocked && (track === "free" || status.premium)}
-                    ready={ready}
                     onClaim={() => onClaimReward(tier.level, track)}
                   />
                 ))}
@@ -139,13 +128,11 @@ function PassReward({
   tier,
   track,
   open,
-  ready,
   onClaim,
 }: {
   tier: SeasonPassTier;
   track: SeasonPassTrack;
   open: boolean;
-  ready: boolean;
   onClaim: () => void;
 }) {
   const claimed = tier.claimed[track];
@@ -156,7 +143,7 @@ function PassReward({
       type="button"
       className={`pass-reward ${claimed ? "claimed" : open ? "open" : ""}`}
       onClick={onClaim}
-      disabled={!ready || claimed || !open}
+      disabled={claimed || !open}
     >
       <RewardArt reward={reward} />
       <span>

@@ -1,44 +1,49 @@
 import { useState } from "react";
-import { type StageProgress, STAGE_STAR_REWARD } from "@/lib/liveOps/stages";
-import { WorldMap } from "../WorldMap";
-import type { Animal } from "../engine";
-import { STAGE_COUNT, stageGoals, stageOf } from "../goals";
+import type { PlayerProfile } from "@shared/player";
+import {
+  STAGE_COUNT,
+  STAGE_STAR_REWARD,
+  stageGoals,
+  stageOf,
+  type StageProgress,
+} from "@shared/stages";
 import { Art } from "../ArtIcon";
+import { useHeartWait } from "../clock";
 import { Icon } from "../icons";
-import { Layout, Group } from "./parts";
 import { formatNumber } from "../rules";
+import { WorldMap } from "../WorldMap";
+import { Group, Layout } from "./parts";
 
 export function WorldPanel({
+  profile,
   progress,
-  mainCharacter,
   hearts,
-  heartWait,
   canStart,
   onPlay,
   onOpenShop,
   onNotify,
 }: {
-  progress: StageProgress | null;
-  mainCharacter: Animal;
+  profile: PlayerProfile;
+  progress: StageProgress;
   hearts: number;
-  heartWait: string | null;
   canStart: boolean;
   onPlay: (stage: number) => void;
   onOpenShop: () => void;
   onNotify: (text: string) => void;
 }) {
+  const heartWait = useHeartWait(profile);
   const [picked, setPicked] = useState<number | null>(null);
-  const stage = picked ?? Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
-  const stars = progress?.stars[String(stage)] ?? 0;
-  const reached = Math.min(progress?.currentStage ?? 1, STAGE_COUNT);
-  const total = Object.values(progress?.stars ?? {}).reduce((sum, value) => sum + value, 0);
+  const reached = Math.min(progress.currentStage, STAGE_COUNT);
+  const stage = picked ?? reached;
+  const stars = progress.stars[stage] ?? 0;
+  const total = Object.values(progress.stars).reduce((sum, value) => sum + value, 0);
 
   return (
     <Layout
       stage={
         <WorldMap
           progress={progress}
-          animal={mainCharacter}
+          animal={profile.mainCharacter}
           selected={stage}
           onSelect={setPicked}
           onLocked={() => onNotify("앞 스테이지를 먼저 통과하세요.")}

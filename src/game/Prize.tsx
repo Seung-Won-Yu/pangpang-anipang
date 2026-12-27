@@ -3,6 +3,7 @@ import { Art, type ArtName } from "./ArtIcon";
 import { ANIMALS, type Animal } from "./engine";
 import { doll } from "./wardrobe";
 import "./prize.css";
+import { isStill } from "./motion";
 
 export interface Prize {
   /** 받은 것의 그림. 동물이면 신난 인형이 나온다. */
@@ -46,7 +47,7 @@ export function PrizePop({ prize, onDone }: { prize: Prize; onDone: () => void }
   useEffect(() => {
     const timer = window.setTimeout(onDone, 1700);
     const purse = document.querySelector<HTMLElement>("[data-purse]");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = isStill();
     if (art !== "star" || !purse || calm) return () => window.clearTimeout(timer);
     const to = purse.getBoundingClientRect();
     const flying = [...box.current!.querySelectorAll<HTMLElement>(".prize-fly")];

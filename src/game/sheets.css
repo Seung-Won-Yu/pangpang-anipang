@@ -142,6 +142,17 @@
 .leaderboard-row + .leaderboard-row {
   border-top: 1px solid var(--line);
 }
+/* 내 줄은 자리를 바로 찾게 크림색 띠를 깐다 */
+.leaderboard-row.mine {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-color: transparent;
+  border-radius: var(--r-s);
+  background: var(--cream);
+}
+.leaderboard-row.mine + .leaderboard-row {
+  border-color: transparent;
+}
 .leaderboard-row:nth-child(-n + 3) .rank {
   color: var(--gold);
 }

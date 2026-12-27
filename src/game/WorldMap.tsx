@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
-import type { StageProgress } from "@/lib/liveOps/stages";
+import { STAGE_COUNT, type StageProgress } from "@shared/stages";
 import type { Animal } from "./engine";
-import { STAGE_COUNT } from "./goals";
 import { Icon } from "./icons";
 import { doll } from "./wardrobe";
 
@@ -53,17 +52,17 @@ export function WorldMap({
   onSelect,
   onLocked,
 }: {
-  progress: StageProgress | null;
+  progress: StageProgress;
   animal: Animal;
   selected: number;
   onSelect: (stage: number) => void;
   /** 아직 닫힌 칸을 눌렀을 때 */
   onLocked: () => void;
 }) {
-  const reached = progress?.currentStage ?? 1;
+  const reached = progress.currentStage;
   const stages = CELLS.map((cell, index) => {
     const stage = index + 1;
-    const stars = progress?.stars[String(stage)] ?? 0;
+    const stars = progress.stars[stage] ?? 0;
     const open = stage <= reached;
     const state = stage === selected ? "now" : stars > 0 ? "done" : open ? "open" : "locked";
     return { ...cell, stage, stars, open, state };
@@ -98,7 +97,7 @@ export function WorldMap({
           <li key={stage}>
             <button
               type="button"
-              className={`stop ${state}`}
+              className={`stop reach ${state}`}
               style={{
                 ...place(x, row + 0.5),
                 width: `${30 * near(row + 0.5)}%`,

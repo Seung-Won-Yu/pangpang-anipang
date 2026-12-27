@@ -181,7 +181,6 @@ interface RushOptions {
   onSpend?: (kind: BoosterKey) => void;
   /** 멈춘 지 얼마 만에 밀 곳을 알려 줄지 */
   hintMs?: number;
-  onMove: (from: Pos, dir: "up" | "down" | "left" | "right") => void;
   onEnd: (result: RushResult) => void;
   now?: () => number;
 }
@@ -642,7 +641,6 @@ export class Rush {
 
   private swap(a: Tile, b: Tile, dr: number, dc: number) {
     this.clearHint();
-    this.options.onMove([a.r, a.c], dr < 0 ? "up" : dr > 0 ? "down" : dc < 0 ? "left" : "right");
     this.emit({ type: "swap" });
     this.cross(a, b);
     this.after(SWAP_MS, () => this.endSwap(a.id, b.id, dr, dc));

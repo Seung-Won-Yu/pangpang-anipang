@@ -1,53 +1,52 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  fetchLeaderboard,
-  type LeaderboardAudience,
-  type LeaderboardEntry,
-  type LeaderboardScope,
-} from "@/lib/leaderboard";
+import { useEffect, useState } from "react";
+import type { LeaderboardAudience, LeaderboardEntry, LeaderboardScope } from "@shared/api";
+import { readScores } from "@/lib/device";
+import { call } from "@/lib/online";
 
-/** 랭킹 창의 상태. 열 때와 대상을 바꿀 때 새로 읽는다. */
-export function useRanking() {
+/** 랭킹 창의 상태. 열 때와 범위를 바꿀 때 새로 읽는다. */
+export function useRanking(online: boolean) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<LeaderboardScope>("weekly");
   const [audience, setAudience] = useState<LeaderboardAudience>("global");
-  const [loading, setLoading] = useState(false);
-  const [boards, setBoards] = useState<Record<LeaderboardScope, LeaderboardEntry[]>>({
-    today: [],
-    weekly: [],
-    all: [],
-  });
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [today, weekly, all] = await Promise.all([
-        fetchLeaderboard("today", audience),
-        fetchLeaderboard("weekly", audience),
-        fetchLeaderboard("all", audience),
-      ]);
-      setBoards({ today, weekly, all });
-    } finally {
-      setLoading(false);
-    }
-  }, [audience]);
+  const [scores, setScores] = useState<LeaderboardEntry[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
-    if (open) void refresh();
-  }, [open, refresh]);
+    if (!open) return;
+    if (!online) {
+      setScores(readScores(scope));
+      setStatus("ready");
+      return;
+    }
+    let cancelled = false;
+    setScores([]);
+    setStatus("loading");
+    void call("getLeaderboard", { scope, audience }).then(
+      ({ entries }) => {
+        if (cancelled) return;
+        setScores(entries);
+        setStatus("ready");
+      },
+      () => !cancelled && setStatus("failed"),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, online, scope, audience]);
 
   return {
     open,
     show: () => setOpen(true),
     close: () => setOpen(false),
-    refresh,
+    /** RankingModal에 그대로 넘기는 값 */
     modal: {
-      leaderboards: boards,
+      scores,
+      status,
+      online,
       scope,
       onScopeChange: setScope,
       audience,
       onAudienceChange: setAudience,
-      loading,
       onClose: () => setOpen(false),
     },
   };

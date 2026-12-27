@@ -1,21 +1,19 @@
 import { useEffect, useRef } from "react";
-import { ownedCloths } from "@/lib/dolls";
-import type { PlayerProfile, PlayerStats } from "@/lib/player";
-import type { Rival, RivalLevel } from "@/lib/versus";
+import type { RivalLevel } from "@shared/versus";
 import { Art } from "./ArtIcon";
-import { RollingNumber } from "./PlayScreen";
-import type { Animal } from "./engine";
 import { Icon } from "./icons";
 import { CollectionPanel } from "./menu/CollectionPanel";
-import { DailyPanel, type Quest } from "./menu/DailyPanel";
+import { DailyPanel } from "./menu/DailyPanel";
 import { PassPanel } from "./menu/PassPanel";
 import { ProfilePanel } from "./menu/ProfilePanel";
 import { ShopPanel } from "./menu/ShopPanel";
 import { SocialPanel } from "./menu/SocialPanel";
 import { WorldPanel } from "./menu/WorldPanel";
 import { type Notice, Toast } from "./menu/parts";
+import { RollingNumber } from "./numbers";
 import { formatNumber, type LobbyRoute } from "./rules";
 import { SOCIAL_LABEL } from "./tabs";
+import type { PlayerStore } from "./usePlayer";
 import type { Rewards } from "./useRewards";
 import type { Social } from "./useSocial";
 import "./panels.css";
@@ -32,52 +30,30 @@ const TITLE: Record<Exclude<LobbyRoute, "home">, string> = {
 
 export function LobbyMetaScreen({
   route,
-  player,
-  stars,
-  hearts,
-  heartWait,
-  quest,
-  mainCharacter,
-  nickname,
+  store,
   rewards,
-  profileStats,
-  profileStatsLoading,
+  today,
+  hearts,
   social,
-  rivals,
-  versusStarting,
   notice,
   canStart,
   onBack,
   onPlayStage,
   onNotify,
-  onNicknameChange,
-  onSaveNickname,
   onOpenShop,
   onStartVersus,
 }: {
   route: Exclude<LobbyRoute, "home">;
-  player: PlayerProfile | null;
-  stars: number;
-  hearts: number;
-  /** 다음 하트까지 남은 시간. 가득이면 없다 */
-  heartWait: string | null;
-  /** 오늘의 도전 */
-  quest: Quest;
-  mainCharacter: Animal;
-  nickname: string;
+  store: PlayerStore;
   rewards: Rewards;
-  profileStats: PlayerStats | null;
-  profileStatsLoading: boolean;
+  today: string;
+  hearts: number;
   social: Social;
-  rivals: Rival[];
-  versusStarting: boolean;
   notice: Notice;
   canStart: boolean;
   onBack: () => void;
   onPlayStage: (stage: number) => void;
   onNotify: (text: string) => void;
-  onNicknameChange: (value: string) => void;
-  onSaveNickname: () => void;
   onOpenShop: () => void;
   onStartVersus: (level?: RivalLevel) => void;
 }) {
@@ -92,6 +68,10 @@ export function LobbyMetaScreen({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current!.focus({ preventScroll: true }), [route]);
 
+  const { player } = store;
+  const { status } = rewards;
+  const stars = player?.profile.stars ?? 0;
+
   return (
     <>
       <header className="meta-head">
@@ -101,7 +81,12 @@ export function LobbyMetaScreen({
         <h1 ref={heading} tabIndex={-1}>
           {TITLE[route]}
         </h1>
-        <span className="purse num" data-purse aria-label={`가진 별 ${formatNumber(stars)}개`}>
+        <span
+          className="purse num"
+          data-purse
+          role="img"
+          aria-label={`가진 별 ${formatNumber(stars)}개`}
+        >
           <Art name="star" size={36} />
           <RollingNumber value={stars} from={stars} ms={500} />
         </span>
@@ -109,87 +94,64 @@ export function LobbyMetaScreen({
 
       <div className="meta-scroll" key={route}>
         <div className={`meta-panel ${route}`}>
-          {route === "profile" && (
+          {!player || !status ? (
+            <p className="quiet">기록을 불러오고 있어요.</p>
+          ) : route === "profile" ? (
             <ProfilePanel
-              player={player}
-              stats={profileStats}
-              loading={profileStatsLoading}
-              nickname={nickname}
-              onNicknameChange={onNicknameChange}
-              onSaveNickname={onSaveNickname}
+              profile={player.profile}
+              onRename={(nickname) => rewards.rename(nickname)}
             />
-          )}
-          {route === "world" && (
+          ) : route === "world" ? (
             <WorldPanel
-              progress={rewards.stages}
-              mainCharacter={mainCharacter}
+              profile={player.profile}
+              progress={player.records.stages}
               hearts={hearts}
-              heartWait={heartWait}
               canStart={canStart}
               onPlay={onPlayStage}
               onOpenShop={onOpenShop}
               onNotify={onNotify}
             />
-          )}
-          {route === "daily" && (
+          ) : route === "daily" ? (
             <DailyPanel
-              status={rewards.checkin}
-              quest={quest}
-              weeklyStatus={rewards.weekly}
-              mainCharacter={mainCharacter}
-              ready={Boolean(player)}
+              profile={player.profile}
+              status={status}
+              today={today}
               onClaimDaily={() => void rewards.claimCheckin()}
-              onClaimWeeklyMission={(id) => void rewards.claimWeekly(id)}
+              onClaimWeekly={(id) => void rewards.claimWeekly(id)}
             />
-          )}
-          {route === "pass" && (
+          ) : route === "pass" ? (
             <PassPanel
-              status={rewards.pass}
-              mainCharacter={mainCharacter}
-              ready={Boolean(player)}
+              status={status.pass}
+              profile={player.profile}
               onClaimReward={(level, track) => void rewards.claimPass(level, track)}
               onOpenShop={onOpenShop}
             />
-          )}
-          {route === "shop" && (
+          ) : route === "shop" ? (
             <ShopPanel
-              items={rewards.shopItems}
-              player={player}
-              stars={stars}
+              profile={player.profile}
               hearts={hearts}
-              heartWait={heartWait}
-              onPurchaseItem={(item) => void rewards.buy(item)}
-              onClaimAdReward={() => void rewards.watchAd()}
+              onPurchase={(item) => void rewards.buy(item)}
             />
-          )}
-          {route === "social" && (
+          ) : route === "social" ? (
             <SocialPanel
+              player={player}
               social={social}
-              rivals={rivals}
-              currentUserId={player?.uid ?? ""}
-              mainCharacter={mainCharacter}
               hearts={hearts}
-              heartWait={heartWait}
-              onOpenShop={onOpenShop}
               canStart={canStart}
-              versusStarting={versusStarting}
+              onOpenShop={onOpenShop}
               onNotify={onNotify}
               onStartVersus={onStartVersus}
             />
-          )}
-          {route === "collection" && player && rewards.dolls && rewards.dex.length > 0 && (
+          ) : (
             <CollectionPanel
-              dolls={rewards.dolls}
-              cloths={ownedCloths(rewards.dolls, player)}
-              characters={rewards.dex}
-              pass={rewards.pass}
-              mainCharacter={mainCharacter}
-              stars={stars}
-              onSetMainCharacter={(animal) => void rewards.chooseMain(animal)}
-              onLevelUpCharacter={(character) => void rewards.levelUp(character)}
+              player={player}
+              status={status}
+              today={today}
+              onSetMain={(animal) => void rewards.chooseMain(animal)}
+              onLevelUp={(character) => void rewards.levelUp(character)}
               onClaimGathered={(animal) => void rewards.claimGathered(animal)}
-              onPickCloth={rewards.pickCloth}
-              onChangeOutfit={rewards.changeOutfit}
+              onPickCloth={(cloth) => void rewards.pickCloth(cloth)}
+              onChangeOutfit={(animal) => void rewards.changeOutfit(animal)}
               onNotify={onNotify}
             />
           )}

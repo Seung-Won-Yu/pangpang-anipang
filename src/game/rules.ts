@@ -1,14 +1,9 @@
-import { isFirebaseConfigured } from "@/lib/firebaseConfig";
-import { previousDayKey } from "@/lib/calendar";
-import { STREAK_GIFT_DAYS, type DailyMission } from "@/lib/liveOps/missions";
-import type { MatchMode } from "@/lib/matchSession";
+import { previousDayKey } from "@shared/calendar";
+import { MAX_CHARACTER_LEVEL } from "@shared/characters";
+import type { MatchMode } from "@shared/matches";
+import type { AuthProviderId, CharacterId, PlayerInventory, PlayerProfile } from "@shared/player";
+import { XP_PER_LEVEL } from "@shared/runs";
 import type { Animal } from "./engine";
-import {
-  MAX_CHARACTER_LEVEL,
-  type AuthProviderId,
-  type CharacterId,
-  type PlayerProfile,
-} from "@/lib/player";
 
 export const GAME_SECONDS = 60;
 const FEVER_DURATION_MS = 5000;
@@ -19,18 +14,11 @@ export const FEVER_GOOD_STEP = 2;
 /** 잘 고른 매치 하나의 점수. 콤보가 길수록 커진다 */
 const SKILL_BASE = 1800;
 const SKILL_RATE = 760;
-/** 온라인이 꺼져 있으면 60초 판은 마음껏 한다. 하트는 월드와 대전에만 쓴다 */
-export const needsHeart = (mode: MatchMode) => isFirebaseConfigured || mode !== "rush";
+/** 기기에 저장하는 판이면 60초 판은 마음껏 한다. 하트는 월드와 대전에만 쓴다 */
+export const needsHeart = (mode: MatchMode, online: boolean) => online || mode !== "rush";
 export const CLAW_GAUGE_PER_CELL = 5;
 export const CLAW_GAUGE_SPECIAL_BONUS = 10;
 export const MAX_CLAWS = 3;
-export const NICKNAME_KEY = "anipang-player-name";
-export const ONBOARDING_KEY = "anipang-onboarding-seen";
-const PROGRESS_KEY = "anipang-progress-v1";
-export const BEST_KEY = "anipang-best";
-/** 최고 기록을 세운 판의 초별 점수. 예전 기록에는 없으며, 없으면 비교 표시만 생략된다. */
-const PACE_KEY = "anipang-best-pace-v1";
-export const XP_PER_LEVEL = 1200;
 
 const numberFormatter = new Intl.NumberFormat("en-US");
 
@@ -91,25 +79,6 @@ export interface Mission {
   goal: number;
   bonus: number;
 }
-export interface ProgressProfile {
-  level: number;
-  xp: number;
-  stars: number;
-  streak: number;
-  lastDailyKey: string;
-  completedDailyKeys: string[];
-}
-export interface RewardSummary {
-  xp: number;
-  stars: number;
-  dailyCompleted: boolean;
-  streak: number;
-  /** 도전을 일주일 이어 해머를 받는지 */
-  streakGift: boolean;
-  leveledUp: boolean;
-  unlockedClaw: boolean;
-}
-
 export type LobbyRoute =
   | "home"
   | "profile"
@@ -127,7 +96,7 @@ export const accountProviderLabels: Record<AuthProviderId, string> = {
   "oidc.kakao": "Kakao",
 };
 
-export type BoosterKey = "hint" | "shuffle" | "timePlus" | "hammer";
+export type BoosterKey = keyof PlayerInventory;
 export type RunBoosters = Record<BoosterKey, number>;
 
 interface OnboardingStep {
@@ -337,186 +306,19 @@ export function perkGrowth(animal: CharacterId, level = 1) {
   };
 }
 
-function progressLevelFromXp(xp: number) {
-  return Math.floor(Math.max(0, xp) / XP_PER_LEVEL) + 1;
-}
-
-function emptyProgress(): ProgressProfile {
-  return {
-    level: 1,
-    xp: 0,
-    stars: 0,
-    streak: 0,
-    lastDailyKey: "",
-    completedDailyKeys: [],
-  };
-}
-
-export function normalizeProgress(raw: Partial<ProgressProfile> | null): ProgressProfile {
-  if (!raw) return emptyProgress();
-  const xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
-  const stars = Math.max(0, Math.floor(Number(raw.stars) || 0));
-  const streak = Math.max(0, Math.floor(Number(raw.streak) || 0));
-  const completedDailyKeys = Array.isArray(raw.completedDailyKeys)
-    ? raw.completedDailyKeys.filter((key): key is string => typeof key === "string").slice(-21)
-    : [];
-
-  return {
-    level: progressLevelFromXp(xp),
-    xp,
-    stars,
-    streak,
-    lastDailyKey: typeof raw.lastDailyKey === "string" ? raw.lastDailyKey : "",
-    completedDailyKeys,
-  };
-}
-
-export function loadProgress() {
-  try {
-    return normalizeProgress(JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null"));
-  } catch {
-    return emptyProgress();
-  }
-}
-
-export function loadPace(best: number): number[] | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PACE_KEY) || "null");
-    // 다른 기기에서 더 높은 기록을 세웠다면 이 기기의 초별 점수는 비교 대상이 아니다
-    return Math.round(saved?.score) === best && Array.isArray(saved.trail) ? saved.trail : null;
-  } catch {
-    return null;
-  }
-}
-
-export function savePace(score: number, trail: number[]) {
-  localStorage.setItem(PACE_KEY, JSON.stringify({ score, trail }));
-}
-
-export function saveProgress(progress: ProgressProfile) {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-}
-
-export function hasProfileProgress(profile: PlayerProfile) {
-  return (
-    profile.xp > 0 ||
-    profile.stars > 0 ||
-    profile.streak > 0 ||
-    profile.completedDailyKeys.length > 0 ||
-    profile.totalPlays > 0
-  );
-}
-
-export function progressFromPlayer(profile: PlayerProfile) {
-  return normalizeProgress({
-    level: profile.level,
-    xp: profile.xp,
-    stars: profile.stars,
-    streak: profile.streak,
-    lastDailyKey: profile.lastDailyKey,
-    completedDailyKeys: profile.completedDailyKeys,
-  });
-}
-
-export function levelProgressPercent(progress: ProgressProfile) {
-  return Math.min(100, Math.round(((progress.xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100));
-}
+/** 다음 레벨까지 채운 비율(%) */
+export const levelPercent = (xp: number) => Math.round(((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100);
 
 /** 집게와 보너스 인형은 세 판을 하면 열린다. 예전 기록은 레벨로도 인정한다 */
-export const clawOpen = (level: number, plays: number) => level >= 3 || plays >= 3;
-
-function dailyQuestValue(
-  quest: DailyMission,
-  finalScore: number,
-  finalMaxCombo: number,
-  finalFeverCount: number,
-  stats: RunStats,
-) {
-  if (quest.metric === "score") return finalScore;
-  if (quest.metric === "maxCombo") return finalMaxCombo;
-  if (quest.metric === "feverCount") return finalFeverCount;
-  return stats.specialTriggers;
-}
+export const clawOpen = ({ level, totalPlays }: PlayerProfile) => level >= 3 || totalPlays >= 3;
 
 /** 어제나 오늘까지 이어진 날 수. 하루라도 빠졌으면 0 */
-export const liveStreak = ({ streak, lastDailyKey }: ProgressProfile, dayKey: string) =>
+export const liveStreak = ({ streak, lastDailyKey }: PlayerProfile, dayKey: string) =>
   lastDailyKey === dayKey || lastDailyKey === previousDayKey(dayKey) ? streak : 0;
 
-export function resolveRunReward(
-  finalScore: number,
-  finalMaxCombo: number,
-  finalFeverCount: number,
-  stats: RunStats,
-  completedMission: boolean,
-  quest: DailyMission,
-  progress: ProgressProfile,
-  dayKey: string,
-  /** 이 판 전까지 한 판 수 */
-  plays: number,
-): { profile: ProgressProfile; summary: RewardSummary } {
-  if (finalScore <= 0) {
-    return {
-      profile: progress,
-      summary: {
-        xp: 0,
-        stars: 0,
-        dailyCompleted: false,
-        streak: progress.streak,
-        streakGift: false,
-        leveledUp: false,
-        unlockedClaw: false,
-      },
-    };
-  }
-
-  // 점수는 빠르기에 따라 수십 배로 벌어진다. 제곱근으로 줄여야 누구나 비슷한 날 수에 다음 보상을 만난다
-  const root = Math.sqrt(finalScore);
-  const baseXp = 150 + Math.floor(root / 2) + finalFeverCount * 10 + (completedMission ? 40 : 0);
-  let stars = Math.max(5, Math.floor(root / 12) + stats.specialCreates);
-  const completedKeys = new Set(progress.completedDailyKeys);
-  const dailyCompleted =
-    !completedKeys.has(dayKey) &&
-    dailyQuestValue(quest, finalScore, finalMaxCombo, finalFeverCount, stats) >= quest.goal;
-  let streak = progress.streak;
-
-  if (dailyCompleted) {
-    streak = progress.lastDailyKey === previousDayKey(dayKey) ? progress.streak + 1 : 1;
-    stars += quest.rewardStars;
-    completedKeys.add(dayKey);
-  }
-
-  const nextXp = progress.xp + baseXp;
-  const nextLevel = progressLevelFromXp(nextXp);
-  const profile = normalizeProgress({
-    ...progress,
-    level: nextLevel,
-    xp: nextXp,
-    stars: progress.stars + stars,
-    streak,
-    lastDailyKey: dailyCompleted ? dayKey : progress.lastDailyKey,
-    completedDailyKeys: [...completedKeys].sort().slice(-21),
-  });
-
-  return {
-    profile,
-    summary: {
-      xp: baseXp,
-      stars,
-      dailyCompleted,
-      streak: profile.streak,
-      streakGift: dailyCompleted && streak % STREAK_GIFT_DAYS === 0,
-      leveledUp: nextLevel > progress.level,
-      unlockedClaw: !clawOpen(progress.level, plays) && clawOpen(nextLevel, plays + 1),
-    },
-  };
-}
-
-export function createRunId(): string {
-  return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-export function pickMission(progress?: ProgressProfile) {
-  const pool = progress && progress.level <= 2 ? beginnerMissionPool : missionPool;
+/** 판마다 하나씩 주는 미션. 처음 두 레벨 동안은 쉬운 것만 준다. */
+export function pickMission(level: number) {
+  const pool = level <= 2 ? beginnerMissionPool : missionPool;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -532,10 +334,16 @@ export function missionProgress(
   return stats[mission.metric];
 }
 
+/** 서버가 만드는 코드의 길이 */
+export const FRIEND_CODE_LENGTH = 6;
+export const RESTORE_CODE_LENGTH = 10;
+
 /** 친구 코드·복원 코드에 쓰는 글자만 대문자로 남긴다. */
-export function codeOnly(value: string) {
-  return value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-}
+export const codeOnly = (value: string, length: number) =>
+  value
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, length);
 
 /** 받침에 맞는 조사를 붙인다. josa("초코단", "을", "를") → "초코단을" */
 export function josa(word: string, closed: string, open: string) {

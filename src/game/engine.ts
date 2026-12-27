@@ -20,6 +20,22 @@ interface Move {
   size: number;
 }
 
+/** 같은 씨앗이면 늘 같은 순서로 나오는 난수 */
+export function createSeededRandom(seed: string): RandomSource {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 let nextId = 1;
 const newId = () => nextId++;
 
@@ -208,7 +224,7 @@ export function expandSpecials(
       }
     }
   }
-  // fever bonus: cardinal neighbors
+  // 피버에는 위아래와 양옆까지 함께 뽑는다. 특수 인형은 제 차례에 쓰도록 남긴다
   if (fever) {
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++) {
@@ -221,7 +237,7 @@ export function expandSpecials(
           ]) {
             const nr = r + dr,
               nc = c + dc;
-            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) cleared[nr][nc] = true;
+            if (board[nr]?.[nc]?.special === "none") cleared[nr][nc] = true;
           }
         }
       }

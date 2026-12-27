@@ -1,6 +1,7 @@
 import type { Animal } from "./engine";
 import { COLS } from "./engine";
 import type { PopCell } from "./rush";
+import { isStill } from "./motion";
 
 const ANIMAL_COLOR: Record<Animal, [string, string]> = {
   puppy: ["#6fb0f2", "#c3e0ff"],
@@ -33,7 +34,7 @@ export class Burst {
   private bleed = 0;
   private ratio = 1;
   private g: CanvasRenderingContext2D;
-  private calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private calm = isStill();
 
   constructor(
     private canvas: HTMLCanvasElement,
