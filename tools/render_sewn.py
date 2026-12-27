@@ -29,7 +29,6 @@ PATCHES = {
     "cream": ("#fff4e0", "#c8321e", 0.34, 0.80, 0.24),
     "sky": ("#a6def0", "#fffdf6", 0.36, 0.86, 0.26),
     "coral": ("#ff9a88", "#ffd9cf", 0.60, 0.98, 0.30),
-    "butter": ("#ffd65e", "#fff6d8", 0.50, 0.98, 0.28),
     "sea": ("#3a7a9c", "#9fd0e4", -0.22, 0.72, 0.20),
 }
 KNOBS = {"red": "#ff7a66", "yellow": "#ffdf80", "blue": "#a8d0fa", "green": "#a5e2bd", "ivory": "#fff6e6"}

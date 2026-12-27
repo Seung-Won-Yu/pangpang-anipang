@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS, PUBLIC = ROOT / "src" / "assets", ROOT / "public"
 ANIMALS = ("puppy", "cat", "rabbit", "bear", "panda", "chick")
 # 천을 물들일 색. styles.css의 색과 같다
-CLOTH = {"cream": "#fff1da", "sky": "#8fd3ec", "coral": "#d63b27", "butter": "#ffd05a", "sea": "#1d5674"}
+CLOTH = {"cream": "#fff1da", "sky": "#8fd3ec", "coral": "#d63b27", "sea": "#1d5674"}
 # 판에 까는 천. plain은 렌더링한 바다색 그대로다
 MATS = {
     "puppy": "#263f8c",
