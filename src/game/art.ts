@@ -92,8 +92,9 @@ export const capsuleImg: Record<Animal, string> = {
   chick: chickCapsule,
 };
 
-/** 보드 블록 한 칸이 화면에서 차지하는 폭. */
-export const TILE_SIZES = "(min-width: 900px) 100px, 14vw";
+/** 보드 블록 한 칸이 화면에서 차지하는 폭. 판 폭(play.css의 --rim)을 7.6으로 나눈 값 */
+export const TILE_SIZES =
+  "(min-width: 900px) and (min-height: 560px) 100px, (min-width: 560px) and (max-height: 559px) calc((100vh - 68px) / 7.6), calc((100vw - 20px) / 7.6)";
 
 /** 보드 블록. 화면 배율에 맞는 크기를 골라 쓴다. */
 export const tileImg: Record<Animal, { src: string; srcSet: string }> = {

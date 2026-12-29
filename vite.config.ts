@@ -42,6 +42,8 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), tsconfigPaths(), uiFont()],
   build: {
+    // 작은 그림을 첫 스크립트에 끼워 넣지 않는다. 대부분 첫 화면에는 나오지 않는다
+    assetsInlineLimit: 0,
     rollupOptions: {
       output: {
         // 게임만 고쳐 다시 올렸을 때 React는 다시 받지 않게 한다

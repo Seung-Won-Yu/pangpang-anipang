@@ -21,7 +21,7 @@ import { useRanking } from "./useRanking";
 import { useRewards } from "./useRewards";
 import { useRuns } from "./useRuns";
 import { useSocial } from "./useSocial";
-import { loadPanels, loadPlay, loadResult, loadSheets, warmUp } from "./warmUp";
+import { loadPanels, loadPlay, loadResult, loadSheets, warmUp, whenShown } from "./warmUp";
 
 const PlayScreen = lazy(() => loadPlay().then((m) => ({ default: m.PlayScreen })));
 const ResultScreen = lazy(() => loadResult().then((m) => ({ default: m.ResultScreen })));
@@ -99,8 +99,11 @@ export default function Game() {
 
   useEffect(() => {
     if (loading) return;
-    const timer = window.setTimeout(warmUp, 900, buddy);
-    return () => window.clearTimeout(timer);
+    let left = false;
+    void whenShown().then(() => left || warmUp(buddy));
+    return () => {
+      left = true;
+    };
   }, [loading, buddy]);
 
   const leaveRun = (to: LobbyRoute = run?.match.stage ? "world" : "home") => {
