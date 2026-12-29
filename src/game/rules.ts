@@ -357,10 +357,3 @@ export function vipStatusLabel(vipUntil = 0) {
   const daysLeft = Math.ceil((vipUntil - Date.now()) / 86400000);
   return daysLeft > 0 ? `VIP D-${daysLeft}` : "VIP 미가입";
 }
-
-export function formatHeartWait(ms: number) {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}

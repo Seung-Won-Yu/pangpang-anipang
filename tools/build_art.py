@@ -7,7 +7,7 @@ toy/<동물>+-<idle|joy|sad>.png, claw/claw-<동물|동물+|empty>.png, parts/*.
 
   python3 tools/build_art.py icons <render_icons.py가 그린 폴더>
 
-이 폴더에는 render_sewn.py가 그린 logo.png와 아이콘 그림이 있어야 한다.
+이 폴더에는 render_icons.py가 그린 logo.png와 아이콘 그림이 있어야 한다.
 """
 
 import random

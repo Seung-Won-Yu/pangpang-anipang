@@ -189,7 +189,6 @@
 
 /* ---- 계정 ---- */
 
-.account-summary,
 .account-notification-head,
 .account-restore-panel {
   display: grid;
