@@ -63,7 +63,7 @@ npm run deploy:firebase
 
 ## 이 컴퓨터에서 시험하기
 
-Firebase 에뮬레이터를 쓰고 진짜 프로젝트에는 닿지 않습니다. Java가 필요합니다.
+Firebase 에뮬레이터를 쓰고 진짜 프로젝트에는 닿지 않습니다. Java 25 이상이 필요합니다.
 
 ```bash
 npm run test:server
@@ -76,7 +76,7 @@ npm run functions:build
 ```
 
 ```bash
-npx firebase-tools emulators:start --only auth,functions,firestore --project demo-malang
+npx firebase-tools@16 emulators:start --only auth,functions,firestore --project demo-malang
 ```
 
 ## 잘 안 될 때

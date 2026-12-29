@@ -48,6 +48,8 @@
 Node.js 22가 필요합니다.
 
 ```bash
+git clone https://github.com/Seung-Won-Yu/pangpang-anipang.git
+cd pangpang-anipang
 npm install
 npm run dev
 ```
@@ -59,7 +61,7 @@ npm run dev
 | `npm run build`       | `dist/`에 배포할 파일을 만든다                                |
 | `npm run preview`     | 만든 파일을 `http://127.0.0.1:4174/`에서 본다                 |
 | `npm run verify`      | 린트, 타입, 규칙 시험, 빌드를 차례로 확인한다                 |
-| `npm run test:server` | 서버 함수를 이 컴퓨터의 에뮬레이터에 대고 시험한다(Java 필요) |
+| `npm run test:server` | 서버 함수를 이 컴퓨터의 에뮬레이터에 대고 시험한다(Java 25 이상 필요) |
 
 `verify`와 두 시험은 서버 쪽 의존성도 쓰므로 `npm --prefix functions ci`를 먼저 한 번 실행합니다.
 
@@ -104,6 +106,24 @@ tools/                 인형과 천을 그리는 스크립트(Blender, Pillow �
 
 `main`에 올리면 GitHub Actions가 검사하고 GitHub Pages에 올립니다. 온라인 계정과 랭킹을 켜는 방법은 [DEPLOY.md](DEPLOY.md)에 있습니다.
 
-## 지금 상태
+## 지금 상태와 다음 할 일
 
-공개한 사이트는 기기 저장으로만 돌아갑니다. 계정, 친구, 길드, 온라인 랭킹, 결제는 코드와 시험까지 있고 실제 서비스에는 연결하지 않았습니다.
+공개한 사이트는 기기 저장으로만 돌아갑니다. 계정, 친구, 길드, 온라인 랭킹, 결제는 코드와 시험까지 있고 실제 서비스에는 연결하지 않았습니다. 하던 일은 모두 `main`에 있어 새로 받으면 바로 이어 갈 수 있습니다.
+
+**저장소에 없는 것**
+
+- 온라인을 켤 때 쓰는 `.env.local`과 `functions/.env`. 이름은 [.env.example](.env.example)과 [DEPLOY.md](DEPLOY.md)에 있습니다. 공개판에는 필요 없습니다.
+- 그림을 줄이기 전의 큰 렌더링. `tools/`의 스크립트로 다시 그립니다. Blender, Python 3, Pillow, NumPy가 필요합니다.
+
+**정해 둔 것**
+
+- 새 화면과 요소도 천과 바늘땀으로 만듭니다. 인형은 털이 짧은 봉제 인형이고, 반들거리는 고무나 평면 그림을 섞지 않습니다.
+- 아무 데나 빨리 미는 것보다 길게 이을 곳을 고르는 쪽이 유리해야 합니다. 점수나 피버 값을 바꾸면 `Rush`에 가짜 시계와 봇을 붙여 다시 잽니다. 지금은 잘 고를 때 점수가 34~61% 높고, 대전에서 이기는 비율은 쉬움 61~65%, 보통 49~50%, 어려움 35~41%입니다. 점수가 커지면 서버의 한도(`functions/src/play/matches.ts`)도 봅니다.
+- 첫 화면의 그림을 다 받은 뒤에 다음 화면을 미리 받습니다(`warmUp.ts`).
+
+**남은 것**
+
+- 실제 휴대폰의 Safari와 화면 낭독기로 확인하기
+- 사람이 직접 해 보고 난이도 확인하기. 위의 값은 모두 봇으로 쟀습니다
+- 개발 도구와 서버 패키지의 `npm audit` 경고 정리하기. 공개한 사이트에는 들어가지 않는 패키지입니다
+- 온라인을 켤지 정하기. 켜는 순서는 [DEPLOY.md](DEPLOY.md)에 있습니다
